@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Long dynamic list headers, including selected creator handles, are clipped to the screen instead of running over the first card.
 - Reopening the creator keyboard now starts at the first character instead of the previous Close button, so the next A press inserts rather than closing it again.
 - L/R in the player now moves from the section being watched, so switching sections from Videos reaches Creators instead of Live.
 - Thumbnail decoding now uses Wolfram's bounded image API, rejecting oversized sources before any full-size surface is allocated.
