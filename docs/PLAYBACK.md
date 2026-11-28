@@ -4,9 +4,9 @@
 
 Stream.place playback endpoints return HLS playlists whose segments are **fragmented MP4**, not MPEG-TS. The host-side probes recorded in `docs/RESEARCH.md` observed:
 
-- Live master playlists with audio renditions for Opus and AAC-LC (`mp4a.40.2`), and H.264 High video.
+- Live master playlists with audio renditions for Opus and AAC-LC (`mp4a.40.2`), and H.264 video signalled as `avc1.4d402a` (Main profile, level 4.2) at 1920x1080 in the 2026-11-28 probe.
 - Live media playlists with `EXT-X-MAP:URI="...init.m4s"` and numbered `.m4s` segments plus a server-generated `sid`.
-- VOD media playlists using `getVideoBlob` URLs with `EXT-X-BYTERANGE`.
+- VOD master playlists for `getVideoPlaylist` (observed `avc1.64002a`, High profile, 1920x1080 at 60 fps). Their media playlists point `EXT-X-MAP` and `EXT-X-BYTERANGE` segments at signed `https://cdn.streamplace.com/blobs/…mp4?token=…` URLs, **not** at `getVideoBlob`. The 2026-11-28 probe returned the init range as `206` with `Content-Range` and `video/mp4`. Signed URLs are never logged or recorded.
 
 Track numbers are stream-specific. Lumen must select renditions by advertised codec, not by a fixed `track` value.
 
@@ -16,7 +16,7 @@ Lumen implements only:
 
 - HTTPS XRPC playlist and segment/blob reads through Wolfram.
 - fragmented MP4 init segments plus `moof`/`mdat` media segments, including explicit `EXT-X-BYTERANGE`.
-- H.264 High/Profile-compatible video at a conservative resolution selected from the master playlist.
+- H.264 video (Main or High profile, level 4.2 observed) at a conservative resolution selected from the master playlist.
 - AAC-LC audio decoded to PCM.
 
 Explicitly unsupported and not advertised: Opus audio, HEVC/VP9/AV1, WHEP/WebRTC, SAMPLE-AES, DRM and generic HLS/MPEG-TS playback. If a stream only offers unsupported renditions, Lumen reports that clearly instead of pretending to play it.

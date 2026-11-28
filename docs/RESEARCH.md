@@ -123,7 +123,7 @@ Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty 
 
 - Live master: `.../getLivePlaylist?streamer=<encoded DID or handle>` → `#EXT-X-VERSION:7`, `EXT-X-INDEPENDENT-SEGMENTS`, audio tracks `opus` (`track=2`, default NO) and `mp4a.40.2` (`track=3`, default YES), video `CODECS="avc1.640028,mp4a.40.2"` observed at 1920x1080 on `track=1`.
 - Live media playlist: same endpoint with `track` and server-generated `sid`; `TARGETDURATION=1`, sliding `MEDIA-SEQUENCE`, `EXT-X-MAP:URI="...seg=init.m4s"`, segments `...seg=<n>.m4s`. Relative URLs resolve against `https://stream.place`.
-- VOD master: `.../getVideoPlaylist?uri=<encoded AT-URI>` → `EXT-X-VERSION:6`, observed `avc1.64002a`, 1920x1080/60, AAC default; media playlist references `getVideoBlob` with `EXT-X-BYTERANGE`.
+- VOD master: `.../getVideoPlaylist?uri=<encoded AT-URI>` → `EXT-X-VERSION:6`, observed `avc1.64002a`, 1920x1080/60, AAC default. The media playlist's `EXT-X-MAP` and `EXT-X-BYTERANGE` segments point at signed `https://cdn.streamplace.com/blobs/...` URLs, not `getVideoBlob` (corrected 2026-11-28; see section 5).
 - Segments/blobs are **fragmented MP4 (`video/mp4`)**, not MPEG-TS. Standard AES-128 encryption was not observed in the probes; do not assume DRM support.
 - Thumbnails: `https://cdn.stream.place/thumb/<thumb.ref.$link or thumb.cid>` from official frontend source — implementation evidence, not a documented contract. `getProfileCard` is a documented image endpoint.
 
@@ -165,6 +165,8 @@ Probed from the developer's macOS host with plain `curl` (anonymous, no credenti
 | `GET ...getLiveSegment ... seg=init.m4s` (from the map URI) | 200 | `video/mp4`, 696 bytes, `ftyp` box at offset 4 |
 | `GET /xrpc/place.stream.playback.getVideoPlaylist?uri=<AT-URI>` | 200 | master with one variant: `avc1.64002a,mp4a.40.2`, 1920x1080, 60 fps, `AUDIO="audio"` |
 | `GET /xrpc/place.stream.live.getProfileCard?id=<handle>` | 200 | `image/jpeg`, 1200x630, 47,405 bytes |
+| `GET /xrpc/place.stream.playback.getVideoPlaylist?uri=<AT-URI>&track=1&sid=<sid>` (media playlist) | 200 | `application/vnd.apple.mpegurl`; `EXT-X-VERSION:6`, `EXT-X-MAP` and `EXT-X-BYTERANGE` into `https://cdn.streamplace.com/blobs/…mp4?token=…` (signed, not logged) |
+| `GET <signed cdn.streamplace.com MAP URL>` with `Range: bytes=0-31` | 206 | `video/mp4`, `Content-Range: bytes 0-31/701`, `ftyp` box; `cdn.streamplace.com` resolves via a CDN CNAME |
 | `GET /xrpc/com.atproto.sync.getBlob?did=<DID>&cid=<video thumb cid>` | 401 | `application/json`, auth required for anonymous reads; **not usable for thumbnails** |
 | `GET https://cdn.stream.place/thumb/<thumb cid>` | not run | **DNS NXDOMAIN** from the local resolver and from public resolvers 1.1.1.1 and 8.8.8.8 (`dig`, 2026-11-28). The host does not resolve, so the thumbnail URLs Lumen builds cannot load. |
 | `GET /xrpc/place.stream.nosuch` (unknown method) | 401 | `{"message": "oauth session not found"}` (unknown routes do not return 404; do not rely on this) |
@@ -182,5 +184,6 @@ Probed from the developer's macOS host with plain `curl` (anonymous, no credenti
 - Thumbnail source for videos and live streams. The CDN host in the frontend source does not resolve, and `com.atproto.sync.getBlob` needs auth.
 - `sid` lifetime, eviction and renewal behaviour under long live sessions.
 - Behaviour of unknown XRPC methods (401 observed; documented behaviour unknown).
+- Whether the signed `cdn.streamplace.com` URLs stay valid for the length of a VOD (token lifetime not documented), and whether Lumen's code path handles absolute CDN URLs. Not tested on any target.
 - Whether the public endpoints accept the Wii U TLS stack (TLS 1.2 via mbedTLS, no TLS 1.3). Not tested.
 - Whether `getLiveSegment` honours `Range` requests. Section 3 records it as honoured, taken from the Lexicon and frontend notes. Not re-tested in this log, and not tested from Lumen.
