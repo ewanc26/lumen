@@ -213,6 +213,68 @@ lumen_layout_content_width(bool tv, int width)
 }
 
 lumen_ui_rect
+lumen_layout_tv_nav_rect(int index)
+{
+    lumen_ui_rect rect = {0, 0, 0, 0};
+    if (index < 0 || index >= LUMEN_NAV_COUNT) {
+        return rect;
+    }
+    rect.x = LUMEN_UI_TV_NAV_X;
+    rect.y = LUMEN_UI_TV_NAV_Y + index * LUMEN_UI_TV_NAV_STEP;
+    rect.w = LUMEN_UI_TV_NAV_W;
+    rect.h = LUMEN_UI_TV_NAV_H;
+    return rect;
+}
+
+lumen_ui_rect
+lumen_layout_list_row_rect(int x, int top, int width, int row)
+{
+    lumen_ui_rect rect = {0, 0, 0, 0};
+    if (row < 0) {
+        return rect;
+    }
+    rect.x = x;
+    rect.y = top + row * (LUMEN_UI_CARD_H + LUMEN_UI_CARD_GAP);
+    rect.w = width;
+    rect.h = LUMEN_UI_CARD_H;
+    return rect;
+}
+
+lumen_ui_rect
+lumen_layout_card_thumb_rect(lumen_ui_rect card)
+{
+    lumen_ui_rect rect = {card.x + LUMEN_UI_CARD_THUMB_PAD,
+                          card.y + LUMEN_UI_CARD_THUMB_PAD,
+                          LUMEN_UI_CARD_THUMB_W,
+                          card.h - LUMEN_UI_CARD_THUMB_PAD * 2};
+    return rect;
+}
+
+int
+lumen_layout_card_text_x(lumen_ui_rect card)
+{
+    return card.x + LUMEN_UI_CARD_THUMB_PAD + LUMEN_UI_CARD_THUMB_W +
+           LUMEN_UI_CARD_TEXT_GAP;
+}
+
+int
+lumen_layout_card_text_width(lumen_ui_rect card)
+{
+    int x = lumen_layout_card_text_x(card);
+    return card.x + card.w - LUMEN_UI_CARD_TEXT_INSET - x;
+}
+
+int
+lumen_layout_card_text_y(lumen_ui_rect card, int row)
+{
+    static const int offsets[LUMEN_UI_CARD_TEXT_ROWS] = {12, 44, 72};
+    if (row < 0 || row >= LUMEN_UI_CARD_TEXT_ROWS) {
+        return -1;
+    }
+    return card.y + offsets[row];
+}
+
+lumen_ui_rect
 lumen_layout_hint_bar(int width, int height)
 {
     lumen_ui_rect rect = {0, 0, 0, 0};
@@ -296,6 +358,21 @@ lumen_layout_video_visible(bool tv, bool off_tv_playback)
     return !tv || !off_tv_playback;
 }
 
+lumen_ui_rect
+lumen_layout_player_area_rect(bool tv, int width, int height)
+{
+    int footer = tv ? LUMEN_UI_TV_PLAYER_FOOTER : LUMEN_UI_DRC_PLAYER_FOOTER;
+    lumen_ui_rect rect = {0, 0, width, height - footer};
+    return rect;
+}
+
+lumen_ui_rect
+lumen_layout_player_footer_rect(lumen_ui_rect area, int height)
+{
+    lumen_ui_rect rect = {0, area.h, area.w, height - area.h};
+    return rect;
+}
+
 bool
 lumen_layout_settings_adjustable(int index)
 {
@@ -334,6 +411,24 @@ lumen_layout_tab_at(int x, int y)
         }
     }
     return -1;
+}
+
+lumen_ui_rect
+lumen_layout_kb_panel_rect(int width, int height)
+{
+    lumen_ui_rect rect = {LUMEN_UI_KB_PANEL_X, LUMEN_UI_KB_PANEL_Y,
+                          width - LUMEN_UI_KB_PANEL_MARGIN_X,
+                          height - LUMEN_UI_KB_PANEL_BOTTOM_GAP};
+    return rect;
+}
+
+lumen_ui_rect
+lumen_layout_kb_query_rect(int width)
+{
+    lumen_ui_rect rect = {LUMEN_UI_KB_PAGE_X, LUMEN_UI_KB_QUERY_Y,
+                          width - LUMEN_UI_KB_QUERY_MARGIN_X,
+                          LUMEN_UI_KB_QUERY_H};
+    return rect;
 }
 
 lumen_ui_rect

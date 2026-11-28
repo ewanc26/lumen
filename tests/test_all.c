@@ -1223,6 +1223,61 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Screen rectangles are synthetic geometry locks, not rendered-frame claims. */
+static void
+test_screen_geometry(void)
+{
+    lumen_ui_rect nav0 = lumen_layout_tv_nav_rect(0);
+    lumen_ui_rect nav4 = lumen_layout_tv_nav_rect(4);
+    CHECK(nav0.x == 18 && nav0.y == 146 && nav0.w == 232 && nav0.h == 54);
+    CHECK(nav4.x == 18 && nav4.y == 410 && nav4.w == 232 && nav4.h == 54);
+    CHECK(lumen_layout_tv_nav_rect(-1).h == 0);
+    CHECK(lumen_layout_tv_nav_rect(LUMEN_NAV_COUNT).h == 0);
+
+    lumen_ui_rect row0 = lumen_layout_list_row_rect(310, 152, 928, 0);
+    lumen_ui_rect row1 = lumen_layout_list_row_rect(310, 152, 928, 1);
+    CHECK(row0.x == 310 && row0.y == 152 && row0.w == 928 && row0.h == 108);
+    CHECK(row1.x == 310 && row1.y == 274 && row1.w == 928 && row1.h == 108);
+    CHECK(lumen_layout_list_row_rect(310, 152, 928, -1).h == 0);
+
+    lumen_ui_rect thumb = lumen_layout_card_thumb_rect(row0);
+    CHECK(thumb.x == 318 && thumb.y == 160 && thumb.w == 120 && thumb.h == 92);
+    CHECK(lumen_layout_card_text_x(row0) == 454);
+    CHECK(lumen_layout_card_text_width(row0) == 768);
+    CHECK(lumen_layout_card_text_y(row0, 0) == 164);
+    CHECK(lumen_layout_card_text_y(row0, 1) == 196);
+    CHECK(lumen_layout_card_text_y(row0, 2) == 224);
+    CHECK(lumen_layout_card_text_y(row0, -1) == -1);
+    CHECK(lumen_layout_card_text_y(row0, LUMEN_UI_CARD_TEXT_ROWS) == -1);
+
+    lumen_ui_rect panel = lumen_layout_kb_panel_rect(LUMEN_UI_DRC_WIDTH,
+                                                      LUMEN_UI_DRC_HEIGHT);
+    CHECK(panel.x == 20 && panel.y == 16 && panel.w == 814 && panel.h == 420);
+    lumen_ui_rect query = lumen_layout_kb_query_rect(LUMEN_UI_DRC_WIDTH);
+    CHECK(query.x == 42 && query.y == 62 && query.w == 770 && query.h == 40);
+    CHECK(query.y + query.h <= LUMEN_UI_KB_PAGE_Y);
+    lumen_ui_rect tv_panel = lumen_layout_kb_panel_rect(LUMEN_UI_TV_WIDTH,
+                                                         LUMEN_UI_TV_HEIGHT);
+    CHECK(tv_panel.w == 1240 && tv_panel.h == 660);
+    CHECK(lumen_layout_kb_query_rect(LUMEN_UI_TV_WIDTH).w == 1196);
+
+    lumen_ui_rect tv_area = lumen_layout_player_area_rect(
+        true, LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT);
+    CHECK(tv_area.x == 0 && tv_area.y == 0 && tv_area.w == 1280 &&
+          tv_area.h == 666);
+    lumen_ui_rect tv_footer = lumen_layout_player_footer_rect(tv_area,
+                                                              LUMEN_UI_TV_HEIGHT);
+    CHECK(tv_footer.y == 666 && tv_footer.w == 1280 && tv_footer.h == 54);
+
+    lumen_ui_rect drc_area = lumen_layout_player_area_rect(
+        false, LUMEN_UI_DRC_WIDTH, LUMEN_UI_DRC_HEIGHT);
+    CHECK(drc_area.x == 0 && drc_area.y == 0 && drc_area.w == 854 &&
+          drc_area.h == 428);
+    lumen_ui_rect drc_footer = lumen_layout_player_footer_rect(drc_area,
+                                                               LUMEN_UI_DRC_HEIGHT);
+    CHECK(drc_footer.y == 428 && drc_footer.w == 854 && drc_footer.h == 52);
+}
+
 /* Pure log rotation policy; no files are opened. */
 static void
 test_log_limits(void)
@@ -1926,6 +1981,7 @@ main(void)
    test_ellipsize_measure_calls();
    test_nav_direction();
    test_ui_layout();
+   test_screen_geometry();
    test_text_cache_policy();
    test_focus_clamp();
    test_image_fit();
