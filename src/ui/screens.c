@@ -303,9 +303,11 @@ change_setting(lumen_app *app, int row, int direction)
          s->load_thumbnails = !s->load_thumbnails;
          break;
       case 5:
-         lumen_app_message(app,
-                           "Video is shown on both screens while playback is active");
-         return;
+         s->off_tv_playback = !s->off_tv_playback;
+         lumen_app_message(app, s->off_tv_playback
+                                    ? "TV video off; playback continues on the GamePad"
+                                    : "TV video on");
+         break;
       case 6:
          lumen_app_refresh_health(app);
          return;
@@ -870,7 +872,7 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 
    const char *labels[] = {
       "Playback quality", "Volume", "Text size", "Network timeout",
-      "Load thumbnails", "GamePad playback", "API connection",
+      "Load thumbnails", "Video on TV", "API connection",
       "About Lumen", "Exit to Wii U Menu",
    };
    const char *values[9] = {0};
@@ -881,7 +883,7 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    snprintf(buffer + 64, sizeof(buffer) - 64, "%ld ms", app->settings.timeout_ms);
    values[3] = buffer + 64;
    values[4] = app->settings.load_thumbnails ? "On" : "Off";
-   values[5] = "Both screens";
+   values[5] = app->settings.off_tv_playback ? "Off" : "On";
    values[6] = app->api_ok ? "Connected" : app->api_status;
    values[7] = lumen_build_describe();
    values[8] = "Press A";
@@ -900,7 +902,8 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    bool tv = surface == LUMEN_SURFACE_TV;
    SDL_Rect area = tv ? (SDL_Rect) {0, 0, m->width, m->height - 54}
                       : (SDL_Rect) {0, 0, m->width, m->height - 52};
-   if (app->player && lumen_player_draw(app->player, render, &area, !tv)) {
+   bool show_video = lumen_layout_video_visible(tv, app->settings.off_tv_playback);
+   if (show_video && app->player && lumen_player_draw(app->player, render, &area, !tv)) {
       /* The player drew its own video frame. */
    } else {
       draw_panel(render, &area, (SDL_Color) {3, 6, 18, 255});

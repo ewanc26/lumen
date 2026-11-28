@@ -276,6 +276,12 @@ lumen_layout_keyboard_hints_active(bool tv, bool keyboard_open)
 }
 
 bool
+lumen_layout_video_visible(bool tv, bool off_tv_playback)
+{
+    return !tv || !off_tv_playback;
+}
+
+bool
 lumen_layout_settings_adjustable(int index)
 {
     return index >= 0 && index < LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS &&
