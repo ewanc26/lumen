@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- VOD durations of one hour or longer now show `H:MM:SS` instead of an unbounded minute count.
 - Creator entries without a DID are rejected before a request starts, so they cannot load the global video list.
 - A second creator tap during an in-flight request no longer relabels the first creator’s videos.
 - Creator searches now wait ten seconds after a failure and no longer repeat an unchanged successful query.
