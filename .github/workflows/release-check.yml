@@ -1,0 +1,28 @@
+name: release-check
+
+# A v* tag must sit on origin/main, have a CHANGELOG section, and have a
+# successful CI check on its commit. The rules live in tools/release-check.sh,
+# so they can be run locally with --offline.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+  checks: read
+
+jobs:
+  verify:
+    name: verify the release tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch main for the ancestry check
+        run: git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+      - name: Check the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash tools/release-check.sh "${GITHUB_REF_NAME}"
