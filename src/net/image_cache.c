@@ -58,10 +58,8 @@ struct lumen_image_cache {
 static void
 mark_failed(image_slot *slot)
 {
-   if (slot->failures < IMAGE_RETRY_MAX_FAILURES) {
-      slot->failures++;
-   }
-   slot->failed_at = SDL_GetTicks();
+   lumen_image_retry_fail(&slot->failures, &slot->failed_at, SDL_GetTicks(),
+                          IMAGE_RETRY_MAX_FAILURES);
    slot->dirty = false;
    slot->state = SLOT_FAILED;
 }
@@ -102,8 +100,8 @@ fetch_thread(void *userdata)
             cache->slots[index].raw = raw;
             cache->slots[index].raw_len = len;
             cache->slots[index].state = SLOT_READY;
-            cache->slots[index].failures = 0;
-            cache->slots[index].failed_at = 0;
+            /* Keep any retry count until decode succeeds. A successful fetch
+             * followed by a failed decode must still grow the backoff. */
             raw = NULL;
          } else {
             mark_failed(&cache->slots[index]);
@@ -331,8 +329,7 @@ lumen_image_cache_pump(lumen_image_cache *cache)
          slot->texture_h = h;
          slot->dirty = false;
          if (texture) {
-            slot->failures = 0;
-            slot->failed_at = 0;
+            lumen_image_retry_clear(&slot->failures, &slot->failed_at);
             slot->state = SLOT_READY;
          } else {
             mark_failed(slot);

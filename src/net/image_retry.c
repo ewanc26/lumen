@@ -28,3 +28,26 @@ lumen_image_retry_due(uint8_t failures, uint32_t failed_at, uint32_t now,
    uint32_t delay = lumen_image_retry_delay(failures, max_failures, base_ms, max_ms);
    return delay != 0 && (uint32_t) (now - failed_at) >= delay;
 }
+
+void
+lumen_image_retry_fail(uint8_t *failures, uint32_t *failed_at, uint32_t now,
+                       uint8_t max_failures)
+{
+   if (failures && *failures < max_failures) {
+      (*failures)++;
+   }
+   if (failed_at) {
+      *failed_at = now;
+   }
+}
+
+void
+lumen_image_retry_clear(uint8_t *failures, uint32_t *failed_at)
+{
+   if (failures) {
+      *failures = 0;
+   }
+   if (failed_at) {
+      *failed_at = 0;
+   }
+}

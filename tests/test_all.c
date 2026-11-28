@@ -933,6 +933,34 @@ test_image_retry(void)
                                base_ms, max_ms) == false);
    CHECK(lumen_image_retry_due(4, failed_at, capped_due, max_failures, base_ms,
                                max_ms));
+
+   /* Decode failures must accumulate across successful fetches. Only an actual
+    * successful decode may clear the counter and timestamp. */
+   uint8_t failures = 0;
+   uint32_t attempt_at = 0;
+   lumen_image_retry_fail(&failures, &attempt_at, 1000, max_failures);
+   CHECK(failures == 1);
+   CHECK(attempt_at == 1000);
+   lumen_image_retry_fail(&failures, &attempt_at, 2000, max_failures);
+   CHECK(failures == 2);
+   CHECK(attempt_at == 2000);
+   CHECK(!lumen_image_retry_due(failures, attempt_at, 21999, max_failures, base_ms,
+                                max_ms));
+   CHECK(lumen_image_retry_due(failures, attempt_at, 22000, max_failures, base_ms,
+                               max_ms));
+   for (uint8_t i = 2; i < max_failures; i++) {
+      lumen_image_retry_fail(&failures, &attempt_at, 3000 + i, max_failures);
+   }
+   CHECK(failures == max_failures);
+   lumen_image_retry_fail(&failures, &attempt_at, 9999, max_failures);
+   CHECK(failures == max_failures);
+   CHECK(attempt_at == 9999);
+   CHECK(!lumen_image_retry_due(failures, attempt_at, 100000, max_failures, base_ms,
+                                max_ms));
+   lumen_image_retry_clear(&failures, &attempt_at);
+   CHECK(failures == 0 && attempt_at == 0);
+   lumen_image_retry_fail(NULL, NULL, 1000, max_failures);
+   lumen_image_retry_clear(NULL, NULL);
 }
 
 /* Synthetic clock values only; no cache, SDL, texture or network dependency. */
