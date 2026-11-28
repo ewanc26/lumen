@@ -124,6 +124,11 @@ reported no warnings for `src/api/parse.c`, `make test` reported 471 checks with
 that optional null/wrongly typed fields leave destinations empty in synthetic
 fixtures; it does not use live API responses.
 
+SDL_image cleanup branch (`fix/img-init-cleanup`), 2026-11-28: `make test`
+reported 471 checks with 0 failures and `make -j2` rebuilt both packages without
+warnings. This is a source/build verification of startup cleanup only; there is
+no host or console test that forces a partial SDL_image initialisation failure.
+
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
 ### CI status

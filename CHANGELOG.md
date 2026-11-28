@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- SDL_image startup now requires all requested codec flags and releases any partial initialisation immediately.
 - Optional JSON fields that are null or wrongly typed no longer produce uninitialized creator handles; parsing keeps the affected field empty.
 - Game controllers are opened explicitly at startup and on hotplug, with bounded handle cleanup and held input cleared when a tracked controller is removed.
 - Failed thumbnails are retried on a bounded backoff instead of never retrying or being fetched every frame.

@@ -114,8 +114,12 @@ startup(lumen_context *ctx)
    }
    ctx->ttf_up = true;
 
-   if ((IMG_Init(IMG_INIT_JPG | IMG_INIT_PNG) & (IMG_INIT_JPG | IMG_INIT_PNG)) == 0) {
+   const int img_flags = IMG_INIT_JPG | IMG_INIT_PNG;
+   if ((IMG_Init(img_flags) & img_flags) != img_flags) {
       LUMEN_LOGW("SDL_image failed: %s", SDL_GetError());
+      /* IMG_Init can partially succeed; ctx->img_up stays false, so release
+       * those flags here rather than leaving them initialised at shutdown. */
+      IMG_Quit();
    } else {
       ctx->img_up = true;
    }
