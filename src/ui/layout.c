@@ -107,6 +107,29 @@ lumen_layout_row_at(int y, int top, int rows)
     return row;
 }
 
+lumen_ui_rect
+lumen_layout_search_rect(bool tv)
+{
+    if (tv) {
+        lumen_ui_rect rect = {LUMEN_UI_TV_SEARCH_X, LUMEN_UI_TV_SEARCH_Y,
+                              LUMEN_UI_TV_SEARCH_W, LUMEN_UI_TV_SEARCH_H};
+        return rect;
+    }
+    lumen_ui_rect rect = {LUMEN_UI_DRC_SEARCH_X, LUMEN_UI_DRC_SEARCH_Y,
+                          LUMEN_UI_DRC_WIDTH - LUMEN_UI_DRC_SEARCH_X * 2,
+                          LUMEN_UI_DRC_SEARCH_H};
+    return rect;
+}
+
+int
+lumen_layout_list_top(bool tv, bool creators)
+{
+    if (tv) {
+        return creators ? LUMEN_UI_TV_CREATOR_LIST_TOP : LUMEN_UI_TV_LIST_TOP;
+    }
+    return LUMEN_UI_DRC_LIST_TOP;
+}
+
 bool
 lumen_layout_clamp_touch(float x, float y, int width, int height,
                          int *out_x, int *out_y)

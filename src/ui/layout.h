@@ -14,8 +14,17 @@
 #define LUMEN_UI_CARD_GAP 14
 #define LUMEN_UI_SIDEBAR_W 268
 #define LUMEN_UI_TV_LIST_TOP 152
-#define LUMEN_UI_DRC_LIST_TOP 88
-#define LUMEN_UI_DRC_CREATOR_LIST_TOP 118
+/* TV creator search occupies y=122..178, so results start below it. */
+#define LUMEN_UI_TV_SEARCH_X (LUMEN_UI_SIDEBAR_W + 42)
+#define LUMEN_UI_TV_SEARCH_Y 122
+#define LUMEN_UI_TV_SEARCH_W (LUMEN_UI_TV_WIDTH - LUMEN_UI_SIDEBAR_W - 84)
+#define LUMEN_UI_TV_SEARCH_H 56
+#define LUMEN_UI_TV_CREATOR_LIST_TOP 190
+/* The DRC title is drawn at y=66 with a 40px face; start cards after it. */
+#define LUMEN_UI_DRC_HEADER_Y 66
+#define LUMEN_UI_DRC_HEADER_TITLE_H 40
+#define LUMEN_UI_DRC_LIST_TOP 118
+#define LUMEN_UI_DRC_CREATOR_LIST_TOP LUMEN_UI_DRC_LIST_TOP
 #define LUMEN_UI_TV_FOOTER 56
 #define LUMEN_UI_DRC_FOOTER 52
 #define LUMEN_UI_TAB_H 56
@@ -62,6 +71,8 @@ typedef bool (*lumen_ui_measure_fn)(void *ctx, const char *text, int *width);
 
 int lumen_layout_visible_rows(int height, int top, int footer);
 int lumen_layout_row_at(int y, int top, int rows);
+lumen_ui_rect lumen_layout_search_rect(bool tv);
+int lumen_layout_list_top(bool tv, bool creators);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
 bool lumen_layout_settings_adjustable(int index);

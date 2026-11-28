@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- The GamePad list headers no longer sit under the first card; the creator search field and TV creator results now use shared geometry that does not overlap.
 - Long card, search and status labels are truncated to the measured width without
   overrunning the text buffer or splitting a UTF-8 character.
 - GamePad taps now use the same list, tab, search-field and keyboard geometry that is
