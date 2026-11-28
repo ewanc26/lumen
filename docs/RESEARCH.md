@@ -80,7 +80,7 @@ No Stream.place client exists in Wolfram. Lumen implements its Stream.place clie
 ### Dependency integrity [decision]
 
 - Required Wolfram release: **v0.48.0**, commit `5fad3c526b79a7c53402bbe207b6d423f773c096` (tagged 2026-11-27). This matches Cobalt's `wolfram.ref` and is a published tag, not a local checkout state.
-- Reproducible setup: Lumen will declare Wolfram as a pinned Git submodule under `external/wolfram`, with a setup/build script that checks out exactly that commit and refuses a dirty or wrong-revision checkout. `wolfram.ref` will mirror the pin for humans and CI.
+- Reproducible setup: `tools/setup-wolfram.sh` clones the pinned commit into `external/wolfram`, refuses a dirty or wrong-revision checkout, and builds into `external/wolfram/build-wiiu`. `wolfram.ref` mirrors the pin for humans and CI.
 - Wolfram remains independently buildable and consumable by Cobalt/Indigo; Lumen will not modify it unless a narrowly documented need arises, and any change must preserve its public API and existing consumers.
 - Local Wolfram checkout during research was `v0.46.0-13-g513349c` and clean; builds must not rely on it. Build from the pinned tag/commit.
 
