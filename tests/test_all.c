@@ -14,6 +14,7 @@
 #include "net/image_slots.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
+#include "util/rng_stream.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
 #include "ui/text_cache_policy.h"
@@ -808,6 +809,39 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Counter sequencing used by the shared TLS RNG callback. */
+static void
+test_rng_stream(void)
+{
+    CHECK(lumen_rng_stream_blocks(0) == 0);
+    CHECK(lumen_rng_stream_blocks(1) == 1);
+    CHECK(lumen_rng_stream_blocks(LUMEN_RNG_BLOCK_SIZE) == 1);
+    CHECK(lumen_rng_stream_blocks(LUMEN_RNG_BLOCK_SIZE + 1) == 2);
+    CHECK(lumen_rng_stream_blocks(SIZE_MAX) == SIZE_MAX / LUMEN_RNG_BLOCK_SIZE + 1);
+
+    lumen_rng_stream_reset(NULL, 3);
+    CHECK(lumen_rng_stream_next(NULL) == 0);
+
+    lumen_rng_stream stream;
+    lumen_rng_stream_reset(&stream, 0);
+    for (unsigned int i = 0; i < 64; i++) {
+        CHECK(lumen_rng_stream_next(&stream) == i);
+    }
+
+    lumen_rng_stream_reset(&stream, UINT32_MAX - 1);
+    CHECK(lumen_rng_stream_next(&stream) == UINT32_MAX - 1);
+    CHECK(lumen_rng_stream_next(&stream) == UINT32_MAX);
+    CHECK(lumen_rng_stream_next(&stream) == 0);
+
+    /* Independent streams must not claim each other's counters. */
+    lumen_rng_stream other;
+    lumen_rng_stream_reset(&stream, 10);
+    lumen_rng_stream_reset(&other, 20);
+    CHECK(lumen_rng_stream_next(&stream) == 10);
+    CHECK(lumen_rng_stream_next(&other) == 20);
+    CHECK(lumen_rng_stream_next(&stream) == 11);
+}
+
 /* Pure fit geometry; no textures or renderer are involved. */
 static void
 test_image_fit(void)
@@ -1448,6 +1482,7 @@ main(void)
    test_text_cache_policy();
    test_focus_clamp();
    test_image_fit();
+   test_rng_stream();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
