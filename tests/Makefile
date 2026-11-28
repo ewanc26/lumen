@@ -10,6 +10,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/api/models.c \
            $(ROOT)/src/api/parse.c \
            $(ROOT)/src/api/urls.c \
+           $(ROOT)/src/input/controller_state.c \
            $(ROOT)/src/input/input_state.c \
            $(ROOT)/src/net/image_limits.c \
            $(ROOT)/src/net/image_retry.c \

@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Game controllers are opened explicitly at startup and on hotplug, with bounded handle cleanup and held input cleared when a tracked controller is removed.
 - Failed thumbnails are retried on a bounded backoff instead of never retrying or being fetched every frame.
 - D-pad, keyboard and analog-stick directions are tracked as separate sources, so releasing a stick or key no longer cancels a direction still held elsewhere.
 - Focus transitions now clear held and pressed input, so returning from the Wii U Home Menu cannot leave a stuck direction repeat.

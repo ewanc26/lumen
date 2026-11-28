@@ -5,6 +5,7 @@
 #include "api/parse.h"
 #include "app/refresh.h"
 #include "api/urls.h"
+#include "input/controller_state.h"
 #include "input/input_state.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
@@ -713,6 +714,45 @@ test_image_retry(void)
                                max_ms));
 }
 
+/* Controller bookkeeping is represented without SDL so the bounds are testable. */
+static void
+test_controller_state(void)
+{
+   lumen_controller_state state;
+   lumen_controller_clear(&state);
+
+   CHECK(lumen_controller_count(&state) == 0);
+   CHECK(lumen_controller_find(&state, 7) == -1);
+   CHECK(lumen_controller_add(&state, 7) == 0);
+   CHECK(lumen_controller_find(&state, 7) == 0);
+   CHECK(lumen_controller_count(&state) == 1);
+   CHECK(lumen_controller_add(&state, 7) == -1);
+   CHECK(lumen_controller_add(&state, 8) == 1);
+   CHECK(lumen_controller_add(&state, 9) == 2);
+   CHECK(lumen_controller_add(&state, 10) == 3);
+   CHECK(lumen_controller_count(&state) == LUMEN_CONTROLLER_MAX);
+   CHECK(lumen_controller_add(&state, 11) == -1);
+   CHECK(lumen_controller_add(&state, -1) == -1);
+
+   CHECK(lumen_controller_remove(&state, 11) == false);
+   CHECK(lumen_controller_remove(&state, 8) == true);
+   CHECK(lumen_controller_find(&state, 8) == -1);
+   CHECK(lumen_controller_count(&state) == 3);
+   CHECK(lumen_controller_add(&state, 12) == 1);
+   CHECK(lumen_controller_find(&state, 12) == 1);
+
+   lumen_controller_clear(&state);
+   CHECK(lumen_controller_count(&state) == 0);
+   CHECK(lumen_controller_find(&state, 7) == -1);
+   CHECK(lumen_controller_add(&state, 0) == 0);
+
+   CHECK(lumen_controller_add(NULL, 7) == -1);
+   CHECK(lumen_controller_remove(NULL, 7) == false);
+   CHECK(lumen_controller_find(NULL, 7) == -1);
+   CHECK(lumen_controller_count(NULL) == 0);
+   lumen_controller_clear(NULL);
+}
+
 /* Focus transitions are represented without SDL so the reset is host-testable. */
 static void
 test_input_reset(void)
@@ -859,6 +899,7 @@ main(void)
    test_image_limits();
    test_refresh_backoff();
    test_image_retry();
+   test_controller_state();
    test_input_reset();
    test_input_sources();
    test_api_base_url_safety();
