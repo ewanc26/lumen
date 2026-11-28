@@ -19,13 +19,16 @@ SOURCES := test_all.c \
            $(ROOT)/src/ui/layout.c \
            $(CJSON_SRC)
 
+HEADERS := $(sort $(wildcard $(ROOT)/src/*.h) $(wildcard $(ROOT)/src/*/*.h) \
+                  $(CJSON_DIR)/cJSON.h)
+
 INCLUDES := -I$(ROOT)/src -I$(CJSON_DIR)
 TARGET := test_all
 
 .PHONY: all check clean
 all: $(TARGET)
 
-$(TARGET): $(SOURCES)
+$(TARGET): $(SOURCES) $(HEADERS)
 	@if [ ! -f "$(CJSON_SRC)" ]; then \
 		echo "tests: pinned Wolfram cJSON source missing; run ./tools/setup-wolfram.sh" >&2; \
 		exit 1; \
