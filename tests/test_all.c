@@ -16,6 +16,7 @@
 #include "net/image_slots.h"
 #include "playback/hls.h"
 #include "playback/media_key.h"
+#include "playback/retry.h"
 #include "playback/token_refresh.h"
 #include "storage/settings.h"
 #include "util/log_limits.h"
@@ -776,6 +777,25 @@ test_signed_url_renewal(void)
     CHECK(!lumen_token_refresh_needed(404, 0));
     CHECK(!lumen_token_refresh_needed(500, 0));
     CHECK(!lumen_token_refresh_needed(0, 0));
+}
+
+/* Pure retry-policy checks; no player, socket or decoder is involved. */
+static void
+test_live_retry_policy(void)
+{
+    CHECK(lumen_playback_retry_delay_ms(1, 0, true) == 1000);
+    CHECK(lumen_playback_retry_delay_ms(2, 404, true) == 2000);
+    CHECK(lumen_playback_retry_delay_ms(3, 500, true) == 4000);
+    CHECK(lumen_playback_retry_delay_ms(4, 503, true) == 8000);
+    CHECK(lumen_playback_retry_delay_ms(5, 0, true) == LUMEN_PLAYBACK_WAIT_MAX_MS);
+
+    CHECK(lumen_playback_retry_delay_ms(1, 0, false) == 0);
+    CHECK(lumen_playback_retry_delay_ms(0, 0, true) == 0);
+    CHECK(lumen_playback_retry_delay_ms(1, 200, true) == 0);
+    CHECK(lumen_playback_retry_delay_ms(1, 400, true) == 0);
+    CHECK(lumen_playback_retry_delay_ms(1, 401, true) == 0);
+    CHECK(lumen_playback_retry_delay_ms(1, 403, true) == 0);
+    CHECK(lumen_playback_retry_delay_ms(1, 409, true) == 0);
 }
 
 static void
@@ -2211,6 +2231,7 @@ main(void)
    test_hls_url_resolution();
    test_segment_identity();
    test_signed_url_renewal();
+   test_live_retry_policy();
    test_settings();
    test_video_paging();
    test_video_refresh_merge();
