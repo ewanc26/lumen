@@ -310,6 +310,34 @@ test_media_playlist(void)
    CHECK(!playlist.segments[2].has_byte_offset);
    CHECK(playlist.segments[2].byte_start == 2134);
    CHECK(playlist.segments[2].byte_length == 512);
+
+   /* Fixture, not live data: an implicit range after a normal segment must not
+    * inherit the end of an earlier ranged resource. */
+   const char *mixed =
+       "#EXTM3U\n"
+       "#EXT-X-VERSION:6\n"
+       "#EXT-X-TARGETDURATION:4\n"
+       "#EXTINF:1.0,\n"
+       "plain1.m4s?sid=s2\n"
+       "#EXT-X-BYTERANGE:100@100\n"
+       "#EXTINF:1.0,\n"
+       "ranged.m4s?sid=s2\n"
+       "#EXTINF:1.0,\n"
+       "plain2.m4s?sid=s2\n"
+       "#EXT-X-BYTERANGE:50\n"
+       "#EXTINF:1.0,\n"
+       "implicit.m4s?sid=s2\n";
+   CHECK(lumen_hls_parse(mixed, strlen(mixed), base, &playlist));
+   CHECK(playlist.segment_count == 4);
+   CHECK(!playlist.segments[0].has_byterange);
+   CHECK(playlist.segments[1].has_byterange);
+   CHECK(playlist.segments[1].has_byte_offset);
+   CHECK(playlist.segments[1].byte_start == 100);
+   CHECK(!playlist.segments[2].has_byterange);
+   CHECK(playlist.segments[3].has_byterange);
+   CHECK(!playlist.segments[3].has_byte_offset);
+   CHECK(playlist.segments[3].byte_start == 0);
+   CHECK(playlist.segments[3].byte_length == 50);
 }
 
 static void

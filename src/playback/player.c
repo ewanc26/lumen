@@ -260,18 +260,9 @@ source_download(lumen_api *api, lumen_media_kind kind, const char *key,
     }
     free(body);
 
-    /* HLS BYTERANGE without @ is relative to the end of the previous range. */
-    uint64_t cursor = 0;
-    for (size_t i = 0; i < out->segment_count; i++) {
-        lumen_hls_segment *segment = &out->segments[i];
-        if (!segment->has_byterange) {
-            continue;
-        }
-        if (!segment->has_byte_offset && i > 0) {
-            segment->byte_start = cursor;
-        }
-        cursor = segment->byte_start + segment->byte_length;
-    }
+    /* lumen_hls_parse already resolved implicit BYTERANGE offsets using the
+     * immediately preceding segment. Do not recompute them here: skipping a
+     * normal segment between ranges must not reuse the older ranged resource. */
     return WF_OK;
 }
 
