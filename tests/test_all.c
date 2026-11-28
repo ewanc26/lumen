@@ -807,6 +807,59 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Pure focus/scroll rules shared by every navigation path. */
+static void
+test_focus_clamp(void)
+{
+    int focus = 0;
+    int scroll = 0;
+    lumen_layout_clamp_focus(NULL, &scroll, 5, 2);
+    lumen_layout_clamp_focus(&focus, NULL, 5, 2);
+
+    focus = 7;
+    scroll = 4;
+    lumen_layout_clamp_focus(&focus, &scroll, 0, 2);
+    CHECK(focus == 0);
+    CHECK(scroll == 0);
+
+    focus = -3;
+    scroll = -2;
+    lumen_layout_clamp_focus(&focus, &scroll, 5, 2);
+    CHECK(focus == 0);
+    CHECK(scroll == 0);
+
+    focus = 9;
+    scroll = 2;
+    lumen_layout_clamp_focus(&focus, &scroll, 5, 2);
+    CHECK(focus == 4);
+    CHECK(scroll == 3);
+
+    focus = 1;
+    scroll = 4;
+    lumen_layout_clamp_focus(&focus, &scroll, 10, 3);
+    CHECK(focus == 1);
+    CHECK(scroll == 1);
+
+    focus = 8;
+    scroll = 1;
+    lumen_layout_clamp_focus(&focus, &scroll, 10, 3);
+    CHECK(focus == 8);
+    CHECK(scroll == 6);
+
+    focus = 9;
+    scroll = 9;
+    lumen_layout_clamp_focus(&focus, &scroll, 10, 3);
+    CHECK(focus == 9);
+    CHECK(scroll == 7);
+
+    /* A non-positive viewport still keeps the focused row reachable. */
+    focus = 4;
+    scroll = 0;
+    lumen_layout_clamp_focus(&focus, &scroll, 10, 0);
+    CHECK(focus == 4);
+    CHECK(scroll == 4);
+}
+
 /* Pure cache-victim selection; no SDL textures are created. */
 static void
 test_text_cache_policy(void)
@@ -1352,6 +1405,7 @@ main(void)
    test_profile_card_urls();
    test_ui_layout();
    test_text_cache_policy();
+   test_focus_clamp();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

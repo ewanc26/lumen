@@ -116,19 +116,8 @@ visible_rows(const lumen_metrics *m, bool tv, int top)
 static void
 clamp_focus(lumen_app *app, int count, int rows)
 {
-   int *focus = &app->focus[app->tab];
-   if (count <= 0) {
-      *focus = 0;
-      app->scroll[app->tab] = 0;
-      return;
-   }
-   if (*focus < 0) *focus = 0;
-   if (*focus >= count) *focus = count - 1;
-   if (*focus < app->scroll[app->tab]) app->scroll[app->tab] = *focus;
-   if (*focus >= app->scroll[app->tab] + rows) {
-      app->scroll[app->tab] = *focus - rows + 1;
-   }
-   if (app->scroll[app->tab] < 0) app->scroll[app->tab] = 0;
+   lumen_layout_clamp_focus(&app->focus[app->tab], &app->scroll[app->tab],
+                            count, rows);
 }
 
 static void
