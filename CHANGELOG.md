@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Optional JSON fields that are null or wrongly typed no longer produce uninitialized creator handles; parsing keeps the affected field empty.
 - Game controllers are opened explicitly at startup and on hotplug, with bounded handle cleanup and held input cleared when a tracked controller is removed.
 - Failed thumbnails are retried on a bounded backoff instead of never retrying or being fetched every frame.
 - D-pad, keyboard and analog-stick directions are tracked as separate sources, so releasing a stick or key no longer cancels a direction still held elsewhere.
