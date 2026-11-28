@@ -1,0 +1,10 @@
+# Repository metadata: the source for this repository's description and topics.
+# Apply with: gh repo edit ewanc26/lumen --description ... (no sync tooling is vendored).
+core:
+  has_wiki: false          # docs/ is the source of truth
+  has_discussions: false
+  has_projects: false
+repo:
+  description: "Unofficial, community-developed Stream.place viewer for Nintendo Wii U."
+  homepage: ""
+  topics: [at-protocol, atproto, bluesky, nintendo, retrocomputing, wii-u]
