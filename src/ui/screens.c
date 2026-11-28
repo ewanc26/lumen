@@ -57,8 +57,11 @@ item_count(const lumen_app *app)
    switch (app->tab) {
       case LUMEN_TAB_LIVE: return (int) app->live.count;
       case LUMEN_TAB_VIDEOS:
-         return (int) (app->showing_creator_videos ? app->creator_videos.count
-                                                   : app->videos.count);
+         if (app->showing_creator_videos) {
+            return (int) app->creator_videos.count;
+         }
+         /* One extra row loads the next page while the cursor is valid. */
+         return (int) app->videos.count + (lumen_app_videos_more_available(app) ? 1 : 0);
       case LUMEN_TAB_CREATORS: return (int) app->creators.count;
       case LUMEN_TAB_DISCOVER:
          return (int) (app->live.count > 8 ? 8 : app->live.count) +
@@ -240,7 +243,11 @@ activate_item(lumen_app *app, int index)
       return;
    }
    if (app->tab == LUMEN_TAB_VIDEOS) {
-      lumen_app_open_video(app, (size_t) index);
+      if (!app->showing_creator_videos && index >= (int) app->videos.count) {
+         lumen_app_load_more_videos(app);
+      } else {
+         lumen_app_open_video(app, (size_t) index);
+      }
       return;
    }
    if (app->tab == LUMEN_TAB_CREATORS) {
@@ -586,6 +593,17 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          sub = s->creator_handle[0] ? s->creator_handle : s->creator_did;
          draw_card(app, render, surface, &base, index,
                    index == app->focus[app->tab], s->title, sub, meta, thumb, colour);
+      } else if (app->tab == LUMEN_TAB_VIDEOS &&
+                 !app->showing_creator_videos && index >= (int) app->videos.count) {
+         /* Pagination row: the D-pad and touch both reach it via item_count. */
+         SDL_Rect pager = base;
+         draw_panel(render, &pager, LUMEN_PANEL);
+         const char *label = app->loading ? "Loading more videos…" : "Load more videos";
+         int lw = 0;
+         lumen_measure_text(render, LUMEN_FONT_BODY, label, &lw, NULL);
+         lumen_draw_text(render, LUMEN_FONT_BODY, label, pager.x + (pager.w - lw) / 2,
+                         pager.y + (pager.h - 24) / 2,
+                         index == app->focus[app->tab] ? LUMEN_TEXT : LUMEN_MUTED);
       } else if (app->tab == LUMEN_TAB_VIDEOS) {
          const lumen_video_list *list = app->showing_creator_videos ? &app->creator_videos
                                                                    : &app->videos;

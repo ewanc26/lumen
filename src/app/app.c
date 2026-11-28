@@ -17,6 +17,7 @@ typedef enum {
    LOAD_HEALTH,
    LOAD_LIVE,
    LOAD_VIDEOS,
+   LOAD_VIDEOS_MORE,
    LOAD_CREATORS,
    LOAD_CREATOR_VIDEOS,
 } load_task;
@@ -62,6 +63,18 @@ loader_work(lumen_loader *loader)
          lumen_video_list *list = calloc(1, sizeof(*list));
          if (!list) return WF_ERR_ALLOC;
          wf_status st = lumen_api_get_videos(api, NULL, NULL, list);
+         if (st == WF_OK) {
+            loader->payload.videos = list;
+         } else {
+            free(list);
+         }
+         return st;
+      }
+      case LOAD_VIDEOS_MORE: {
+         /* The loader query carries the cursor from the last page. */
+         lumen_video_list *list = calloc(1, sizeof(*list));
+         if (!list) return WF_ERR_ALLOC;
+         wf_status st = lumen_api_get_videos(api, NULL, loader->query, list);
          if (st == WF_OK) {
             loader->payload.videos = list;
          } else {
@@ -238,6 +251,16 @@ consume_loader(lumen_app *app)
             app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
          } else {
             lumen_app_message(app, "Videos unavailable");
+         }
+         free(payload.videos);
+         break;
+      case LOAD_VIDEOS_MORE:
+         if (status == WF_OK && payload.videos) {
+            if (lumen_video_list_append(&app->videos, payload.videos) == 0) {
+               lumen_app_message(app, "No more videos");
+            }
+         } else {
+            lumen_app_message(app, "More videos unavailable");
          }
          free(payload.videos);
          break;
@@ -434,6 +457,22 @@ lumen_app_open_creator(lumen_app *app, size_t index)
             creator->handle);
    loader_start(app, LOAD_CREATOR_VIDEOS, creator->did);
    lumen_app_message(app, "Loading creator videos…");
+}
+
+bool
+lumen_app_videos_more_available(const lumen_app *app)
+{
+   return app && !app->showing_creator_videos && app->videos.cursor[0] != '\0' &&
+          app->videos.count < LUMEN_MAX_VIDEOS;
+}
+
+void
+lumen_app_load_more_videos(lumen_app *app)
+{
+   if (!app || app->loading || !lumen_app_videos_more_available(app)) return;
+   if (loader_start(app, LOAD_VIDEOS_MORE, app->videos.cursor)) {
+      lumen_app_message(app, "Loading more videos…");
+   }
 }
 
 void

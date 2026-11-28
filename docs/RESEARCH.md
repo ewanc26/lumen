@@ -142,3 +142,44 @@ Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty 
 2. **Playback subset is viable but requires custom native work.** Stream.place's fMP4 HLS fits the Wii U better than TS: FFmpeg-wiiu already enables the MOV demuxer, AAC decoder and `h264_mp4toannexb`, and hardware H264 supports High/level 4.2. Lumen must parse HLS playlists, fetch bounded segments with Wolfram/curl, parse init + `moof`/`mdat`, feed H264 to `H264DEC`, decode AAC to PCM for sndcore2, and upload NV12 frames to GX2/SDL textures.
 3. **Explicitly unsupported:** Opus audio (use the AAC-LC track), HEVC/VP9/AV1, WHEP/WebRTC, SAMPLE-AES/commercial DRM, and any claim of generic HLS support. If a stream offers only unsupported variants, show a clear error.
 4. **First hardware milestones:** (a) Wolfram HTTPS XRPC + tokenless thumbnail fetch + clean shutdown; (b) VOD fMP4 playback at a conservative resolution; (c) live fMP4 playback with sliding playlists and `sid` refresh. Do not claim any of these work until tested on real hardware.
+
+## 5. Host connectivity log [host-verified, 2026-11-28]
+
+Probed from the developer's macOS host with plain `curl` (anonymous, no credentials, no cookies). Each row is one request; bodies are not stored, and `sid` values are never recorded. This is **host** evidence only. It shows the public API answers these shapes today. It does not show that Lumen's Wii U build can reach them.
+
+| Request (path under `https://stream.place`) | Status | Observed shape |
+|---|---|---|
+| `GET /api/healthz` | 200 | empty body (as documented) |
+| `GET /xrpc/place.stream.server.getServerTime` | 200 | 42-byte JSON |
+| `GET /xrpc/place.stream.config.getEnv` | 200 | 22-byte JSON |
+| `GET /xrpc/place.stream.live.getLiveUsers?limit=5` | 200 | `streams[]` (5), each with `uri`, `cid`, `author{did,handle}`, `record`, `indexedAt`, `viewerCount` |
+| `GET /xrpc/place.stream.media.getVideoList?limit=5` | 200 | `videos[]` (5) plus `cursor` |
+| `GET /xrpc/place.stream.media.getVideoList?limit=5&cursor=<cursor>` | 200 | second page, 4 videos |
+| `GET /xrpc/place.stream.media.getVideoList?limit=5&repo=<unknown DID>` | 200 | `{"videos":[]}` (empty result) |
+| `GET /xrpc/place.stream.live.searchActorsTypeahead?q=a&limit=5` | 200 | `actors[]` (5) with `did`, `handle` |
+| `GET /xrpc/place.stream.live.searchActorsTypeahead?q=<no match>&limit=5` | 200 | `{"actors":[]}` (empty result) |
+| `GET /xrpc/place.stream.media.getVideo?uri=notauri` | 400 | `{"message": "uri must be a valid AT-URI ..."}` |
+| `GET /xrpc/place.stream.playback.getLivePlaylist?streamer=<unknown>` | 400 | error (body not retained) |
+| `GET /xrpc/place.stream.playback.getLivePlaylist?streamer=<live DID>` | 200 | master: `EXT-X-VERSION:7`; audio `opus` (track 2) and `mp4a.40.2` (track 3); video `CODECS="avc1.4d402a,mp4a.40.2"` at 1920x1080 |
+| `GET ...getLivePlaylist?streamer=<live DID>&track=1&sid=<sid>` | 200 | `application/vnd.apple.mpegurl`; `EXT-X-TARGETDURATION:2`; `EXT-X-MAP` to `getLiveSegment ... seg=init.m4s`; numbered `seg=<n>.m4s` |
+| `GET ...getLiveSegment ... seg=init.m4s` (from the map URI) | 200 | `video/mp4`, 696 bytes, `ftyp` box at offset 4 |
+| `GET /xrpc/place.stream.playback.getVideoPlaylist?uri=<AT-URI>` | 200 | master with one variant: `avc1.64002a,mp4a.40.2`, 1920x1080, 60 fps, `AUDIO="audio"` |
+| `GET /xrpc/place.stream.live.getProfileCard?id=<handle>` | 200 | `image/jpeg`, 1200x630, 47,405 bytes |
+| `GET /xrpc/com.atproto.sync.getBlob?did=<DID>&cid=<video thumb cid>` | 401 | `application/json`, auth required for anonymous reads; **not usable for thumbnails** |
+| `GET https://cdn.stream.place/thumb/<thumb cid>` | not run | host did not resolve from this machine (`Could not resolve host`); **thumbnail CDN unverified** |
+| `GET /xrpc/place.stream.nosuch` (unknown method) | 401 | `{"message": "oauth session not found"}` (unknown routes do not return 404; do not rely on this) |
+
+### What this changes in the research
+
+- The public host is `https://stream.place`. `api.stream.place` was not needed and was not probed further.
+- Viewer thumbnails for videos are **not** verified. The only verified image endpoint is `getProfileCard`, which returns a JPEG. The CDN thumbnail route stays unknown until it resolves from a network that can reach it.
+- Search is limited to creator handle prefix typeahead. No full-text video or stream search endpoint was observed in the Lexicon or in these probes. Lumen's Search must be described as creator search.
+- The observed live H.264 variant (`avc1.4d402a`) and VOD variant (`avc1.64002a`) are within the High/Main profile subset Lumen targets. Opus is advertised alongside AAC on the live master, so track selection must keep choosing AAC.
+
+### Unknowns (not verified)
+
+- Thumbnail CDN reachability and the exact thumbnail URL contract from the Wii U network.
+- `sid` lifetime, eviction and renewal behaviour under long live sessions.
+- Behaviour of unknown XRPC methods (401 observed; documented behaviour unknown).
+- Whether the public endpoints accept the Wii U TLS stack (TLS 1.2 via mbedTLS, no TLS 1.3). Not tested.
+- Whether `getLiveSegment` honours `Range` requests. Section 3 records it as honoured, taken from the Lexicon and frontend notes. Not re-tested in this log, and not tested from Lumen.
