@@ -15,6 +15,8 @@ Command: `make test`
 
 Final overnight-batch state on local `main` at `8ee17d1`, verified locally on macOS, 2026-11-28: `make test` reported 993 checks, 0 failures. That total includes the earlier 637-check suite plus new checks for HLS URL resolution without truncation, `seg`-based live dedupe identity, joined/revalidated API URLs, conflicting navigation buttons, bounded ellipsize measurements, quality-enum wrap, settings save validation, `Video on TV` visibility, both-screen keyboard hints, player footer clock strings, player status geometry inputs, UI content geometry and shared list-count constants.
 
+Verification follow-up on local `main` at `220d7c2`, verified locally on macOS, 2026-11-28: `make test` reported 1017 checks, 0 failures. This adds SDL-free locks for TV sidebar item, list row, card thumbnail/text, keyboard panel/query and player area/footer rectangles; `clang --analyze` on `src/ui/layout.c` was clean.
+
 Earlier local verification on macOS, 2026-11-28: 637 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, TV hint row ordering and non-overlap with the global bar, status-pill clearance from TV sidebar hints and unchanged DRC placement, valid empty-result parsing, null/wrongly typed optional-field fixtures, mixed ranged/non-ranged playlist fixture, refresh/backoff and creator-search scheduling, DID-shaped request identity matching, full query-clear state transitions, and DID usability checks, SDL-free VOD duration formatting including the hour boundary and truncation rejection, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric and canonical boolean settings rejection, API base URL safety, focus input reset, and independent input source tracking).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
@@ -272,6 +274,7 @@ labelled; no live Stream.place response, emulator or Wii U hardware was used.
 - `fix/dead-ui-helpers` (`7840302`): 973 checks, 0 failures.
 - `fix/ui-geometry-constants` (`d2dc129`): 978 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
 - `fix/settings-save-validation` (`8ee17d1`): 993 checks, 0 failures; `clang --analyze` on `src/storage/settings.c` clean.
+- `refactor/ui-geometry-helpers` (`220d7c2`): 1017 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
 
 The host checks cover pure logic and synthetic fixtures only. The player status
 and elapsed-clock paths are verified by the pure duration formatter and the
