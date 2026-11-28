@@ -890,6 +890,13 @@ test_controller_state(void)
    CHECK(lumen_controller_count(&state) == 0);
    CHECK(lumen_controller_find(&state, 7) == -1);
    CHECK(lumen_controller_add(&state, 0) == 0);
+   /* SDL instance IDs may start at zero; zero is a valid tracked ID. */
+   CHECK(lumen_controller_find(&state, 0) == 0);
+   CHECK(lumen_controller_add(&state, 0) == -1);
+   CHECK(lumen_controller_count(&state) == 1);
+   CHECK(lumen_controller_remove(&state, 0) == true);
+   CHECK(lumen_controller_find(&state, 0) == -1);
+   CHECK(lumen_controller_count(&state) == 0);
 
    CHECK(lumen_controller_add(NULL, 7) == -1);
    CHECK(lumen_controller_remove(NULL, 7) == false);

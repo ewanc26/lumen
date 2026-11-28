@@ -32,7 +32,7 @@ lumen_controller_remove(lumen_controller_state *state, int32_t instance_id)
 int
 lumen_controller_find(const lumen_controller_state *state, int32_t instance_id)
 {
-   if (!state || instance_id <= 0) {
+   if (!state || instance_id < 0) {
       return -1;
    }
    for (int i = 0; i < LUMEN_CONTROLLER_MAX; i++) {
