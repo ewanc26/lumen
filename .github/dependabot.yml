@@ -1,0 +1,15 @@
+version: 2
+# Dependabot version updates for Lumen. Lumen has no package-manager
+# dependencies: Wolfram and FFmpeg are pinned by commit in wolfram.ref and
+# ffmpeg.ref, so only GitHub Actions are updated here.
+#
+# A 7-day cooldown lets new releases age; security updates are never delayed.
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

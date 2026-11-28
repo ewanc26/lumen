@@ -1,0 +1,6 @@
+# Canonical pattern from ewanc26/lumen, adapted for Lumen. Area list matches .github/labels.yml.
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/ewanc26/lumen/security/advisories/new
+    about: Never open a public issue for a vulnerability. Use a private security advisory instead.
