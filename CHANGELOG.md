@@ -32,7 +32,9 @@ semantic version tags.
 - Relative HLS references now resolve consistently against the playlist document URL, including origin-only bases and query-only references; absolute URLs longer than the 1 KB storage cap are rejected instead of being silently truncated.
 - HLS playlists now accept signed URLs up to 1 KB on 4 KB lines instead of rejecting the whole playlist when a token makes a line longer than 1 KB.
 - CI push triggers now include `ci/**` and `chore/**` branches.
+- CI now checks that the pinned devkitPro image supplies the SDL2, SDL2_image, SDL2_ttf, curl and mbedTLS portlibs before building.
 - CI now pins the devkitPro container by verified manifest digest and its actions by commit SHA instead of tracking floating tags.
+- The bundled CA file has a documented 180-day refresh cadence, enforced in `make test`; `make cacert` records the refresh date.
 - Research notes now describe the actual pinned Wolfram clone setup instead of a planned submodule.
 - Test records now mention canonical boolean settings validation in the host-check summary.
 - Repository guidelines now point to the implemented `src/api/` and `src/playback/` directories.
