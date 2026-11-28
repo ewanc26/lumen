@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- A second creator tap during an in-flight request no longer relabels the first creator’s videos.
 - Creator searches now wait ten seconds after a failure and no longer repeat an unchanged successful query.
 - Clearing creator search now removes stale results, and late search responses are ignored when the query has changed.
 - Changing the network timeout setting now updates the active API client instead of waiting for a restart.

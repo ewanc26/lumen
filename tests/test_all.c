@@ -987,6 +987,8 @@ test_request_match(void)
    CHECK(!lumen_request_matches("alice", ""));
    CHECK(!lumen_request_matches(NULL, "alice"));
    CHECK(!lumen_request_matches("alice", NULL));
+   CHECK(lumen_request_matches("did:plc:alice", "did:plc:alice"));
+   CHECK(!lumen_request_matches("did:plc:bob", "did:plc:alice"));
 }
 
 int
