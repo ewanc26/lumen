@@ -33,11 +33,14 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 ### Known limitations
 
 - **Search is creator search only.** It is a handle-prefix typeahead. Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
-- **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap. Once extra pages are loaded, the Videos list stops auto-refreshing, so restart Lumen to see new uploads at the top.
-- **Video and live thumbnails do not load.** They use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to initials. Creator cards use the documented `getProfileCard` endpoint instead.
+- **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap. Once extra pages are loaded, the Videos list stops auto-refreshing, so restart Lumen to see new uploads at the top. Tracked in [#6](https://github.com/ewanc26/lumen/issues/6).
+- **Video and live thumbnails do not load.** They use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to initials. Creator cards use the documented `getProfileCard` endpoint instead. Tracked in [#5](https://github.com/ewanc26/lumen/issues/5).
 - **Playback is the documented subset only.** H.264 video (Main or High profile) with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are reported as unsupported and are never advertised.
-- **Not yet run on hardware.** No Wii U run is recorded. Every feature is untested on a console until [`docs/TESTING.md`](docs/TESTING.md) says otherwise.
-- **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such.
+- **Not yet run on hardware.** No Wii U run is recorded. Every feature is untested on a console until [`docs/TESTING.md`](docs/TESTING.md) says otherwise. Tracked in [#9](https://github.com/ewanc26/lumen/issues/9).
+- **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such. Tracked in [#10](https://github.com/ewanc26/lumen/issues/10).
+- **No release yet.** There is no `v*` tag or GitHub release, so there is no `.wuhb` to download. Tracked in [#10](https://github.com/ewanc26/lumen/issues/10).
+
+Open issues are listed under [Issues](https://github.com/ewanc26/lumen/issues).
 
 ## API
 
@@ -59,16 +62,27 @@ Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from 
 
 No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 
+## Logs and debugging
+
+Lumen writes its log to `sd:/wiiu/apps/lumen/lumen.log` when the SD card is available. Lines are tagged `ERROR`, `WARN`, `INFO` or `DEBUG`.
+
+- **DEBUG** lines are on by default. They cover XRPC and HTTP requests, their status and sizes, playlist and media chunk sizes, thumbnail fetches and loader start and finish. Build with `LUMEN_DEBUG_LOG=0` to strip them. Changing that flag needs `make clean` first.
+- **Redaction:** URLs appear with their query string replaced by `[query]`. Tokens, `sid` values and signed URLs are never written. `make test` enforces this.
+- **Rotation:** when the log passes `LUMEN_LOG_MAX_BYTES` (256 KiB), it moves to `lumen.log.old`, and the previous `.old` file is replaced.
+
+When you report a problem, attach the log after checking it for anything you consider private.
+
 ## Build and test
 
 ```sh
 make setup-host                # host-only: checkout and verify pinned sources
-make test                      # host-only parsing, settings, layout, scheduling and input-state tests
+make test                      # host tests, log-redaction and CA-expiry checks (needs python3, openssl)
 
 export DEVKITPRO=/opt/devkitpro
 export DEVKITPPC=/opt/devkitpro/devkitPPC
 make setup                     # build the pinned Wolfram and playback libraries
 make                           # Wii U cross-build: lumen.rpx and lumen.wuhb
+make LUMEN_DEBUG_LOG=0 clean all   # cross-build without DEBUG log lines
 make bundle                    # copy the WUHB and create an entropy seed if absent
 ```
 

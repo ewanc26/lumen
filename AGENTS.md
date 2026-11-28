@@ -10,11 +10,12 @@ Lumen is an unofficial, community-developed Stream.place viewing client for the 
 - Prefer working functionality over mockups. Keep the app buildable at every step.
 - Use Wolfram through its public headers and pinned revision in `wolfram.ref`. Run `./tools/setup-wolfram.sh --check-only` before relying on it. Do not build against a dirty Wolfram checkout.
 - Do not duplicate Wolfram's HTTP/TLS, JSON, image, validation, retry or error-status functionality inside Lumen.
-- Stream.place-specific API logic belongs in `src/api/`; playback in `src/playback/`; UI, input and persistence remain separate.
+- Module layout: Stream.place API in `src/api/`; playback in `src/playback/`; image fetching and caching in `src/net/`; screens in `src/ui/`; input in `src/input/`; settings and persistence in `src/storage/`; logging, paths and build info in `src/util/`. Keep these separate.
 - Cobalt is a reference for Wii U architecture and conventions, not a runtime dependency. Do not copy large blocks of its implementation.
 - Keep SDL2 owning ProcUI. Do not call `ProcUIInit`/`ProcUIProcessMessages`; do not double-initialise `nn::ac`.
 - HTTPS verification stays enabled. Never set `CURLOPT_SSL_VERIFYPEER=0` or equivalent. Bundle and refresh CA certificates.
-- Never log bearer tokens, credentials or full signed URLs. Never store credentials in plaintext.
+- Never store credentials in plaintext.
+- Logging: use `LUMEN_LOGE`/`LUMEN_LOGW`/`LUMEN_LOGI` for lines that matter, and `LUMEN_LOGD` for debug detail. Never format a token, credential, `sid`, body or raw URL. Show URLs through `lumen_redact_url` (`src/util/redact.h`), and log lengths, counts and presence flags instead of values. `make test` runs `tests/check_log_redaction.py` and fails on violations. Length and count identifiers (`*_len`, `*_count`) are allowed.
 - Keep allocations bounded and network requests limited; assume the Wii U has little RAM and slow storage.
 - Do not advertise unsupported media formats. Describe the exact playback subset that is implemented and tested.
 - Respect the independent identity: no Nintendo or Stream.place logos/branding assets, and no implication of endorsement.
@@ -24,6 +25,12 @@ Lumen is an unofficial, community-developed Stream.place viewing client for the 
 - C source, Wolfram-style `wf_status` for errors crossing the Wolfram boundary; Lumen-owned statuses translate at the boundary.
 - Semantic version tags; buildinfo from `git describe`.
 - `.clang-format` from the developer's shared convention; host tests under `tests/`.
+- `make test` runs the host unit tests, the log-redaction check and the CA-bundle expiry check (`tests/check_cacert_expiry.py`). It needs `python3` and `openssl`, but no devkitPro. Do not weaken either check to make a change pass; fix the code instead.
+- Debug logging is on by default (`LUMEN_DEBUG_LOG=1`). Changing that flag needs `make clean`.
+- Release tags are `vX.Y.Z` (optionally with a prerelease suffix). Run `tools/release-check.sh` before tagging: the tag must sit on `origin/main`, `CHANGELOG.md` must have a section for that version, and CI must be green on the tagged commit. Do not push a release tag to test the workflow.
+- Shared repository files (issue and PR templates, labels, dependabot, logo under `docs/logo/`) follow the layout in `ewanc26/cobalt`. Keep them consistent with that layout when editing them.
 - AGPL-3.0-only. Third-party fonts/assets must record their licences in `docs/DEPENDENCIES.md`.
 
-Nothing goes straight to main: branch, PR, green CI, rebase merge.
+Nothing goes straight to main: branch, PR, green CI, rebase merge. `main` is protected: pull requests are required, stale reviews are dismissed, linear history is required, and force pushes and deletions are blocked. Name the verification in the PR body: host, emulator or hardware.
+
+Track unfinished work as issues, using the templates in `.github/ISSUE_TEMPLATE/`. Do not claim a feature works until `docs/TESTING.md` records a run in the stated environment.
