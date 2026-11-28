@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- L/R in the player now moves from the section being watched, so switching sections from Videos reaches Creators instead of Live.
 - Thumbnail decoding now uses Wolfram's bounded image API, rejecting oversized sources before any full-size surface is allocated.
 - Failed list loads now back off for ten seconds instead of retrying every frame, and Discover continues to the other list instead of being starved by one failing request.
 - Empty `streams`, `videos` and `actors` arrays are treated as valid empty results instead of parse errors, so "no matches" and "nothing live" no longer look like connection failures.

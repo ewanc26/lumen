@@ -107,6 +107,22 @@ lumen_layout_row_at(int y, int top, int rows)
     return row;
 }
 
+int
+lumen_layout_next_nav(int current, int previous, int direction)
+{
+    /* The player has no sidebar entry, so L/R there must continue from the
+     * section the user was watching rather than from Discover. */
+    int base = current;
+    if (base == LUMEN_NAV_PLAYER || base < 0 || base >= LUMEN_NAV_COUNT) {
+        base = previous;
+    }
+    if (base == LUMEN_NAV_PLAYER || base < 0 || base >= LUMEN_NAV_COUNT) {
+        base = LUMEN_NAV_DISCOVER;
+    }
+    int step = direction % LUMEN_NAV_COUNT;
+    return (base + step + LUMEN_NAV_COUNT) % LUMEN_NAV_COUNT;
+}
+
 lumen_ui_rect
 lumen_layout_search_rect(bool tv)
 {

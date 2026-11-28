@@ -427,6 +427,20 @@ test_ui_layout(void)
     CHECK(lumen_layout_row_at(317, 88, 2) == 1);
     CHECK(lumen_layout_row_at(318, 88, 2) == -1);
 
+    /* L/R continues from the section being watched, even inside the player. */
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_VIDEOS, LUMEN_NAV_VIDEOS, 1) ==
+          LUMEN_NAV_CREATORS);
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_PLAYER, LUMEN_NAV_VIDEOS, 1) ==
+          LUMEN_NAV_CREATORS);
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_PLAYER, LUMEN_NAV_VIDEOS, -1) ==
+          LUMEN_NAV_LIVE);
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_PLAYER, LUMEN_NAV_PLAYER, 1) ==
+          LUMEN_NAV_LIVE);
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_SETTINGS, LUMEN_NAV_SETTINGS, 1) ==
+          LUMEN_NAV_DISCOVER);
+    CHECK(lumen_layout_next_nav(LUMEN_NAV_DISCOVER, LUMEN_NAV_DISCOVER, -1) ==
+          LUMEN_NAV_SETTINGS);
+
     /* Shared search/header geometry must stay clear of the first result row. */
     lumen_ui_rect tv_search = lumen_layout_search_rect(true);
     CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);
