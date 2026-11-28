@@ -245,6 +245,7 @@ consume_loader(lumen_app *app)
       case LOAD_VIDEOS:
          if (status == WF_OK && payload.videos) {
             app->videos = *payload.videos;
+            app->videos_paged = false;
             app->tab_ready[LUMEN_TAB_VIDEOS] = true;
             app->tab_fetched_at[LUMEN_TAB_VIDEOS] = SDL_GetTicks();
             app->tab_ready[LUMEN_TAB_DISCOVER] = app->live.count > 0;
@@ -256,6 +257,7 @@ consume_loader(lumen_app *app)
          break;
       case LOAD_VIDEOS_MORE:
          if (status == WF_OK && payload.videos) {
+            app->videos_paged = true;
             if (lumen_video_list_append(&app->videos, payload.videos) == 0) {
                lumen_app_message(app, "No more videos");
             }
@@ -528,7 +530,8 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
          loader_start(app, LOAD_LIVE, NULL);
       } else if ((app->tab == LUMEN_TAB_VIDEOS || app->tab == LUMEN_TAB_DISCOVER) &&
                  (!app->tab_ready[LUMEN_TAB_VIDEOS] ||
-                  now - app->tab_fetched_at[LUMEN_TAB_VIDEOS] > REFRESH_MS)) {
+                  (!app->videos_paged &&
+                   now - app->tab_fetched_at[LUMEN_TAB_VIDEOS] > REFRESH_MS))) {
          loader_start(app, LOAD_VIDEOS, NULL);
       }
    }

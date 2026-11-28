@@ -159,7 +159,8 @@ lumen_api_get_videos(lumen_api *api, const char *repo, const char *cursor,
    size_t len = 0;
    wf_xrpc_param params[3];
    size_t count = 0;
-   char limit[] = "40";
+   char limit[8];
+   snprintf(limit, sizeof(limit), "%d", LUMEN_VIDEO_PAGE_SIZE);
    params[count++] = (wf_xrpc_param) {"limit", limit};
    if (repo && repo[0]) {
       params[count++] = (wf_xrpc_param) {"repo", repo};

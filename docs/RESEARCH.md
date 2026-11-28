@@ -166,19 +166,20 @@ Probed from the developer's macOS host with plain `curl` (anonymous, no credenti
 | `GET /xrpc/place.stream.playback.getVideoPlaylist?uri=<AT-URI>` | 200 | master with one variant: `avc1.64002a,mp4a.40.2`, 1920x1080, 60 fps, `AUDIO="audio"` |
 | `GET /xrpc/place.stream.live.getProfileCard?id=<handle>` | 200 | `image/jpeg`, 1200x630, 47,405 bytes |
 | `GET /xrpc/com.atproto.sync.getBlob?did=<DID>&cid=<video thumb cid>` | 401 | `application/json`, auth required for anonymous reads; **not usable for thumbnails** |
-| `GET https://cdn.stream.place/thumb/<thumb cid>` | not run | host did not resolve from this machine (`Could not resolve host`); **thumbnail CDN unverified** |
+| `GET https://cdn.stream.place/thumb/<thumb cid>` | not run | **DNS NXDOMAIN** from the local resolver and from public resolvers 1.1.1.1 and 8.8.8.8 (`dig`, 2026-11-28). The host does not resolve, so the thumbnail URLs Lumen builds cannot load. |
 | `GET /xrpc/place.stream.nosuch` (unknown method) | 401 | `{"message": "oauth session not found"}` (unknown routes do not return 404; do not rely on this) |
 
 ### What this changes in the research
 
 - The public host is `https://stream.place`. `api.stream.place` was not needed and was not probed further.
-- Viewer thumbnails for videos are **not** verified. The only verified image endpoint is `getProfileCard`, which returns a JPEG. The CDN thumbnail route stays unknown until it resolves from a network that can reach it.
+- **Defect:** `src/api/parse.c` builds video and live thumbnails as `https://cdn.stream.place/thumb/<cid>`, and that host does not resolve on public DNS. Thumbnails therefore fall back to placeholders. Nothing in this research shows a replacement thumbnail endpoint. The only verified image endpoint is `getProfileCard`, which returns a JPEG.
+- `getVideoList` with `limit=20` returned 9 items plus a cursor. Following the cursor returned 9 items and no cursor. The server can return fewer items than `limit`, so clients must end paging on an absent cursor or an empty page, not on a count.
 - Search is limited to creator handle prefix typeahead. No full-text video or stream search endpoint was observed in the Lexicon or in these probes. Lumen's Search must be described as creator search.
 - The observed live H.264 variant (`avc1.4d402a`) and VOD variant (`avc1.64002a`) are within the High/Main profile subset Lumen targets. Opus is advertised alongside AAC on the live master, so track selection must keep choosing AAC.
 
 ### Unknowns (not verified)
 
-- Thumbnail CDN reachability and the exact thumbnail URL contract from the Wii U network.
+- Thumbnail source for videos and live streams. The CDN host in the frontend source does not resolve, and `com.atproto.sync.getBlob` needs auth.
 - `sid` lifetime, eviction and renewal behaviour under long live sessions.
 - Behaviour of unknown XRPC methods (401 observed; documented behaviour unknown).
 - Whether the public endpoints accept the Wii U TLS stack (TLS 1.2 via mbedTLS, no TLS 1.3). Not tested.

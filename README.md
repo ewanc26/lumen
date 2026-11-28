@@ -56,6 +56,15 @@ Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb` (or use the `dist/` layout from 
 
 Every action is reachable without touch. D-pad or left stick moves focus, **A** opens, **B** goes back, **X** refreshes or closes the keyboard, **Y** opens creator search, **L/R** switch sections, and **+** opens Settings. The GamePad additionally supports taps in the tab strip, lists and on-screen keyboard.
 
+## Known limitations
+
+- **Search is creator search only.** It is a handle-prefix typeahead (`searchActorsTypeahead`). Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
+- **Videos stop at 40 items.** The Videos list is capped in memory. "Load more" fetches the next page through the cursor, and after 40 items it stops. The list stops auto-refreshing once extra pages are loaded, so restart Lumen to see new uploads at the top.
+- **Thumbnails do not load.** Video and live thumbnails are built from `cdn.stream.place`, which does not resolve in public DNS (checked 2026-11-28). Cards fall back to placeholders. No replacement thumbnail source is documented yet.
+- **Playback is the documented subset only.** H.264 High/Main video with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are not supported and are not advertised.
+- **Not yet run on hardware.** No Wii U run has been recorded. Every feature is untested on a console until `docs/TESTING.md` says otherwise.
+- **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such. None have been taken.
+
 ## Licence
 
 AGPL-3.0-only. See `LICENSE`, `CONTRIBUTING.md`, and `docs/DEPENDENCIES.md` for third-party notices.
