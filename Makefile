@@ -64,6 +64,11 @@ $(error Wolfram library missing - run ./tools/setup-wolfram.sh)
 endif
 endif
 
+# Debug-level logging is compiled in by default. Build with LUMEN_DEBUG_LOG=0
+# to remove the DEBUG lines from the binary.
+LUMEN_DEBUG_LOG ?= 1
+LOG_CFLAGS := $(if $(filter 1,$(LUMEN_DEBUG_LOG)),-DLUMEN_DEBUG_LOG=1)
+
 WOLFRAM_CFLAGS := -DLUMEN_HAS_WOLFRAM=1 \
                   -I$(WOLFRAM_ROOT)/include \
                   -I$(WOLFRAM_BUILD)/_deps/cjson-src
@@ -106,7 +111,7 @@ CFLAGS = -g -Wall -Wextra -O2 -ffunction-sections -fdata-sections \
          $(MACHDEP) $(INCLUDE) \
          -D__WIIU__ -DESPRESSO -DCURL_STATICLIB \
          -I$(WIIU_PORTLIBS)/include/SDL2 \
-         $(WOLFRAM_CFLAGS) $(FFMPEG_CFLAGS) -std=c11
+         $(WOLFRAM_CFLAGS) $(FFMPEG_CFLAGS) $(LOG_CFLAGS) -std=c11
 ASFLAGS := -g $(MACHDEP)
 LDFLAGS = $(RPXSPECS) -g $(MACHDEP) -Wl,-Map,$(notdir $*.map)
 

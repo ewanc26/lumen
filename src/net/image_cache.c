@@ -4,6 +4,7 @@
 #include "net/image_retry.h"
 #include "net/image_slots.h"
 #include "util/log.h"
+#include "util/redact.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -91,7 +92,11 @@ fetch_thread(void *userdata)
       snprintf(url, sizeof(url), "%s", cache->slots[index].url);
       SDL_UnlockMutex(cache->mutex);
 
+      char shown[LUMEN_URL_LOG_MAX];
+      lumen_redact_url(url, shown, sizeof(shown));
+      LUMEN_LOGD("thumbnail fetch: %s", shown);
       status = lumen_api_fetch_public(cache->api, url, IMAGE_MAX_BYTES, &raw, &len);
+      LUMEN_LOGD("thumbnail fetch: %s -> status %d, %zu bytes", shown, (int) status, len);
 
       SDL_LockMutex(cache->mutex);
       if (cache->slots[index].state == SLOT_PENDING &&

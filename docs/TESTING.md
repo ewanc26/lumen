@@ -306,3 +306,7 @@ Not tested. In particular, the following remain unverified on hardware:
 ## Logs and privacy
 
 Runtime logs are written under `sd:/wiiu/apps/lumen/lumen.log` when the SD card is available. Lumen never logs bearer tokens, credentials or full signed URLs. Redact logs before sharing them in an issue.
+
+DEBUG lines are compiled in by default (`LUMEN_DEBUG_LOG=1`; build with `LUMEN_DEBUG_LOG=0` to strip them). They cover XRPC and HTTP requests, playlist and media chunk sizes, thumbnail fetches and loader start and finish. URLs are logged through `lumen_redact_url`, which keeps the scheme, host and path and replaces the query with `[query]`. `make test` fails if a log call formats a token, `sid`, URL or body value (`tests/check_log_redaction.py`). Lengths and counts are allowed.
+
+When `lumen.log` passes `LUMEN_LOG_MAX_BYTES` (256 KiB) it is moved to `lumen.log.old`, and the previous `.old` file is replaced. Changing `LUMEN_DEBUG_LOG` needs `make clean` first, because the build does not track that flag.

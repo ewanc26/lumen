@@ -3,6 +3,7 @@
 #include "api/range_limits.h"
 #include "api/urls.h"
 #include "util/log.h"
+#include "util/redact.h"
 #include "util/rng.h"
 
 #include <stdio.h>
@@ -22,6 +23,7 @@ fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
       return WF_ERR_STATE;
    }
 
+   LUMEN_LOGD("XRPC %s: %zu parameter(s)", nsid, param_count);
    wf_response response = {0};
    wf_status st = wf_xrpc_query_params(api->client, nsid, params, param_count, &response);
    if (st != WF_OK) {
@@ -29,6 +31,8 @@ fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
       wf_response_free(&response);
       return st;
    }
+   LUMEN_LOGD("XRPC %s: HTTP %d, %zu bytes", nsid, (int) response.status,
+              response.body_len);
 
    if (!response.body || response.body_len == 0) {
       LUMEN_LOGE("XRPC %s returned an empty body", nsid);
@@ -250,10 +254,16 @@ fetch_absolute(lumen_api *api, const char *url, size_t max_bytes, bool public_on
       return WF_ERR_INVALID_ARG;
    }
 
+   char shown[LUMEN_URL_LOG_MAX];
+   lumen_redact_url(url, shown, sizeof(shown));
+   LUMEN_LOGD("GET %s (%s, max %zu bytes)", shown, public_only ? "public" : "limited",
+              max_bytes);
    wf_response response = {0};
    wf_status st = public_only
                       ? wf_http_get_public(api->client, url, max_bytes, &response)
                       : wf_http_get_limited(api->client, url, max_bytes, &response);
+   LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
+              (int) response.status, response.body_len);
    if (st != WF_OK && st != WF_ERR_HTTP) {
       wf_response_free(&response);
       return st;
@@ -308,8 +318,13 @@ lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t 
    snprintf(range, sizeof(range), "bytes=%llu-%llu", (unsigned long long) start,
             (unsigned long long) (start + length - 1));
    wf_http_header headers[] = {{"Range", range}};
+   char shown[LUMEN_URL_LOG_MAX];
+   lumen_redact_url(url, shown, sizeof(shown));
+   LUMEN_LOGD("GET %s (range %s)", shown, range);
    wf_response response = {0};
    wf_status st = wf_http_get_with_headers(api->client, url, headers, 1, &response);
+   LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
+              (int) response.status, response.body_len);
    if (st != WF_OK && st != WF_ERR_HTTP) {
       wf_response_free(&response);
       return st;
@@ -350,6 +365,9 @@ lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *t
       params[count++] = (wf_xrpc_param) {"sid", sid};
    }
 
+   const char *LUMEN_UNUSED session_note = sid && sid[0] ? "present" : "absent";
+   LUMEN_LOGD("playlist request: live=%d track=%s session %s", live ? 1 : 0,
+              track && track[0] ? track : "(none)", session_note);
    wf_status st = fetch_json(api,
                              live ? "place.stream.playback.getLivePlaylist"
                                   : "place.stream.playback.getVideoPlaylist",
@@ -358,9 +376,12 @@ lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *t
       return st;
    }
    if (len > PLAYLIST_MAX_BYTES) {
+      LUMEN_LOGW("playlist of %zu bytes exceeds the %u byte limit", len,
+                 (unsigned) PLAYLIST_MAX_BYTES);
       free(body);
       return WF_ERR_VALIDATION;
    }
+   LUMEN_LOGD("playlist body: %zu bytes", len);
    *out_body = body;
    *out_len = len;
    return WF_OK;

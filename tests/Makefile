@@ -1,5 +1,5 @@
 CC ?= cc
-CFLAGS ?= -g -Wall -Wextra -O2 -std=c11
+CFLAGS ?= -g -Wall -Wextra -O2 -std=c11 -DLUMEN_DEBUG_LOG=1
 
 ROOT := $(CURDIR)/..
 CJSON_DIR := $(ROOT)/external/wolfram/build-wiiu/_deps/cjson-src
@@ -24,6 +24,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/storage/settings.c \
            $(ROOT)/src/util/log_limits.c \
            $(ROOT)/src/util/rng_stream.c \
+           $(ROOT)/src/util/redact.c \
            $(ROOT)/src/ui/duration.c \
            $(ROOT)/src/ui/layout.c \
            $(ROOT)/src/ui/text_cache_policy.c \

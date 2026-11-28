@@ -19,6 +19,9 @@ import sys
 SECRET_WORDS = {"url", "uri", "sid", "token", "bearer", "password", "secret",
                 "auth", "cookie", "jwt", "body"}
 ALLOWED = {"base_url", "nsid"}
+# A length or count of a secret-bearing value is not the value itself, so
+# `body_len` or `url_count` may be logged.
+SIZE_WORDS = {"len", "length", "size", "count", "bytes"}
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 STRING = re.compile(r'"(?:\\.|[^"\\])*"')
 CALL = re.compile(r"\bLUMEN_LOG[A-Z]*\s*\(")
@@ -51,7 +54,10 @@ def secret_identifier(args):
     for ident in IDENT.findall(code):
         if ident.lower() in ALLOWED:
             continue
-        if any(part in SECRET_WORDS for part in ident.lower().split("_")):
+        parts = ident.lower().split("_")
+        if parts[-1] in SIZE_WORDS:
+            continue
+        if any(part in SECRET_WORDS for part in parts):
             return ident
     return None
 
@@ -85,6 +91,8 @@ def selftest():
     assert secret_identifier(arg(list(log_calls(multi))[0][1])) == "sid", "multi-line call missed"
     assert secret_identifier(arg(list(log_calls(ok))[0][1])) is None, "base_url wrongly flagged"
     assert secret_identifier(arg(list(log_calls(ok2))[0][1])) is None, "nsid wrongly flagged"
+    size = 'LUMEN_LOGD("%zu bytes", response.body_len)'
+    assert secret_identifier(arg(list(log_calls(size))[0][1])) is None, "length flagged"
     prose = 'LUMEN_LOGW("fetch URL and token words in prose")'
     assert secret_identifier(arg(list(log_calls(prose))[0][1])) is None, "string literal flagged"
     print("log redaction selftest: ok")
