@@ -41,6 +41,14 @@ wf_status lumen_api_get_playlist(lumen_api *api, bool live, const char *key,
                                  const char *track, const char *sid,
                                  char **out_body, size_t *out_len);
 
+/* Playlist fetch that also reports the XRPC HTTP status (0 on transport
+ * failure). Playback uses it to keep documented session/auth failures out of
+ * the live retry loop. The status is a number, never an error body or URL. */
+wf_status lumen_api_get_playlist_status(lumen_api *api, bool live, const char *key,
+                                        const char *track, const char *sid,
+                                        char **out_body, size_t *out_len,
+                                        int *out_status);
+
 /* Public HTTPS GET for CDN thumbnails. Never sends credentials. Returns an
  * owned buffer; URLs are full signed URLs and must not be logged. */
 wf_status lumen_api_fetch_public(lumen_api *api, const char *url,

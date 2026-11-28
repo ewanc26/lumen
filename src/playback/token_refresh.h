@@ -12,3 +12,9 @@
  * auth failures, so 401 must keep its own handling. This is a bounded local
  * recovery, not a documented Stream.place renewal API. */
 bool lumen_token_refresh_needed(int http_status, unsigned int renewals);
+
+/* True only for an absolute HTTPS media URL carrying upstream's signed
+ * `token`/`expires` query pair and not an XRPC route. Upstream also uses 403
+ * for policy and session failures on XRPC, which a playlist refetch cannot
+ * fix; those must stay terminal. */
+bool lumen_token_refresh_url_allowed(const char *url);
