@@ -189,6 +189,24 @@ lumen_layout_tv_sidebar_hint(int height, int row)
     return rect;
 }
 
+lumen_ui_rect
+lumen_layout_status_pill(bool tv, int width, int height, bool keyboard_open)
+{
+    lumen_ui_rect rect = {0, 0, 0, 0};
+    int left = tv ? LUMEN_UI_TV_STATUS_X : LUMEN_UI_DRC_MARGIN;
+    int right = tv ? LUMEN_UI_TV_STATUS_RIGHT : LUMEN_UI_DRC_MARGIN;
+    if (width <= left + right || height <= LUMEN_UI_STATUS_Y_OFFSET) {
+        return rect;
+    }
+
+    rect.x = left;
+    rect.w = width - left - right;
+    rect.h = tv || keyboard_open ? LUMEN_UI_STATUS_H : LUMEN_UI_STATUS_DRC_H;
+    rect.y = !tv && keyboard_open ? LUMEN_UI_KB_MESSAGE_Y
+                                  : height - LUMEN_UI_STATUS_Y_OFFSET;
+    return rect;
+}
+
 bool
 lumen_layout_clamp_touch(float x, float y, int width, int height,
                          int *out_x, int *out_y)

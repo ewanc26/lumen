@@ -596,6 +596,33 @@ test_ui_layout(void)
                                        LUMEN_UI_TV_SIDEBAR_HINT_ROWS).h == 0);
     CHECK(lumen_layout_hint_bar(0, LUMEN_UI_TV_HEIGHT).h == 0);
 
+    /* The status pill must not cover TV sidebar hints; DRC keeps its existing
+     * placement and dedicated keyboard row. */
+    lumen_ui_rect tv_pill = lumen_layout_status_pill(true, LUMEN_UI_TV_WIDTH,
+                                                     LUMEN_UI_TV_HEIGHT, false);
+    CHECK(tv_pill.w > 0 && tv_pill.h > 0);
+    CHECK(tv_pill.x >= LUMEN_UI_SIDEBAR_W);
+    CHECK(tv_pill.x + tv_pill.w <=
+          LUMEN_UI_TV_WIDTH - LUMEN_UI_TV_STATUS_RIGHT);
+    CHECK(tv_pill.x >= hint_top.x + hint_top.w);
+    CHECK(tv_pill.x >= hint_bottom.x + hint_bottom.w);
+    CHECK(tv_pill.y == LUMEN_UI_TV_HEIGHT - LUMEN_UI_STATUS_Y_OFFSET);
+    CHECK(tv_pill.h == LUMEN_UI_STATUS_H);
+    CHECK(lumen_layout_status_pill(true, LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT,
+                                   true)
+              .y == tv_pill.y);
+
+    lumen_ui_rect drc_pill = lumen_layout_status_pill(false, LUMEN_UI_DRC_WIDTH,
+                                                      LUMEN_UI_DRC_HEIGHT, false);
+    CHECK(drc_pill.x == LUMEN_UI_DRC_MARGIN);
+    CHECK(drc_pill.w == LUMEN_UI_DRC_WIDTH - LUMEN_UI_DRC_MARGIN * 2);
+    CHECK(drc_pill.y == LUMEN_UI_DRC_HEIGHT - LUMEN_UI_STATUS_Y_OFFSET);
+    CHECK(drc_pill.h == LUMEN_UI_STATUS_DRC_H);
+    lumen_ui_rect kb_pill = lumen_layout_status_pill(false, LUMEN_UI_DRC_WIDTH,
+                                                     LUMEN_UI_DRC_HEIGHT, true);
+    CHECK(kb_pill.y == LUMEN_UI_KB_MESSAGE_Y && kb_pill.h == LUMEN_UI_KB_MESSAGE_H);
+    CHECK(lumen_layout_status_pill(false, 0, LUMEN_UI_DRC_HEIGHT, false).w == 0);
+
     /* Shared search/header geometry must stay clear of the first result row. */
     lumen_ui_rect tv_search = lumen_layout_search_rect(true);
     CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);

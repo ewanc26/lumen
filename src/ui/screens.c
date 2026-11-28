@@ -528,20 +528,13 @@ draw_status(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 {
    const lumen_metrics *m = render->metrics;
    if (app->message[0]) {
-      SDL_Rect pill = {m->margin, m->height - 92, m->width - m->margin * 2, 34};
-      if (surface == LUMEN_SURFACE_DRC) {
-         if (app->keyboard_open) {
-            /* Keep the message clear of the keyboard's action row. */
-            pill.y = LUMEN_UI_KB_MESSAGE_Y;
-            pill.h = LUMEN_UI_KB_MESSAGE_H;
-         } else {
-            pill.y = m->height - 92;
-            pill.h = 30;
-         }
-      }
+      lumen_ui_rect rect = lumen_layout_status_pill(
+          surface == LUMEN_SURFACE_TV, m->width, m->height, app->keyboard_open);
+      if (rect.w <= 0 || rect.h <= 0) return;
+      SDL_Rect pill = to_sdl_rect(rect);
       draw_panel(render, &pill, (SDL_Color) {14, 22, 54, 232});
-      draw_clipped(render, LUMEN_FONT_CAPTION, app->message, pill.x + 12,
-                   pill.y + 5, pill.w - 24, LUMEN_CYAN);
+      draw_clipped(render, LUMEN_FONT_CAPTION, app->message, rect.x + 12,
+                   rect.y + 5, rect.w - 24, LUMEN_CYAN);
    }
 }
 
