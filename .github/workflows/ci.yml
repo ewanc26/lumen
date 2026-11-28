@@ -2,7 +2,7 @@ name: CI gate
 
 on:
   push:
-    branches: [main, 'feat/**', 'fix/**', 'docs/**', 'test/**']
+    branches: [main, 'feat/**', 'fix/**', 'docs/**', 'ci/**', 'chore/**', 'test/**']
   pull_request:
 
 jobs:
