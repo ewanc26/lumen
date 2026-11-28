@@ -1,4 +1,5 @@
 #include "api/parse.h"
+#include "api/number_limits.h"
 
 #include <cJSON.h>
 #include <stdio.h>
@@ -41,11 +42,11 @@ copy_thumb(const cJSON *record, char *out, size_t out_size)
 }
 
 static uint64_t
-number_u64(const cJSON *obj, const char *key)
+number_u64(const cJSON *obj, const char *key, uint64_t cap)
 {
    const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
-   if (v != NULL && cJSON_IsNumber(v) && v->valuedouble > 0) {
-      return (uint64_t) v->valuedouble;
+   if (v != NULL && cJSON_IsNumber(v)) {
+      return lumen_json_u64_capped(v->valuedouble, cap);
    }
    return 0;
 }
@@ -87,7 +88,7 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
          copy_thumb(record, s->thumbnail, sizeof(s->thumbnail));
       }
       const cJSON *vc = cJSON_GetObjectItemCaseSensitive(item, "viewerCount");
-      s->viewer_count = (int) number_u64(vc, "count");
+      s->viewer_count = (int) number_u64(vc, "count", LUMEN_JSON_COUNT_MAX);
       s->live = true;
    }
    cJSON_Delete(root);
@@ -129,11 +130,12 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       if (cJSON_IsObject(record)) {
          copy_str(record, "title", v->title, sizeof(v->title));
          copy_str(record, "createdAt", v->created_at, sizeof(v->created_at));
-         v->duration_ms = number_u64(record, "durationMs");
+         v->duration_ms =
+             number_u64(record, "durationMs", LUMEN_JSON_DURATION_MS_MAX);
          copy_thumb(record, v->thumbnail, sizeof(v->thumbnail));
       }
       const cJSON *counts = cJSON_GetObjectItemCaseSensitive(item, "viewCounts");
-      v->views = (int) number_u64(counts, "count");
+      v->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
    }
    cJSON_Delete(root);
    /* The server can return fewer items than requested and no cursor. An empty
@@ -189,7 +191,7 @@ lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
    const cJSON *record = cJSON_GetObjectItemCaseSensitive(root, "record");
    copy_str(record, "title", out->title, sizeof(out->title));
    copy_str(record, "createdAt", out->created_at, sizeof(out->created_at));
-   out->duration_ms = number_u64(record, "durationMs");
+   out->duration_ms = number_u64(record, "durationMs", LUMEN_JSON_DURATION_MS_MAX);
    copy_thumb(record, out->thumbnail, sizeof(out->thumbnail));
    cJSON_Delete(root);
    return out->title[0] != '\0';

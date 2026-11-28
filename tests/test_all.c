@@ -2,6 +2,7 @@
  * is explicitly not live Stream.place content or a captured signed URL. */
 
 #include "api/models.h"
+#include "api/number_limits.h"
 #include "api/parse.h"
 #include "app/refresh.h"
 #include "app/request_match.h"
@@ -19,6 +20,7 @@
 #include "ui/layout.h"
 #include "ui/text_cache_policy.h"
 
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,6 +94,41 @@ test_video_parser(void)
    CHECK(list.items[0].duration_ms == 372000);
    CHECK(list.items[0].views == 42);
    CHECK_STR(list.items[0].thumbnail, "https://cdn.stream.place/thumb/bafy-cid-thumb");
+}
+
+/* Synthetic numeric fixtures; no live response is involved. */
+static void
+test_number_limits(void)
+{
+    CHECK(lumen_json_u64_capped(0.0, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(-1.0, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(1.5, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(1e30, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(INFINITY, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(NAN, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(2147483648.0, LUMEN_JSON_COUNT_MAX) == 0);
+    CHECK(lumen_json_u64_capped(INT_MAX, LUMEN_JSON_COUNT_MAX) == INT_MAX);
+    CHECK(lumen_json_u64_capped(372000.0, LUMEN_JSON_DURATION_MS_MAX) == 372000);
+    CHECK(lumen_json_u64_capped(1e30, LUMEN_JSON_DURATION_MS_MAX) == 0);
+    CHECK(lumen_json_u64_capped(1.0, 0) == 0);
+
+    const char *live =
+        "{\"streams\":[{\"viewerCount\":{\"count\":1e30}},"
+        "{\"viewerCount\":{\"count\":2147483647}}]}";
+    lumen_stream_list streams;
+    CHECK(lumen_parse_live_users(live, strlen(live), &streams));
+    CHECK(streams.count == 2);
+    CHECK(streams.items[0].viewer_count == 0);
+    CHECK(streams.items[1].viewer_count == INT_MAX);
+
+    const char *videos =
+        "{\"videos\":[{\"record\":{\"durationMs\":1e30},"
+        "\"viewCounts\":{\"count\":-4}}]}";
+    lumen_video_list list;
+    CHECK(lumen_parse_videos(videos, strlen(videos), &list));
+    CHECK(list.count == 1);
+    CHECK(list.items[0].duration_ms == 0);
+    CHECK(list.items[0].views == 0);
 }
 
 static void
@@ -1456,6 +1493,7 @@ main(void)
 {
    test_live_parser();
    test_video_parser();
+   test_number_limits();
    test_actor_parser();
    test_empty_results();
    test_video_detail_parser();

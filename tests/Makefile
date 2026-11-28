@@ -9,6 +9,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/app/refresh.c \
            $(ROOT)/src/app/request_match.c \
            $(ROOT)/src/api/models.c \
+           $(ROOT)/src/api/number_limits.c \
            $(ROOT)/src/api/parse.c \
            $(ROOT)/src/api/urls.c \
            $(ROOT)/src/input/controller_state.c \
