@@ -59,6 +59,17 @@ lumen_settings_defaults(lumen_settings *s)
    snprintf(s->api_base, sizeof(s->api_base), "https://stream.place");
 }
 
+lumen_quality
+lumen_quality_step(lumen_quality quality, int direction)
+{
+   if ((int) quality < LUMEN_QUALITY_AUTO || (int) quality >= LUMEN_QUALITY_COUNT) {
+      return LUMEN_QUALITY_AUTO;
+   }
+   int step = direction < 0 ? -1 : direction > 0 ? 1 : 0;
+   int next = ((int) quality + step + LUMEN_QUALITY_COUNT) % LUMEN_QUALITY_COUNT;
+   return (lumen_quality) next;
+}
+
 const char *
 lumen_quality_label(lumen_quality quality)
 {

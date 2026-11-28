@@ -277,7 +277,7 @@ change_setting(lumen_app *app, int row, int direction)
    lumen_settings *s = &app->settings;
    switch (row) {
       case 0:
-         s->quality = (lumen_quality) ((s->quality + direction + 4) % 4);
+         s->quality = lumen_quality_step(s->quality, direction);
          lumen_app_message(app, "Playback quality preference saved (applies on next video)");
          break;
       case 1:

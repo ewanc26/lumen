@@ -433,6 +433,14 @@ test_settings(void)
    CHECK(!lumen_settings_parse_bool(NULL, &value) && value);
    CHECK(!lumen_settings_parse_bool("1", NULL));
 
+    CHECK(lumen_quality_step(LUMEN_QUALITY_AUTO, -1) == LUMEN_QUALITY_SOURCE);
+    CHECK(lumen_quality_step(LUMEN_QUALITY_SOURCE, 1) == LUMEN_QUALITY_AUTO);
+    CHECK(lumen_quality_step(LUMEN_QUALITY_720P, 1) == LUMEN_QUALITY_SOURCE);
+    CHECK(lumen_quality_step(LUMEN_QUALITY_480P, -1) == LUMEN_QUALITY_AUTO);
+    CHECK(lumen_quality_step(LUMEN_QUALITY_720P, 0) == LUMEN_QUALITY_720P);
+    CHECK(lumen_quality_step((lumen_quality) -1, 1) == LUMEN_QUALITY_AUTO);
+    CHECK(lumen_quality_step((lumen_quality) 4, -1) == LUMEN_QUALITY_AUTO);
+
    char path[] = "/tmp/lumen-settings-test-XXXXXX";
    int fd = mkstemp(path);
    CHECK(fd >= 0);
@@ -472,8 +480,15 @@ test_settings(void)
    const char *bad[] = {
       "version=1x\nvolume=7\n",
       "version=1\nquality=abc\n",
+      "version=1\nquality=-1\n",
+      "version=1\nquality=4\n",
       "version=1\nvolume=7x\n",
+      "version=1\nvolume=-1\n",
+      "version=1\nvolume=101\n",
       "version=1\ntext_scale=1x\n",
+      "version=1\ntext_scale=2\n",
+      "version=1\ntimeout_ms=4999\n",
+      "version=1\ntimeout_ms=120001\n",
       "version=1\ntimeout_ms=30000junk\n",
       "version=1\nvolume=\n",
       "version=1\nload_thumbnails=2\n",
