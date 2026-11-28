@@ -49,6 +49,7 @@ check: $(TARGET)
 	./$(TARGET)
 	@command -v python3 >/dev/null || { echo "tests: python3 is required for the log redaction check" >&2; exit 1; }
 	python3 -I check_log_redaction.py $(ROOT)/src
+	python3 -I check_cacert_expiry.py $(ROOT)/romfs/cacert.pem
 
 clean:
 	rm -f $(TARGET)
