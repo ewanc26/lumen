@@ -189,7 +189,7 @@ bundle: all
 	@cp $(OUTPUT).wuhb dist/wiiu/apps/
 	@if [ ! -f "dist/wiiu/apps/$(TARGET)/entropy.bin" ]; then \
 		openssl rand 64 > "dist/wiiu/apps/$(TARGET)/entropy.bin" && \
-		echo bundle ... generated a fresh per-installation entropy seed; \
+		echo bundle ... created a per-installation entropy seed; \
 	fi
 	@echo bundle ... dist/wiiu/apps/$(TARGET).wuhb
 
