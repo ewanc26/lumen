@@ -130,6 +130,15 @@ clamp_focus(lumen_app *app, int count, int rows)
 }
 
 static void
+mark_creator_query_changed(lumen_app *app)
+{
+   app->query_changed_at = SDL_GetTicks();
+   app->tab_ready[LUMEN_TAB_CREATORS] = false;
+   app->creator_search_retry_pending = false;
+   app->creator_search_failed_at = 0;
+}
+
+static void
 insert_key(lumen_app *app, char key)
 {
    if (key == '\0') return;
@@ -137,7 +146,7 @@ insert_key(lumen_app *app, char key)
    if (len + 1 >= sizeof(app->query)) return;
    app->query[len] = key;
    app->query[len + 1] = '\0';
-   app->query_changed_at = SDL_GetTicks();
+   mark_creator_query_changed(app);
 }
 
 static void
@@ -146,7 +155,7 @@ delete_last_key(lumen_app *app)
    size_t len = strlen(app->query);
    if (len > 0) {
       app->query[len - 1] = '\0';
-      app->query_changed_at = SDL_GetTicks();
+      mark_creator_query_changed(app);
    }
 }
 
@@ -399,6 +408,8 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
          app->tab_ready[LUMEN_TAB_CREATORS] = false;
          app->tab_fetched_at[LUMEN_TAB_CREATORS] = 0;
          app->query_changed_at = 0;
+         app->creator_search_retry_pending = false;
+         app->creator_search_failed_at = 0;
          open_keyboard(app);
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);

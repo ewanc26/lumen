@@ -283,13 +283,17 @@ consume_loader(lumen_app *app)
          /* A query can be cleared or changed while the request is in flight.
           * Only apply the result if it still belongs to the active query. */
          if (lumen_request_matches(app->query, request_query)) {
+            uint32_t now = SDL_GetTicks();
+            app->tab_fetched_at[LUMEN_TAB_CREATORS] = now;
             if (status == WF_OK && payload.creators) {
                app->creators = *payload.creators;
                app->tab_ready[LUMEN_TAB_CREATORS] = true;
-               app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+               app->creator_search_retry_pending = false;
+               app->creator_search_failed_at = 0;
             } else {
                app->tab_ready[LUMEN_TAB_CREATORS] = false;
-               app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+               app->creator_search_retry_pending = true;
+               app->creator_search_failed_at = now;
                lumen_app_message(app, "Creator search unavailable; retrying soon");
             }
          }
@@ -580,8 +584,11 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
 
    if (app->tab == LUMEN_TAB_CREATORS && app->query[0] && !app->loading &&
-       now - app->query_changed_at > SEARCH_DEBOUNCE_MS &&
-       now - app->tab_fetched_at[LUMEN_TAB_CREATORS] > SEARCH_DEBOUNCE_MS) {
+       !app->tab_ready[LUMEN_TAB_CREATORS] &&
+       lumen_search_due(now, app->query_changed_at,
+                        app->creator_search_retry_pending,
+                        app->creator_search_failed_at, SEARCH_DEBOUNCE_MS,
+                        RETRY_MS)) {
       app->tab_fetched_at[LUMEN_TAB_CREATORS] = now;
       loader_start(app, LOAD_CREATORS, app->query);
    }
