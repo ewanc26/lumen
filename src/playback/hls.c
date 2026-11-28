@@ -4,7 +4,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define HLS_LINE_MAX 1024
+/* Signed CDN URLs can be long; keep a bounded line buffer that fits a full
+ * 1 KB URL plus its attribute name and BYTERANGE fields. */
+#define HLS_LINE_MAX 4096
 #define HLS_ATTR_MAX 512
 
 static void
