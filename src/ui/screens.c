@@ -1,4 +1,5 @@
 #include "ui/screens.h"
+#include "app/request_match.h"
 #include "playback/player.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
@@ -131,6 +132,19 @@ clamp_focus(lumen_app *app, int count, int rows)
 }
 
 static void
+clear_creator_search(lumen_app *app)
+{
+   lumen_creator_query_clear(app->query, sizeof(app->query), &app->creators,
+                             &app->focus[LUMEN_TAB_CREATORS],
+                             &app->scroll[LUMEN_TAB_CREATORS],
+                             &app->tab_ready[LUMEN_TAB_CREATORS],
+                             &app->tab_fetched_at[LUMEN_TAB_CREATORS],
+                             &app->query_changed_at,
+                             &app->creator_search_retry_pending,
+                             &app->creator_search_failed_at);
+}
+
+static void
 mark_creator_query_changed(lumen_app *app)
 {
    app->query_changed_at = SDL_GetTicks();
@@ -156,7 +170,11 @@ delete_last_key(lumen_app *app)
    size_t len = strlen(app->query);
    if (len > 0) {
       app->query[len - 1] = '\0';
-      mark_creator_query_changed(app);
+      if (app->query[0] == '\0') {
+         clear_creator_search(app);
+      } else {
+         mark_creator_query_changed(app);
+      }
    }
 }
 
@@ -402,15 +420,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
    if (input->pressed[LUMEN_BTN_X]) {
       if (app->tab == LUMEN_TAB_CREATORS) {
-         app->query[0] = '\0';
-         lumen_creator_list_clear(&app->creators);
-         app->focus[LUMEN_TAB_CREATORS] = 0;
-         app->scroll[LUMEN_TAB_CREATORS] = 0;
-         app->tab_ready[LUMEN_TAB_CREATORS] = false;
-         app->tab_fetched_at[LUMEN_TAB_CREATORS] = 0;
-         app->query_changed_at = 0;
-         app->creator_search_retry_pending = false;
-         app->creator_search_failed_at = 0;
+         clear_creator_search(app);
          open_keyboard(app);
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);

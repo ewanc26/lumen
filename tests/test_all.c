@@ -1056,6 +1056,46 @@ test_request_match(void)
    CHECK(lumen_creator_did_usable("did:plc:alice"));
 }
 
+/* Clearing a query must remove the previous result set and every timing flag
+ * that can revive it, including the failure state from an earlier search. */
+static void
+test_creator_query_clear(void)
+{
+   char query[32] = "alice";
+   lumen_creator_list creators;
+   memset(&creators, 0, sizeof(creators));
+   creators.count = 1;
+   snprintf(creators.items[0].did, sizeof(creators.items[0].did), "did:plc:alice");
+   int focus = 4;
+   int scroll = 3;
+   bool ready = true;
+   uint32_t fetched_at = 123;
+   uint32_t changed_at = 456;
+   bool retry_pending = true;
+   uint32_t failed_at = 789;
+
+   lumen_creator_query_clear(query, sizeof(query), &creators, &focus, &scroll,
+                             &ready, &fetched_at, &changed_at, &retry_pending,
+                             &failed_at);
+
+   CHECK(query[0] == '\0');
+   CHECK(creators.count == 0);
+   CHECK(creators.items[0].did[0] == '\0');
+   CHECK(focus == 0);
+   CHECK(scroll == 0);
+   CHECK(!ready);
+   CHECK(fetched_at == 0);
+   CHECK(changed_at == 0);
+   CHECK(!retry_pending);
+   CHECK(failed_at == 0);
+
+   snprintf(query, sizeof(query), "bob");
+   lumen_creator_query_clear(query, 0, &creators, NULL, NULL, NULL, NULL, NULL,
+                             NULL, NULL);
+   CHECK(strcmp(query, "bob") == 0);
+   CHECK(creators.count == 0);
+}
+
 int
 main(void)
 {
@@ -1073,6 +1113,7 @@ main(void)
    test_image_limits();
    test_refresh_backoff();
    test_request_match();
+   test_creator_query_clear();
    test_search_backoff();
    test_duration_format();
    test_image_retry();

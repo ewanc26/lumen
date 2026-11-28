@@ -16,3 +16,37 @@ lumen_creator_did_usable(const char *did)
 {
    return did && did[0] != '\0';
 }
+
+void
+lumen_creator_query_clear(char *query, size_t query_size,
+                          lumen_creator_list *creators, int *focus, int *scroll,
+                          bool *ready, uint32_t *fetched_at,
+                          uint32_t *query_changed_at, bool *retry_pending,
+                          uint32_t *failed_at)
+{
+   if (query && query_size > 0) {
+      query[0] = '\0';
+   }
+   lumen_creator_list_clear(creators);
+   if (focus) {
+      *focus = 0;
+   }
+   if (scroll) {
+      *scroll = 0;
+   }
+   if (ready) {
+      *ready = false;
+   }
+   if (fetched_at) {
+      *fetched_at = 0;
+   }
+   if (query_changed_at) {
+      *query_changed_at = 0;
+   }
+   if (retry_pending) {
+      *retry_pending = false;
+   }
+   if (failed_at) {
+      *failed_at = 0;
+   }
+}
