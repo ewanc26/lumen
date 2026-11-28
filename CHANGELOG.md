@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- `make bundle` now reports that it created an entropy seed only when it actually does, instead of claiming to refresh an existing seed.
 - Research notes now point to the implemented `src/api/` client instead of the obsolete `src/streamplace/` path.
 - README now states that `make bundle` preserves an existing entropy seed instead of claiming it refreshes the seed on every run.
 - `make setup` now checks out and verifies pinned sources without devkitPro; `make setup-host` is available explicitly, and full Wii U library builds still run when the toolchain is configured.

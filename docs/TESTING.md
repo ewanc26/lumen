@@ -171,6 +171,13 @@ packages without warnings. This verifies the SDL-free sidebar/hint-bar geometry,
 including row order and the clear gap; it does not render either TV screen on a
 console.
 
+Bundle message branch (`fix/bundle-entropy-message`), 2026-11-28:
+`make -j2` rebuilt both packages without warnings. Running `make bundle` twice
+printed the creation message only on the first run, and the SHA-256 of
+`dist/wiiu/apps/lumen/entropy.bin` was identical after both runs. This verifies
+the local packaging message and seed preservation; it does not install or run
+the bundle on a console.
+
 Strict boolean settings branch (`fix/strict-boolean-settings`), 2026-11-28:
 `make test` reported 633 checks with 0 failures and `make -j2` rebuilt both
 packages without warnings. This verifies the SDL-free canonical `0`/`1` parser
