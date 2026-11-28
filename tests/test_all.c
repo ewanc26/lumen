@@ -10,6 +10,7 @@
 #include "input/input_state.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
+#include "net/image_slots.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
 #include "ui/duration.h"
@@ -934,6 +935,52 @@ test_image_retry(void)
                                max_ms));
 }
 
+/* Synthetic clock values only; no cache, SDL, texture or network dependency. */
+static void
+test_image_slots(void)
+{
+   CHECK(lumen_image_slot_for_request(NULL, 3, 1000) == -1);
+
+   lumen_image_slot_view slots[4] = {
+       {LUMEN_IMAGE_SLOT_READY, false, true, 100},
+       {LUMEN_IMAGE_SLOT_READY, false, true, 500},
+       {LUMEN_IMAGE_SLOT_PENDING, false, false, 0},
+       {LUMEN_IMAGE_SLOT_DECODING, false, false, 0},
+   };
+   CHECK(lumen_image_slot_for_request(slots, 0, 1000) == -1);
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == 0);
+
+   /* Empty and failed slots are cheaper to reuse than a successful texture. */
+   slots[2].state = LUMEN_IMAGE_SLOT_EMPTY;
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == 2);
+   slots[2].state = LUMEN_IMAGE_SLOT_PENDING;
+   slots[3].state = LUMEN_IMAGE_SLOT_FAILED;
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == 3);
+
+   /* A flushed texture is stale but still preferable to a live thumbnail, even
+    * after the renderer texture itself has been released. */
+   slots[3].state = LUMEN_IMAGE_SLOT_DECODING;
+   slots[1].dirty = true;
+   slots[1].has_texture = false;
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == 1);
+   slots[1].dirty = false;
+
+   /* Ready without a texture is still decoding and must not be evicted. */
+   slots[1].has_texture = false;
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == 0);
+   slots[0].state = LUMEN_IMAGE_SLOT_PENDING;
+   CHECK(lumen_image_slot_for_request(slots, 4, 1000) == -1);
+
+   /* Unsigned ages keep a pre-wraparound thumbnail oldest after the clock
+    * wraps, instead of treating it as just requested. */
+   slots[0].state = LUMEN_IMAGE_SLOT_READY;
+   slots[0].used_at = UINT32_MAX - 100;
+   slots[1].state = LUMEN_IMAGE_SLOT_READY;
+   slots[1].has_texture = true;
+   slots[1].used_at = 0;
+   CHECK(lumen_image_slot_for_request(slots, 4, 50) == 0);
+}
+
 /* Controller bookkeeping is represented without SDL so the bounds are testable. */
 static void
 test_controller_state(void)
@@ -1192,6 +1239,7 @@ main(void)
    test_search_backoff();
    test_duration_format();
    test_image_retry();
+   test_image_slots();
    test_controller_state();
    test_input_reset();
    test_input_sources();

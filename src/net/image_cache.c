@@ -1,6 +1,7 @@
 #include "net/image_cache.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
+#include "net/image_slots.h"
 #include "util/log.h"
 
 #include <stdint.h>
@@ -16,13 +17,13 @@
 #define IMAGE_RETRY_MAX_MS 60000
 #define IMAGE_RETRY_MAX_FAILURES 5
 
-typedef enum {
-   SLOT_EMPTY = 0,
-   SLOT_PENDING,
-   SLOT_DECODING,
-   SLOT_READY,
-   SLOT_FAILED,
-} slot_state;
+typedef lumen_image_slot_state slot_state;
+
+#define SLOT_EMPTY LUMEN_IMAGE_SLOT_EMPTY
+#define SLOT_PENDING LUMEN_IMAGE_SLOT_PENDING
+#define SLOT_DECODING LUMEN_IMAGE_SLOT_DECODING
+#define SLOT_READY LUMEN_IMAGE_SLOT_READY
+#define SLOT_FAILED LUMEN_IMAGE_SLOT_FAILED
 
 typedef struct {
    char url[IMAGE_URL_MAX];
@@ -34,6 +35,7 @@ typedef struct {
    slot_state state;
    bool dirty;
    uint32_t failed_at;
+   uint32_t used_at;
    uint8_t failures;
 } image_slot;
 
@@ -189,6 +191,7 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
    SDL_LockMutex(cache->mutex);
    int index = -1;
    bool retry_existing = false;
+   lumen_image_slot_view views[IMAGE_QUEUE_MAX];
 
    for (int i = 0; i < cache->entry_count; i++) {
       image_slot *slot = &cache->slots[i];
@@ -196,6 +199,7 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
          continue;
       }
       if (slot->state == SLOT_READY && !slot->dirty) {
+         slot->used_at = now;
          SDL_UnlockMutex(cache->mutex);
          return;
       }
@@ -217,12 +221,13 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
 
    if (index < 0) {
       for (int i = 0; i < cache->entry_count; i++) {
-         image_slot *slot = &cache->slots[i];
-         if (slot->state == SLOT_EMPTY || slot->state == SLOT_FAILED || slot->dirty) {
-            index = i;
-            break;
-         }
+         const image_slot *slot = &cache->slots[i];
+         views[i].state = slot->state;
+         views[i].dirty = slot->dirty;
+         views[i].has_texture = slot->texture != NULL;
+         views[i].used_at = slot->used_at;
       }
+      index = lumen_image_slot_for_request(views, cache->entry_count, now);
    }
    if (index < 0 || cache->queue_count >= IMAGE_QUEUE_MAX) {
       SDL_UnlockMutex(cache->mutex);
@@ -241,6 +246,7 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
    slot->raw_len = 0;
    slot->texture_w = slot->texture_h = 0;
    slot->dirty = false;
+   slot->used_at = now;
    slot->state = SLOT_PENDING;
    if (!retry_existing) {
       slot->failures = 0;
@@ -377,6 +383,7 @@ lumen_image_cache_draw(lumen_image_cache *cache, const char *url, const SDL_Rect
          texture = slot->texture;
          tw = slot->texture_w;
          th = slot->texture_h;
+         slot->used_at = SDL_GetTicks();
          break;
       }
    }
