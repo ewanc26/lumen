@@ -76,8 +76,8 @@ bool
 lumen_api_profile_card_url(const char *base_url, const char *id, char *out,
                            size_t out_size)
 {
-    if (!base_url || !id || !out || out_size == 0 || id[0] == '\0' ||
-        strncmp(base_url, "https://", 8) != 0) {
+    if (!id || !out || id[0] == '\0' ||
+        !lumen_api_base_url_is_safe(base_url, out_size)) {
         return false;
     }
 
