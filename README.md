@@ -1,70 +1,88 @@
-<div align="center">
-  <strong>Lumen</strong>
+<p align="center">
+  <img src="assets/icon.png" alt="Lumen" width="128" height="128">
+</p>
 
-  <p>Unofficial, community-developed Stream.place client for Nintendo Wii U</p>
-</div>
+<p align="center">
+  <a href="https://github.com/ewanc26/lumen/actions/workflows/ci.yml"><img src="https://github.com/ewanc26/lumen/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/ewanc26/lumen/releases/latest"><img src="https://img.shields.io/github/v/release/ewanc26/lumen?sort=semver" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/ewanc26/lumen?label=licence" alt="AGPL-3.0"></a>
+  <a href="https://github.com/sponsors/ewanc26"><img src="https://img.shields.io/github/sponsors/ewanc26?logo=githubsponsors&logoColor=white&label=sponsors" alt="Sponsor"></a>
+</p>
 
-Lumen brings Stream.place discovery and viewing to the Wii U. It is a **viewing client only**: it does not broadcast, upload, or create streams.
+# Lumen
 
-Source: https://github.com/ewanc26/lumen
+An unofficial, community-developed [Stream.place](https://stream.place) viewer for the Nintendo Wii U.
 
-> Lumen is an independent community project. It is not endorsed by, affiliated with, or officially connected to Nintendo or Stream.place. No official Nintendo logos or branding assets are used.
+Lumen brings Stream.place discovery and viewing to the Wii U. It is a **viewing client only**: it does not broadcast, upload or create streams.
+
+> Lumen is an independent community project. It is not endorsed by, affiliated with, or officially connected to Nintendo or Stream.place. No Nintendo or Stream.place logos or branding assets are used.
 
 ## Status
 
-Lumen is in early development. The app foundation, API browsing screens, bounded H.264/AAC fMP4 playback engine, host tests and Wii U cross-build are working locally, but **nothing has been run on an emulator or real Wii U**. Playback is compiled and packaged only; it is not hardware-verified. Progress and verification status are tracked in `docs/RESEARCH.md`, `docs/PLAYBACK.md` and `docs/TESTING.md`. Do not assume a feature works on hardware unless it is explicitly labelled as hardware-verified there.
+**Early development. Not yet run on a Wii U or an emulator.**
 
-## What Lumen is building
+The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engine, host tests and the Wii U cross-build exist. Nothing has been run on an emulator or real console, so no feature is yet verified on hardware. Progress and what each check covered are recorded in [`docs/TESTING.md`](docs/TESTING.md). Live API responses are logged in [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
-- Discover, Live, Videos and Creators browsing.
-- Creator profiles, thumbnails, titles and available metadata.
-- Search using Stream.place's actual API capabilities.
-- Video playback within the subset the Wii U can genuinely decode.
-- TV as the primary viewing surface; GamePad as browser, information panel and playback controls.
-- Full button/d-pad/analog navigation alongside touchscreen input.
-- Settings for playback, interface, network timeouts, cache and connectivity testing.
+### Implemented
+
+- Discover, Live, Videos, Creators and Settings screens, with thumbnail, cursor-paging and empty-result code paths. Videos paging ("Load more") is host-tested only.
+- Creator search: handle-prefix typeahead through `place.stream.live.searchActorsTypeahead`.
+- Playback engine for the H.264 + AAC-LC fMP4 HLS subset, with bounded buffering. Host-tested parsing and track selection only.
+- D-pad and touch input is wired into the current screens. Reachability of every control has not been checked on a device.
+
+### Known limitations
+
+- **Search is creator search only.** It is a handle-prefix typeahead. Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
+- **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap. Once extra pages are loaded, the Videos list stops auto-refreshing, so restart Lumen to see new uploads at the top.
+- **Thumbnails do not load.** Video and live thumbnails use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to placeholders.
+- **Playback is the documented subset only.** H.264 video (Main or High profile) with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are reported as unsupported and are never advertised.
+- **Not yet run on hardware.** No Wii U run is recorded. Every feature is untested on a console until [`docs/TESTING.md`](docs/TESTING.md) says otherwise.
+- **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such.
+
+## API
+
+Lumen uses only the documented viewer endpoints under `place.stream.*`. Each one is defined in the upstream Lexicons at [`streamplace/streamplace/lexicons`](https://github.com/streamplace/streamplace/tree/main/lexicons/place/stream), and the parameters Lumen sends match those definitions. Endpoints are listed with probe results in [`docs/RESEARCH.md`](docs/RESEARCH.md).
 
 ## Architecture
 
-- **Language/runtime:** C on devkitPro/WUT, SDL2 for dual-screen rendering.
-- **Foundation:** [Wolfram](https://github.com/ewanc26/wolfram), pinned in `wolfram.ref` and built by `tools/setup-wolfram.sh`. It is the only HTTPS layer.
-- **Playback:** [FFmpeg-wiiu](https://github.com/GaryOderNichts/FFmpeg-wiiu), pinned in `ffmpeg.ref` and built by `tools/setup-ffmpeg.sh` as static `libavformat`/`libavcodec`/`libavutil` with networking and protocols disabled.
-- **Reference:** [Cobalt](https://github.com/ewanc26/cobalt) for Wii U application conventions only; not a runtime dependency.
-- **Separation:** Wolfram integration, Stream.place API, media playback, UI, input, and persistence live in independent modules.
+- **Language and runtime:** C on devkitPro/WUT, with SDL2 for dual-screen rendering.
+- **HTTPS and XRPC:** [Wolfram](https://github.com/ewanc26/wolfram), pinned in `wolfram.ref` and built by `tools/setup-wolfram.sh`. It is the only HTTPS layer.
+- **Playback:** [FFmpeg-wiiu](https://github.com/GaryOderNichts/FFmpeg-wiiu), pinned in `ffmpeg.ref` and built by `tools/setup-ffmpeg.sh`. Only `libavformat`, `libavcodec` and `libavutil` are built, with networking and protocols disabled.
+- **Reference:** [Cobalt](https://github.com/ewanc26/cobalt) for Wii U application conventions. It is not a runtime dependency.
+- **Separation:** the Stream.place API (`src/api`), playback (`src/playback`), UI, input and storage are separate modules.
 
-See `docs/DEPENDENCIES.md` for exact versions and dependency policy.
+Exact versions and dependency policy are in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
+
+## Install
+
+Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` generates it.
+
+No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 
 ## Build and test
 
 ```sh
-./tools/setup-wolfram.sh       # checkout and build the pinned HTTP/XRPC dependency
+export DEVKITPRO=/opt/devkitpro
+export DEVKITPPC=/opt/devkitpro/devkitPPC
+./tools/setup-wolfram.sh       # checkout and verify the pinned Wolfram dependency
 ./tools/setup-ffmpeg.sh        # checkout and build the pinned playback libraries
-make test                      # host-only parser/playlist tests; no devkitPro needed
-make                           # Wii U cross-build
+make test                      # host-only parser, playlist and paging tests
+make                           # Wii U cross-build: lumen.rpx and lumen.wuhb
 make bundle                    # copy the WUHB and generate a fresh entropy seed
 ```
 
-`make` writes `lumen.rpx` and `lumen.wuhb` in the repository root. `make bundle` prepares `dist/wiiu/apps/lumen.wuhb` plus `dist/wiiu/apps/lumen/entropy.bin`.
+`make test` needs no devkitPro. `make` writes `lumen.rpx` and `lumen.wuhb` to the repository root. `make bundle` prepares `dist/wiiu/apps/lumen.wuhb` and `dist/wiiu/apps/lumen/entropy.bin`.
 
-> Build prerequisites and exact toolchain versions are in `docs/DEPENDENCIES.md`. A successful cross-build does not prove emulator or hardware compatibility: it only proves that Lumen, Wolfram and the minimal FFmpeg-wiiu libraries compile and package together. Neither Wolfram nor Lumen playback has been run on hardware in this repository.
-
-## Install
-
-Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb` (or use the `dist/` layout from `make bundle`) and launch it from the Wii U HOME Menu with Aroma. On first launch, ensure `sd:/wiiu/apps/lumen/entropy.bin` exists; the bundle target generates it. Installation through the Wii U Homebrew App Store will be considered after a release.
+A successful cross-build proves that Lumen, Wolfram and the minimal FFmpeg-wiiu libraries compile and package together. It does not prove that anything runs on an emulator or console.
 
 ## Controls
 
-Every action is reachable without touch. D-pad or left stick moves focus, **A** opens, **B** goes back, **X** refreshes or closes the keyboard, **Y** opens creator search, **L/R** switch sections, and **+** opens Settings. The GamePad additionally supports taps in the tab strip, lists and on-screen keyboard.
+Every action is reachable without touch. The D-pad or left stick moves focus, **A** opens, **B** goes back, **X** refreshes or closes the keyboard, **Y** opens creator search, **L/R** switch sections, and **+** opens Settings. The GamePad also supports taps in the tab strip, lists and on-screen keyboard.
 
-## Known limitations
+## Contributing
 
-- **Search is creator search only.** It is a handle-prefix typeahead (`searchActorsTypeahead`). Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
-- **Videos stop at 40 items.** The Videos list is capped in memory. "Load more" fetches the next page through the cursor, and after 40 items it stops. The list stops auto-refreshing once extra pages are loaded, so restart Lumen to see new uploads at the top.
-- **Thumbnails do not load.** Video and live thumbnails are built from `cdn.stream.place`, which does not resolve in public DNS (checked 2026-11-28). Cards fall back to placeholders. No replacement thumbnail source is documented yet.
-- **Playback is the documented subset only.** H.264 High/Main video with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are not supported and are not advertised.
-- **Not yet run on hardware.** No Wii U run has been recorded. Every feature is untested on a console until `docs/TESTING.md` says otherwise.
-- **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such. None have been taken.
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. Open an issue before large changes, and use the issue templates. Security problems go through a private advisory, not a public issue.
 
 ## Licence
 
-AGPL-3.0-only. See `LICENSE`, `CONTRIBUTING.md`, and `docs/DEPENDENCIES.md` for third-party notices.
+AGPL-3.0-only. See [`LICENSE`](LICENSE). Third-party licences are listed in [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md).
