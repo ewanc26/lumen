@@ -11,8 +11,6 @@
 #include <string.h>
 
 #define SIDEBAR_W LUMEN_UI_SIDEBAR_W
-#define CARD_H LUMEN_UI_CARD_H
-#define CARD_GAP LUMEN_UI_CARD_GAP
 #define KEYBOARD_ROWS LUMEN_UI_KB_ROWS
 #define KEYBOARD_COLS LUMEN_UI_KB_COLS
 #define KEYBOARD_TOTAL_ROWS LUMEN_UI_KB_TOTAL_ROWS
@@ -20,6 +18,7 @@
 #define KEYBOARD_ACTION_COLS LUMEN_UI_KB_ACTION_COLS
 
 static SDL_Rect to_sdl_rect(lumen_ui_rect rect);
+static lumen_ui_rect to_ui_rect(SDL_Rect rect);
 
 static const lumen_tab NAV_TABS[] = {
    LUMEN_TAB_DISCOVER, LUMEN_TAB_LIVE, LUMEN_TAB_VIDEOS,
@@ -27,6 +26,7 @@ static const lumen_tab NAV_TABS[] = {
 };
 #define NAV_TAB_COUNT ((int) (sizeof(NAV_TABS) / sizeof(NAV_TABS[0])))
 
+_Static_assert(NAV_TAB_COUNT == LUMEN_NAV_COUNT, "nav count mismatch");
 _Static_assert(LUMEN_TAB_DISCOVER == LUMEN_NAV_DISCOVER, "nav id mismatch");
 _Static_assert(LUMEN_TAB_LIVE == LUMEN_NAV_LIVE, "nav id mismatch");
 _Static_assert(LUMEN_TAB_VIDEOS == LUMEN_NAV_VIDEOS, "nav id mismatch");
@@ -479,12 +479,9 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
          if (index < count) {
             app->focus[app->tab] = index;
             if (app->tab == LUMEN_TAB_SETTINGS) {
-               lumen_ui_rect row_rect = {
-                  LUMEN_UI_DRC_SEARCH_X,
-                  list_top(app, false) + row * (CARD_H + CARD_GAP),
-                  m->width - LUMEN_UI_DRC_SEARCH_X * 2,
-                  CARD_H,
-               };
+               lumen_ui_rect row_rect = lumen_layout_list_row_rect(
+                   LUMEN_UI_DRC_SEARCH_X, list_top(app, false),
+                   m->width - LUMEN_UI_DRC_SEARCH_X * 2, row);
                int direction = lumen_layout_settings_touch_direction(x, row_rect, index);
                if (direction != 0) {
                   change_setting(app, index, direction);
@@ -558,7 +555,7 @@ draw_nav(lumen_app *app, lumen_render *render, lumen_surface_id surface)
       lumen_draw_text(render, LUMEN_FONT_TITLE, "LUMEN", 30, 28, LUMEN_TEXT);
       lumen_draw_text(render, LUMEN_FONT_CAPTION, "unofficial viewer", 30, 92, LUMEN_MUTED);
       for (int i = 0; i < NAV_TAB_COUNT; i++) {
-         SDL_Rect item = {18, 146 + i * 66, SIDEBAR_W - 36, 54};
+         SDL_Rect item = to_sdl_rect(lumen_layout_tv_nav_rect(i));
          bool focused = NAV_TABS[i] == app->tab;
          if (focused) {
             draw_panel(render, &item, (SDL_Color) {45, 38, 104, 255});
@@ -622,18 +619,19 @@ draw_card(lumen_app *app, lumen_render *render, lumen_surface_id surface,
           SDL_Color meta_colour)
 {
    lumen_draw_tile(render, base, focused);
-   SDL_Rect thumb_rect = {base->x + 8, base->y + 8, 120, base->h - 16};
+   lumen_ui_rect card = to_ui_rect(*base);
+   SDL_Rect thumb_rect = to_sdl_rect(lumen_layout_card_thumb_rect(card));
    draw_thumb(app, render, surface, thumb_url, &thumb_rect,
               subtitle && subtitle[0] ? subtitle : "L");
 
-   int text_x = thumb_rect.x + thumb_rect.w + 16;
-   int text_w = base->x + base->w - 16 - text_x;
+   int text_x = lumen_layout_card_text_x(card);
+   int text_w = lumen_layout_card_text_width(card);
    draw_clipped(render, LUMEN_FONT_BODY, title ? title : "Untitled", text_x,
-                base->y + 12, text_w, LUMEN_TEXT);
+                lumen_layout_card_text_y(card, 0), text_w, LUMEN_TEXT);
    draw_clipped(render, LUMEN_FONT_CAPTION, subtitle ? subtitle : "unknown", text_x,
-                base->y + 44, text_w, LUMEN_MUTED);
+                lumen_layout_card_text_y(card, 1), text_w, LUMEN_MUTED);
    draw_clipped(render, LUMEN_FONT_CAPTION, meta ? meta : "", text_x,
-                base->y + 72, text_w, meta_colour);
+                lumen_layout_card_text_y(card, 2), text_w, meta_colour);
    (void) index;
 }
 
@@ -695,7 +693,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
    for (int row = 0; row < rows; row++) {
       int index = app->scroll[app->tab] + row;
       if (index >= count) break;
-      SDL_Rect base = {x, first_y + row * (CARD_H + CARD_GAP), w, CARD_H};
+      SDL_Rect base = to_sdl_rect(lumen_layout_list_row_rect(x, first_y, w, row));
       char meta[192];
       const char *thumb = NULL;
       const char *sub = "";
@@ -782,17 +780,24 @@ to_sdl_rect(lumen_ui_rect rect)
    return out;
 }
 
+static lumen_ui_rect
+to_ui_rect(SDL_Rect rect)
+{
+   lumen_ui_rect out = {rect.x, rect.y, rect.w, rect.h};
+   return out;
+}
+
 static void
 draw_keyboard(lumen_app *app, lumen_render *render)
 {
    const lumen_metrics *m = render->metrics;
    SDL_Rect backdrop = {0, 0, m->width, m->height};
    lumen_fill_rect(render, &backdrop, (SDL_Color) {4, 7, 20, 226});
-   SDL_Rect panel = {20, 16, m->width - 40, m->height - 60};
+   SDL_Rect panel = to_sdl_rect(lumen_layout_kb_panel_rect(m->width, m->height));
    draw_panel(render, &panel, (SDL_Color) {16, 20, 52, 255});
    lumen_draw_text(render, LUMEN_FONT_HEADING, "Creator search", 42, 30, LUMEN_TEXT);
 
-   SDL_Rect query = {42, 62, m->width - 84, 40};
+   SDL_Rect query = to_sdl_rect(lumen_layout_kb_query_rect(m->width));
    draw_panel(render, &query, (SDL_Color) {18, 24, 58, 255});
    char label[LUMEN_QUERY_MAX + 32];
    snprintf(label, sizeof(label), "Search: %s_", app->query);
@@ -896,7 +901,7 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 
    for (int row = 0; row < rows && row < count; row++) {
       int index = app->scroll[LUMEN_TAB_SETTINGS] + row;
-      SDL_Rect rect = {x, first_y + row * (CARD_H + CARD_GAP), w, CARD_H};
+      SDL_Rect rect = to_sdl_rect(lumen_layout_list_row_rect(x, first_y, w, row));
       setting_row(app, render, &rect, index, labels[index], values[index]);
    }
 }
@@ -906,8 +911,8 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 {
    const lumen_metrics *m = render->metrics;
    bool tv = surface == LUMEN_SURFACE_TV;
-   SDL_Rect area = tv ? (SDL_Rect) {0, 0, m->width, m->height - 54}
-                      : (SDL_Rect) {0, 0, m->width, m->height - 52};
+   lumen_ui_rect area_ui = lumen_layout_player_area_rect(tv, m->width, m->height);
+   SDL_Rect area = to_sdl_rect(area_ui);
    bool show_video = lumen_layout_video_visible(tv, app->settings.off_tv_playback);
    if (show_video && app->player && lumen_player_draw(app->player, render, &area, !tv)) {
       /* The player drew its own video frame. */
@@ -922,7 +927,7 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
       }
    }
 
-   SDL_Rect bar = {0, area.h, m->width, m->height - area.h};
+   SDL_Rect bar = to_sdl_rect(lumen_layout_player_footer_rect(area_ui, m->height));
    lumen_fill_rect(render, &bar, (SDL_Color) {5, 8, 26, 245});
 
    char clock[80] = {0};
