@@ -4,6 +4,7 @@
 #include "api/models.h"
 #include "api/number_limits.h"
 #include "api/parse.h"
+#include "api/range_limits.h"
 #include "app/refresh.h"
 #include "app/request_match.h"
 #include "api/urls.h"
@@ -94,6 +95,26 @@ test_video_parser(void)
    CHECK(list.items[0].duration_ms == 372000);
    CHECK(list.items[0].views == 42);
    CHECK_STR(list.items[0].thumbnail, "https://cdn.stream.place/thumb/bafy-cid-thumb");
+}
+
+/* Pure byte-range validation; no HTTP request is involved. */
+static void
+test_range_limits(void)
+{
+    const size_t cap = 2u * 1024u * 1024u;
+    CHECK(lumen_range_request_ok(0, 1, cap));
+    CHECK(lumen_range_request_ok(1024, 4096, cap));
+    CHECK(!lumen_range_request_ok(0, 0, cap));
+    CHECK(!lumen_range_request_ok(0, (uint64_t) cap + 1, cap));
+    CHECK(!lumen_range_request_ok(0, 1, 0));
+    CHECK(lumen_range_request_ok(UINT64_MAX - 1, 1, cap));
+    CHECK(!lumen_range_request_ok(UINT64_MAX, 2, cap));
+
+    CHECK(lumen_range_body_ok(1024, 1024));
+    CHECK(!lumen_range_body_ok(1024, 0));
+    CHECK(!lumen_range_body_ok(1024, 1023));
+    CHECK(!lumen_range_body_ok(1024, 1025));
+    CHECK(!lumen_range_body_ok(UINT64_MAX, 0));
 }
 
 /* Synthetic numeric fixtures; no live response is involved. */
@@ -1494,6 +1515,7 @@ main(void)
    test_live_parser();
    test_video_parser();
    test_number_limits();
+   test_range_limits();
    test_actor_parser();
    test_empty_results();
    test_video_detail_parser();
