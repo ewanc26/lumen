@@ -392,8 +392,10 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       if (input->pressed[LUMEN_BTN_CONFIRM] && app->player) {
          lumen_player_toggle_pause(app->player);
       }
-      if (input->pressed[LUMEN_BTN_BACK] || input->pressed[LUMEN_BTN_X] ||
-          (app->player && lumen_player_finished(app->player))) {
+      if (input->pressed[LUMEN_BTN_BACK] || input->pressed[LUMEN_BTN_X]) {
+         leave_player(app);
+      } else if (app->player && lumen_player_finished(app->player)) {
+         lumen_app_message(app, "Playback finished");
          leave_player(app);
       }
       return;
@@ -910,23 +912,34 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
       const char *title = app->now_playing_title[0] ? app->now_playing_title
                                                     : "Lumen playback";
       draw_clipped(render, LUMEN_FONT_HEADING, title, 40, 40, m->width - 80, LUMEN_TEXT);
-      int status_y = 96;
       if (app->now_playing_context[0]) {
          draw_clipped(render, LUMEN_FONT_CAPTION, app->now_playing_context, 40, 76,
                       m->width - 80, LUMEN_VIOLET);
-         status_y = 112;
       }
-      const char *status = app->player ? lumen_player_status(app->player)
-                                       : "No active playback";
-      draw_clipped(render, LUMEN_FONT_BODY, status, 40, status_y, m->width - 80,
-                   LUMEN_MUTED);
    }
 
    SDL_Rect bar = {0, area.h, m->width, m->height - area.h};
    lumen_fill_rect(render, &bar, (SDL_Color) {5, 8, 26, 245});
+
+   char clock[80] = {0};
+   if (app->player) {
+      (void) lumen_format_playback_clock(lumen_player_elapsed_ms(app->player),
+                                         app->now_playing_duration_ms,
+                                         clock, sizeof(clock));
+   }
+   int clock_w = 0;
+   lumen_measure_text(render, LUMEN_FONT_CAPTION, clock, &clock_w, NULL);
+   const char *status = app->player ? lumen_player_status(app->player)
+                                    : "No active playback";
+   draw_clipped(render, LUMEN_FONT_CAPTION, status, 20, bar.y + 8,
+                m->width - clock_w - 40, LUMEN_MUTED);
+   if (clock_w > 0) {
+      lumen_draw_text(render, LUMEN_FONT_CAPTION, clock,
+                      m->width - clock_w - 20, bar.y + 8, LUMEN_CYAN);
+   }
    const char *hint = tv ? "A pause/resume  B stop  L/R switch sections"
                          : "A pause/resume  B stop";
-   lumen_draw_text(render, LUMEN_FONT_CAPTION, hint, 20, area.h + 14, LUMEN_MUTED);
+   lumen_draw_text(render, LUMEN_FONT_CAPTION, hint, 20, bar.y + 30, LUMEN_MUTED);
 }
 
 void

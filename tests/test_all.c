@@ -1469,6 +1469,15 @@ test_duration_format(void)
    CHECK(!lumen_format_duration(60000, small, sizeof(small)));
    CHECK(!lumen_format_duration(0, NULL, 0));
    CHECK(!lumen_format_duration(0, out, 0));
+
+    CHECK(lumen_format_playback_clock(83000, 0, out, sizeof(out)));
+    CHECK_STR(out, "LIVE 1:23");
+    CHECK(lumen_format_playback_clock(83000, 242000, out, sizeof(out)));
+    CHECK_STR(out, "1:23 / 4:02");
+    CHECK(lumen_format_playback_clock(0, 0, out, sizeof(out)));
+    CHECK_STR(out, "LIVE 0:00");
+    CHECK(!lumen_format_playback_clock(0, 0, out, 8));
+    CHECK(!lumen_format_playback_clock(0, 0, NULL, sizeof(out)));
 }
 
 /* Synthetic clock values only; no network, SDL or wall-clock dependency. */

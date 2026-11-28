@@ -456,6 +456,7 @@ lumen_app_open_live(lumen_app *app, size_t index)
             stream->title[0] ? stream->title : "Live stream");
    snprintf(app->now_playing_context, sizeof(app->now_playing_context), "%s",
             stream->creator_handle[0] ? stream->creator_handle : stream->creator_did);
+   app->now_playing_duration_ms = 0;
    app->player = lumen_player_create(app->api, LUMEN_MEDIA_LIVE, stream->creator_did,
                                      stream->title, app->settings.volume,
                                      quality_max_width(app->settings.quality));
@@ -488,6 +489,7 @@ lumen_app_open_video(lumen_app *app, size_t index)
       return;
    }
    if (app->player) lumen_player_destroy(app->player);
+   app->now_playing_duration_ms = video->duration_ms;
    app->player = lumen_player_create(app->api, LUMEN_MEDIA_VOD, video->uri,
                                      video->title, app->settings.volume,
                                      quality_max_width(app->settings.quality));

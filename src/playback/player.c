@@ -1317,6 +1317,18 @@ lumen_player_status(const lumen_player *player)
     return snapshot;
 }
 
+uint64_t
+lumen_player_elapsed_ms(const lumen_player *player)
+{
+    if (!player || !player->mutex) {
+        return 0;
+    }
+    SDL_LockMutex(player->mutex);
+    uint64_t elapsed = player->clock_us > 0 ? (uint64_t) player->clock_us / 1000 : 0;
+    SDL_UnlockMutex(player->mutex);
+    return elapsed;
+}
+
 bool
 lumen_player_has_video(const lumen_player *player)
 {
