@@ -15,7 +15,9 @@
 #include "storage/settings.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
+#include "ui/text_cache_policy.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -805,6 +807,41 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Pure cache-victim selection; no SDL textures are created. */
+static void
+test_text_cache_policy(void)
+{
+    lumen_text_slot_view slots[4] = {{0}};
+    CHECK(lumen_text_cache_victim(NULL, 4, 0) == -1);
+    CHECK(lumen_text_cache_victim(slots, 0, 0) == -1);
+
+    /* A free slot wins even when occupied slots are much older. */
+    slots[2].occupied = true;
+    slots[2].used_at = 1;
+    CHECK(lumen_text_cache_victim(slots, 4, 5) == 0);
+
+    slots[0].occupied = true;
+    slots[1].occupied = true;
+    slots[3].occupied = true;
+    slots[0].used_at = 4;
+    slots[1].used_at = 1;
+    slots[3].used_at = 3;
+    CHECK(lumen_text_cache_victim(slots, 4, 5) == 1);
+
+    /* All entries used in this frame: a victim is still available. */
+    for (int i = 0; i < 4; i++) {
+        slots[i].used_at = 5;
+    }
+    CHECK(lumen_text_cache_victim(slots, 4, 5) == 0);
+
+    /* Unsigned ages keep a slot from just before wraparound oldest. */
+    slots[0].used_at = UINT32_MAX - 1;
+    slots[1].used_at = UINT32_MAX;
+    slots[2].used_at = 1;
+    slots[3].used_at = 2;
+    CHECK(lumen_text_cache_victim(slots, 4, 2) == 0);
+}
+
 /* Pure thumbnail budget checks; no image bytes or network are involved. */
 static void
 test_image_limits(void)
@@ -1314,6 +1351,7 @@ main(void)
    test_api_base_url_safety();
    test_profile_card_urls();
    test_ui_layout();
+   test_text_cache_policy();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
