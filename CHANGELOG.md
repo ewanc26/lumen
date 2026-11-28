@@ -52,6 +52,7 @@ semantic version tags.
 - "Load more" no longer suspends Videos refresh: a fresh first page is merged in with dedupe, keeping the extra pages and paging cursor instead of requiring a restart to see new uploads.
 - An expired-token `403` on a signed media URL now triggers a bounded playlist refetch and resumes from the same blob instead of failing playback; dedupe now ignores changing VOD tokens while keeping `cid`/`did` distinctions.
 - Live playback now retries transient playlist and segment failures with a capped backoff through the next playlist refresh instead of failing immediately; session/auth failures remain terminal because Lumen does not mint owner playback sessions.
+- Signed-URL renewal now applies only to HTTPS CDN media URLs carrying `token`/`expires`; an XRPC `403` for a session or policy failure no longer causes a pointless playlist refetch.
 - Thumbnails no longer point at the dead `cdn.stream.place` host: VOD cards use the upstream Bluesky image-CDN pattern with the author DID and blob link, and live cards use the upstream `/api/playback/<user>/stream.jpg` pattern with a two-minute cache-busting bucket. Both URL shapes are source-derived and still unverified on an emulator or console.
 - Player status and a bounded elapsed clock now stay visible in the footer once video frames are flowing; finished playback reports a message before returning to the previous tab.
 - The creator keyboard now appears on both screens, so a TV-opened keyboard is visible and keeps its own hints instead of hiding generic hints.

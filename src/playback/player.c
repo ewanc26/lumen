@@ -237,12 +237,12 @@ playlist_nsid(lumen_media_kind kind)
 static wf_status
 source_download(lumen_api *api, lumen_media_kind kind, const char *key,
                 const char *track, const char *sid, char *base_out,
-                size_t base_size, lumen_hls_playlist *out)
+                size_t base_size, lumen_hls_playlist *out, int *out_status)
 {
     char *body = NULL;
     size_t len = 0;
-    wf_status st = lumen_api_get_playlist(api, kind == LUMEN_MEDIA_LIVE, key, track,
-                                          sid, &body, &len);
+    wf_status st = lumen_api_get_playlist_status(api, kind == LUMEN_MEDIA_LIVE, key,
+                                                 track, sid, &body, &len, out_status);
     if (st != WF_OK) {
         return st;
     }
@@ -286,7 +286,7 @@ source_init(media_source *source, lumen_api *api, lumen_media_kind kind,
     wf_status st = source_download(api, kind, source->key,
                                    source->track[0] ? source->track : NULL,
                                    source->sid[0] ? source->sid : NULL,
-                                   source->base, sizeof(source->base), &parsed);
+                                   source->base, sizeof(source->base), &parsed, NULL);
     if (st != WF_OK) {
         LUMEN_LOGE("playlist request failed (%d)", (int) st);
         return false;
@@ -381,19 +381,43 @@ source_fetch_bytes(lumen_player *player, const media_source *source, const char 
                                          http_status);
 }
 
+/* Live failures use a bounded backoff. A failed segment is retried through the
+ * next playlist refresh, not the stale URL: upstream's live window slides, so
+ * the same `seg` may no longer exist by the time the retry runs. */
+static void
+source_retry_live(media_source *source, int http_status, bool segment, uint32_t *wait_ms)
+{
+   *wait_ms = lumen_playback_retry_delay_ms((unsigned int) source->failures + 1,
+                                            http_status, true);
+   if (!*wait_ms) {
+      return;
+   }
+   if (segment) {
+      source->next_segment = source->playlist.segment_count;
+   } else {
+      source->init_fetched = false;
+   }
+}
+
 /* A signed media URL can expire part-way through a VOD. Refetch the playlist
  * and find the same blob under its fresh signature, keeping playback position
  * rather than restarting the stream. */
 static wf_status
 source_renew(lumen_player *player, media_source *source, bool map,
-             const char *failed_url, unsigned char **body, size_t *len)
+             const char *failed_url, unsigned char **body, size_t *len,
+             uint32_t *wait_ms)
 {
     lumen_hls_playlist fresh;
+    int http_status = 0;
     wf_status st = source_download(player->api, source->kind, source->key,
                                    source->track[0] ? source->track : NULL,
                                    source->sid[0] ? source->sid : NULL,
-                                   source->base, sizeof(source->base), &fresh);
+                                   source->base, sizeof(source->base), &fresh,
+                                   &http_status);
     if (st != WF_OK) {
+       if (source->live) {
+          source_retry_live(source, http_status, true, wait_ms);
+       }
        return st;
     }
     source->token_renewals++;
@@ -425,24 +449,6 @@ source_renew(lumen_player *player, media_source *source, bool map,
     return st;
 }
 
-/* Live failures use a bounded backoff. A failed segment is retried through the
- * next playlist refresh, not the stale URL: upstream's live window slides, so
- * the same `seg` may no longer exist by the time the retry runs. */
-static void
-source_retry_live(media_source *source, int http_status, bool segment, uint32_t *wait_ms)
-{
-   *wait_ms = lumen_playback_retry_delay_ms((unsigned int) source->failures + 1,
-                                            http_status, true);
-   if (!*wait_ms) {
-      return;
-   }
-   if (segment) {
-      source->next_segment = source->playlist.segment_count;
-   } else {
-      source->init_fetched = false;
-   }
-}
-
 static wf_status
 source_next_chunk(lumen_player *player, media_source *source, unsigned char **body,
                   size_t *len, bool *no_more, uint32_t *wait_ms)
@@ -463,9 +469,10 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
                                                  &http_status);
             if (fetch != WF_OK) {
                 if (lumen_token_refresh_needed(http_status,
-                                               source->token_renewals)) {
+                                               source->token_renewals) &&
+                    lumen_token_refresh_url_allowed(source->playlist.map_url)) {
                     LUMEN_LOGD("init map expired; renewing playlist");
-                    return source_renew(player, source, true, NULL, body, len);
+                    return source_renew(player, source, true, NULL, body, len, wait_ms);
                 }
                 if (source->live) {
                     source_retry_live(source, http_status, false, wait_ms);
@@ -485,9 +492,10 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
             source_mark(source, segment->url);
             return fetch;
         }
-        if (lumen_token_refresh_needed(http_status, source->token_renewals)) {
+        if (lumen_token_refresh_needed(http_status, source->token_renewals) &&
+            lumen_token_refresh_url_allowed(segment->url)) {
             LUMEN_LOGD("media URL expired; renewing playlist");
-            return source_renew(player, source, false, segment->url, body, len);
+            return source_renew(player, source, false, segment->url, body, len, wait_ms);
         }
         if (source->live) {
             source_retry_live(source, http_status, true, wait_ms);
@@ -503,12 +511,14 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
     /* Live playlists slide. Refetch the same XRPC URL with the latest sid and
      * take the first segment not already consumed. */
     lumen_hls_playlist fresh;
+    int playlist_status = 0;
     wf_status st = source_download(player->api, source->kind, source->key,
                                    source->track[0] ? source->track : NULL,
                                    source->sid[0] ? source->sid : NULL,
-                                   source->base, sizeof(source->base), &fresh);
+                                   source->base, sizeof(source->base), &fresh,
+                                   &playlist_status);
     if (st != WF_OK) {
-        source_retry_live(source, 0, true, wait_ms);
+        source_retry_live(source, playlist_status, true, wait_ms);
         return st;
     }
     if (fresh.sid[0]) {
@@ -523,9 +533,10 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
                                              &source->playlist, true, body, len,
                                              &http_status);
         if (fetch != WF_OK) {
-            if (lumen_token_refresh_needed(http_status, source->token_renewals)) {
+            if (lumen_token_refresh_needed(http_status, source->token_renewals) &&
+                lumen_token_refresh_url_allowed(fresh.map_url)) {
                 LUMEN_LOGD("live init map expired; renewing playlist");
-                return source_renew(player, source, true, NULL, body, len);
+                return source_renew(player, source, true, NULL, body, len, wait_ms);
             }
             source_retry_live(source, http_status, false, wait_ms);
         }
@@ -550,9 +561,10 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
         source_mark(source, segment->url);
         return fetch;
     }
-    if (lumen_token_refresh_needed(http_status, source->token_renewals)) {
+    if (lumen_token_refresh_needed(http_status, source->token_renewals) &&
+        lumen_token_refresh_url_allowed(segment->url)) {
         LUMEN_LOGD("live segment URL expired; renewing playlist");
-        return source_renew(player, source, false, segment->url, body, len);
+        return source_renew(player, source, false, segment->url, body, len, wait_ms);
     }
     source_retry_live(source, http_status, true, wait_ms);
     return fetch;
@@ -1143,7 +1155,7 @@ player_thread(void *userdata)
 
     player_set_status(player, "Loading playlist…");
     wf_status st = source_download(player->api, player->kind, player->key, NULL,
-                                   NULL, base, sizeof(base), &master);
+                                   NULL, base, sizeof(base), &master, NULL);
     if (st != WF_OK) {
         LUMEN_LOGE("master playlist failed (%d)", (int) st);
         player_fail(player, "Playlist unavailable");

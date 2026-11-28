@@ -17,10 +17,13 @@
 
 static wf_status
 fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
-           size_t param_count, char **out_body, size_t *out_len)
+           size_t param_count, char **out_body, size_t *out_len, int *out_status)
 {
    *out_body = NULL;
    *out_len = 0;
+   if (out_status) {
+      *out_status = 0;
+   }
    if (!api || !api->ready || !nsid) {
       return WF_ERR_STATE;
    }
@@ -28,6 +31,9 @@ fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
    LUMEN_LOGD("XRPC %s: %zu parameter(s)", nsid, param_count);
    wf_response response = {0};
    wf_status st = wf_xrpc_query_params(api->client, nsid, params, param_count, &response);
+   if (out_status) {
+      *out_status = (int) response.status;
+   }
    if (st != WF_OK) {
       LUMEN_LOGE("XRPC %s failed (%d)", nsid, (int) st);
       wf_response_free(&response);
@@ -167,7 +173,8 @@ lumen_api_get_live(lumen_api *api, lumen_stream_list *out)
    char *body = NULL;
    size_t len = 0;
    wf_xrpc_param params[] = {{"limit", "40"}};
-   wf_status st = fetch_json(api, "place.stream.live.getLiveUsers", params, 1, &body, &len);
+   wf_status st = fetch_json(api, "place.stream.live.getLiveUsers", params, 1, &body, &len,
+                              NULL);
    if (st != WF_OK) {
       return st;
    }
@@ -208,7 +215,7 @@ lumen_api_get_videos(lumen_api *api, const char *repo, const char *cursor,
    }
 
    wf_status st = fetch_json(api, "place.stream.media.getVideoList", params, count,
-                             &body, &len);
+                             &body, &len, NULL);
    if (st != WF_OK) {
       return st;
    }
@@ -223,7 +230,8 @@ lumen_api_get_video(lumen_api *api, const char *uri, lumen_video_detail *out)
    char *body = NULL;
    size_t len = 0;
    wf_xrpc_param params[] = {{"uri", uri}};
-   wf_status st = fetch_json(api, "place.stream.media.getVideo", params, 1, &body, &len);
+   wf_status st = fetch_json(api, "place.stream.media.getVideo", params, 1, &body, &len,
+                              NULL);
    if (st != WF_OK) {
       return st;
    }
@@ -239,7 +247,7 @@ lumen_api_search_creators(lumen_api *api, const char *query, lumen_creator_list 
    size_t len = 0;
    wf_xrpc_param params[] = {{"q", query}, {"limit", "40"}};
    wf_status st = fetch_json(api, "place.stream.live.searchActorsTypeahead", params, 2,
-                             &body, &len);
+                             &body, &len, NULL);
    if (st != WF_OK) {
       return st;
    }
@@ -401,8 +409,9 @@ lumen_api_fetch_range_status(lumen_api *api, const char *url, uint64_t start,
 }
 
 wf_status
-lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *track,
-                       const char *sid, char **out_body, size_t *out_len)
+lumen_api_get_playlist_status(lumen_api *api, bool live, const char *key, const char *track,
+                              const char *sid, char **out_body, size_t *out_len,
+                              int *out_status)
 {
    char *body = NULL;
    size_t len = 0;
@@ -422,7 +431,7 @@ lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *t
    wf_status st = fetch_json(api,
                              live ? "place.stream.playback.getLivePlaylist"
                                   : "place.stream.playback.getVideoPlaylist",
-                             params, count, &body, &len);
+                             params, count, &body, &len, out_status);
    if (st != WF_OK) {
       return st;
    }
@@ -436,4 +445,12 @@ lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *t
    *out_body = body;
    *out_len = len;
    return WF_OK;
+}
+
+wf_status
+lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *track,
+                       const char *sid, char **out_body, size_t *out_len)
+{
+   return lumen_api_get_playlist_status(api, live, key, track, sid, out_body, out_len,
+                                        NULL);
 }

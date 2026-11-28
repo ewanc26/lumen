@@ -777,6 +777,18 @@ test_signed_url_renewal(void)
     CHECK(!lumen_token_refresh_needed(404, 0));
     CHECK(!lumen_token_refresh_needed(500, 0));
     CHECK(!lumen_token_refresh_needed(0, 0));
+
+    CHECK(lumen_token_refresh_url_allowed(old_a));
+    CHECK(lumen_token_refresh_url_allowed(fresh_b));
+    CHECK(!lumen_token_refresh_url_allowed(NULL));
+    CHECK(!lumen_token_refresh_url_allowed("http://cdn.invalid/b.mp4?token=A&expires=1"));
+    CHECK(!lumen_token_refresh_url_allowed(
+        "https://example.invalid/xrpc/getLiveSegment?streamer=a&seg=1.m4s&sid=s"));
+    CHECK(!lumen_token_refresh_url_allowed("https://cdn.invalid/b.mp4?token=A"));
+    CHECK(!lumen_token_refresh_url_allowed("https://cdn.invalid/b.mp4?expires=1"));
+    CHECK(!lumen_token_refresh_url_allowed("https://cdn.invalid/b.mp4?token=&expires=1"));
+    CHECK(!lumen_token_refresh_url_allowed(
+        "https://cdn.invalid/b.mp4?notoken=A&expires=1"));
 }
 
 /* Pure retry-policy checks; no player, socket or decoder is involved. */
