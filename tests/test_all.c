@@ -274,6 +274,28 @@ test_settings(void)
    }
    CHECK(!lumen_settings_load(path, &loaded));
    CHECK(loaded.volume == 80);
+
+   /* Damaged numeric fields are rejected whole, not coerced to zero. */
+   const char *bad[] = {
+      "version=1x\nvolume=7\n",
+      "version=1\nquality=abc\n",
+      "version=1\nvolume=7x\n",
+      "version=1\ntext_scale=1x\n",
+      "version=1\ntimeout_ms=30000junk\n",
+      "version=1\nvolume=\n",
+   };
+   for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+      f = fopen(path, "w");
+      CHECK(f != NULL);
+      if (!f) break;
+      fputs(bad[i], f);
+      fclose(f);
+      CHECK(!lumen_settings_load(path, &loaded));
+      CHECK(loaded.quality == LUMEN_QUALITY_AUTO);
+      CHECK(loaded.volume == 80);
+      CHECK(loaded.text_scale == 0);
+      CHECK(loaded.timeout_ms == 30000);
+   }
    CHECK(remove(path) == 0);
 }
 
