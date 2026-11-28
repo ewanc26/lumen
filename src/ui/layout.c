@@ -61,6 +61,31 @@ lumen_layout_row_at(int y, int top, int rows)
     return row;
 }
 
+bool
+lumen_layout_clamp_touch(float x, float y, int width, int height,
+                         int *out_x, int *out_y)
+{
+    if (!out_x || !out_y || width <= 0 || height <= 0 || x != x || y != y) {
+        return false;
+    }
+    float cx = x;
+    float cy = y;
+    if (cx < 0.0f) cx = 0.0f;
+    if (cy < 0.0f) cy = 0.0f;
+    if (cx > (float) (width - 1)) cx = (float) (width - 1);
+    if (cy > (float) (height - 1)) cy = (float) (height - 1);
+    *out_x = (int) cx;
+    *out_y = (int) cy;
+    return true;
+}
+
+bool
+lumen_layout_settings_adjustable(int index)
+{
+    return index >= 0 && index < LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS &&
+           index < LUMEN_UI_SETTINGS_ROWS;
+}
+
 lumen_ui_rect
 lumen_layout_tab_rect(int index)
 {
@@ -171,6 +196,7 @@ lumen_layout_initials(const char *label, char *out, size_t out_size)
     if (!out || out_size < 2) {
         return;
     }
+    bool two_letters = out_size >= 3;
     out[0] = '\0';
     if (!label) {
         out[0] = '?';
@@ -192,7 +218,7 @@ lumen_layout_initials(const char *label, char *out, size_t out_size)
     size_t i = first + 1;
     while (label[i] && is_word_char((unsigned char) label[i])) i++;
     while (label[i] && !is_word_char((unsigned char) label[i])) i++;
-    if (label[i]) {
+    if (label[i] && two_letters) {
         out[1] = (char) upper((unsigned char) label[i]);
         out[2] = '\0';
         return;

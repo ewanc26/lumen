@@ -343,6 +343,31 @@ test_ui_layout(void)
     CHECK(lumen_layout_row_at(317, 88, 2) == 1);
     CHECK(lumen_layout_row_at(318, 88, 2) == -1);
 
+    int tx = -1;
+    int ty = -1;
+    /* input.c converts normalised SDL coordinates to pixels before calling. */
+    CHECK(lumen_layout_clamp_touch(427.0f, 240.0f, LUMEN_UI_DRC_WIDTH,
+                                   LUMEN_UI_DRC_HEIGHT, &tx, &ty));
+    CHECK(tx == 427 && ty == 240);
+    CHECK(lumen_layout_clamp_touch(-1.0f, 481.0f, LUMEN_UI_DRC_WIDTH,
+                                   LUMEN_UI_DRC_HEIGHT, &tx, &ty));
+    CHECK(tx == 0 && ty == 479);
+    CHECK(lumen_layout_clamp_touch(1.0e9f, -1.0e9f, LUMEN_UI_DRC_WIDTH,
+                                   LUMEN_UI_DRC_HEIGHT, &tx, &ty));
+    CHECK(tx == 853 && ty == 0);
+    CHECK(!lumen_layout_clamp_touch(0.0f, 0.0f, 0, LUMEN_UI_DRC_HEIGHT, &tx, &ty));
+    CHECK(!lumen_layout_clamp_touch(0.0f, 0.0f, LUMEN_UI_DRC_WIDTH,
+                                    LUMEN_UI_DRC_HEIGHT, NULL, &ty));
+
+    for (int i = 0; i < LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS; i++) {
+        CHECK(lumen_layout_settings_adjustable(i));
+    }
+    for (int i = LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS; i < LUMEN_UI_SETTINGS_ROWS; i++) {
+        CHECK(!lumen_layout_settings_adjustable(i));
+    }
+    CHECK(!lumen_layout_settings_adjustable(-1));
+    CHECK(!lumen_layout_settings_adjustable(LUMEN_UI_SETTINGS_ROWS));
+
     lumen_ui_rect tab = lumen_layout_tab_rect(2);
     CHECK(tab.x == 338 && tab.y == 8 && tab.w == 150);
     CHECK(lumen_layout_tab_at(tab.x + tab.w / 2, tab.y + tab.h / 2) == 2);
@@ -381,6 +406,9 @@ test_ui_layout(void)
     CHECK_STR(initials, "?");
     lumen_layout_initials(NULL, initials, sizeof(initials));
     CHECK_STR(initials, "?");
+    char short_initials[2] = {'x', 'x'};
+    lumen_layout_initials("@alice.test", short_initials, sizeof(short_initials));
+    CHECK_STR(short_initials, "A");
 
     int unit = 10;
     char out[160];

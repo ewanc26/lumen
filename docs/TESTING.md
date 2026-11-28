@@ -11,7 +11,7 @@ Command: `make test`
 - Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 
-Verified locally on macOS, 2026-11-28: 147 checks, 0 failures (includes Videos paging-append checks, the page-size invariant and the new SDL-free UI layout checks for rows, taps, keyboard buttons, initials and ellipsis truncation).
+Verified locally on macOS, 2026-11-28: 167 checks, 0 failures (includes Videos paging-append checks, the page-size invariant and the SDL-free UI layout checks for rows, taps, keyboard buttons, clamped touch coordinates, settings row kinds, initials and ellipsis truncation).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -38,10 +38,11 @@ Verified locally on macOS, 2026-11-28 with devkitPPC r50-1 / GCC 16.1.0 and wut 
 - `make bundle` produces `dist/wiiu/apps/lumen.wuhb` and a 64-byte `dist/wiiu/apps/lumen/entropy.bin`.
 
 UI layout branch (`fix/ui-layout-polish`), 2026-11-28: both pinned-checkout scripts
-exited 0, `make test` reported 147 checks with 0 failures, and `make -j2` rebuilt
+exited 0, `make test` reported 167 checks with 0 failures, and `make -j2` rebuilt
 `lumen.rpx` and `lumen.wuhb` with no compiler warnings. This verifies that the new
-layout module, keyboard changes and live text-scale switch compile and package; it
-does not verify rendered output, touch input or playback on hardware.
+layout module, keyboard changes, touch clamping, settings input and live text-scale
+switch compile and package; it does not verify rendered output, touch input or
+playback on hardware.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 

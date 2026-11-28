@@ -1,4 +1,5 @@
 #include "input/input.h"
+#include "ui/layout.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -60,6 +61,16 @@ from_key(SDL_Keycode key)
       case SDLK_y: return LUMEN_BTN_Y;
       default: return LUMEN_BTN_COUNT;
    }
+}
+
+static bool
+finger_point(const SDL_Event *event, int *x, int *y)
+{
+   /* SDL reports finger coordinates normalised to 0..1; keep taps inside the
+    * GamePad's pixel space even if the backend reports an out-of-range value. */
+   return lumen_layout_clamp_touch(event->tfinger.x * (float) LUMEN_UI_DRC_WIDTH,
+                                   event->tfinger.y * (float) LUMEN_UI_DRC_HEIGHT,
+                                   LUMEN_UI_DRC_WIDTH, LUMEN_UI_DRC_HEIGHT, x, y);
 }
 
 static lumen_button
@@ -147,25 +158,27 @@ lumen_input_handle_event(lumen_input *input, const SDL_Event *event)
          }
          break;
       case SDL_FINGERDOWN:
+         if (!finger_point(event, &input->touch_x, &input->touch_y)) {
+            break;
+         }
          input->touch_down = true;
          input->touch_dragged = false;
-         /* Wii U SDL reports touch coordinates in the GamePad's pixel space. */
-         input->touch_x = (int) (event->tfinger.x * 854.0f);
-         input->touch_y = (int) (event->tfinger.y * 480.0f);
          input->touch_start_x = input->touch_x;
          input->touch_start_y = input->touch_y;
          break;
       case SDL_FINGERMOTION:
-         input->touch_x = (int) (event->tfinger.x * 854.0f);
-         input->touch_y = (int) (event->tfinger.y * 480.0f);
+         if (!finger_point(event, &input->touch_x, &input->touch_y)) {
+            break;
+         }
          if (abs(input->touch_x - input->touch_start_x) > TAP_SLOP ||
              abs(input->touch_y - input->touch_start_y) > TAP_SLOP) {
             input->touch_dragged = true;
          }
          break;
       case SDL_FINGERUP:
-         input->touch_x = (int) (event->tfinger.x * 854.0f);
-         input->touch_y = (int) (event->tfinger.y * 480.0f);
+         if (!finger_point(event, &input->touch_x, &input->touch_y)) {
+            break;
+         }
          input->touch_down = false;
          input->touch_ended = true;
          break;

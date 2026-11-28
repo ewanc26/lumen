@@ -6,6 +6,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define LUMEN_UI_TV_WIDTH 1280
+#define LUMEN_UI_TV_HEIGHT 720
+#define LUMEN_UI_DRC_WIDTH 854
+#define LUMEN_UI_DRC_HEIGHT 480
 #define LUMEN_UI_CARD_H 108
 #define LUMEN_UI_CARD_GAP 14
 #define LUMEN_UI_SIDEBAR_W 268
@@ -22,6 +26,8 @@
 #define LUMEN_UI_DRC_SEARCH_X 20
 #define LUMEN_UI_DRC_SEARCH_Y 64
 #define LUMEN_UI_DRC_SEARCH_H 42
+#define LUMEN_UI_SETTINGS_ROWS 9
+#define LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS 5
 
 #define LUMEN_UI_KB_PAGES 3
 #define LUMEN_UI_KB_ROWS 5
@@ -56,6 +62,9 @@ typedef bool (*lumen_ui_measure_fn)(void *ctx, const char *text, int *width);
 
 int lumen_layout_visible_rows(int height, int top, int footer);
 int lumen_layout_row_at(int y, int top, int rows);
+bool lumen_layout_clamp_touch(float x, float y, int width, int height,
+                              int *out_x, int *out_y);
+bool lumen_layout_settings_adjustable(int index);
 
 lumen_ui_rect lumen_layout_tab_rect(int index);
 int lumen_layout_tab_at(int x, int y);

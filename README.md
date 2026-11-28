@@ -28,7 +28,7 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 - Discover, Live, Videos, Creators and Settings screens, with thumbnail, cursor-paging and empty-result code paths. Videos paging ("Load more") is host-tested only.
 - Creator search: handle-prefix typeahead through `place.stream.live.searchActorsTypeahead`.
 - Playback engine for the H.264 + AAC-LC fMP4 HLS subset, with bounded buffering. Host-tested parsing and track selection only.
-- D-pad and touch input is wired into the current screens. The creator keyboard shows the query and has D-pad/touch page, delete and close controls; text-size changes apply to both screens immediately. Reachability of every control has not been checked on a device.
+- D-pad and touch input is wired into the current screens. The creator keyboard shows the query and has D-pad/touch page, delete and close controls; Settings uses L/R for values and A for actions; text-size changes apply to both screens immediately. Reachability of every control has not been checked on a device.
 
 ### Known limitations
 
