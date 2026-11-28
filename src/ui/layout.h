@@ -1,0 +1,73 @@
+#pragma once
+
+/* Pure UI geometry and text helpers. This module deliberately has no SDL
+ * dependency so the host tests can check the same numbers the renderer uses. */
+
+#include <stdbool.h>
+#include <stddef.h>
+
+#define LUMEN_UI_CARD_H 108
+#define LUMEN_UI_CARD_GAP 14
+#define LUMEN_UI_SIDEBAR_W 268
+#define LUMEN_UI_TV_LIST_TOP 152
+#define LUMEN_UI_DRC_LIST_TOP 88
+#define LUMEN_UI_DRC_CREATOR_LIST_TOP 118
+#define LUMEN_UI_TV_FOOTER 56
+#define LUMEN_UI_DRC_FOOTER 52
+#define LUMEN_UI_TAB_H 56
+#define LUMEN_UI_TAB_COUNT 5
+#define LUMEN_UI_TAB_X 18
+#define LUMEN_UI_TAB_STEP 160
+#define LUMEN_UI_TAB_W 150
+#define LUMEN_UI_DRC_SEARCH_X 20
+#define LUMEN_UI_DRC_SEARCH_Y 64
+#define LUMEN_UI_DRC_SEARCH_H 42
+
+#define LUMEN_UI_KB_PAGES 3
+#define LUMEN_UI_KB_ROWS 5
+#define LUMEN_UI_KB_COLS 10
+#define LUMEN_UI_KB_ACTION_ROW 5
+#define LUMEN_UI_KB_TOTAL_ROWS 6
+#define LUMEN_UI_KB_ACTION_COLS 3
+#define LUMEN_UI_KB_CELL_X 36
+#define LUMEN_UI_KB_CELL_Y 150
+#define LUMEN_UI_KB_CELL_STEP_X 76
+#define LUMEN_UI_KB_CELL_STEP_Y 40
+#define LUMEN_UI_KB_KEY_W 70
+#define LUMEN_UI_KB_KEY_H 36
+#define LUMEN_UI_KB_PAGE_X 42
+#define LUMEN_UI_KB_PAGE_Y 112
+#define LUMEN_UI_KB_PAGE_STEP 250
+#define LUMEN_UI_KB_BUTTON_W 230
+#define LUMEN_UI_KB_PAGE_H 34
+#define LUMEN_UI_KB_ACTION_Y 354
+#define LUMEN_UI_KB_ACTION_H 34
+#define LUMEN_UI_KB_MESSAGE_Y 392
+#define LUMEN_UI_KB_MESSAGE_H 34
+
+typedef struct {
+    int x;
+    int y;
+    int w;
+    int h;
+} lumen_ui_rect;
+
+typedef bool (*lumen_ui_measure_fn)(void *ctx, const char *text, int *width);
+
+int lumen_layout_visible_rows(int height, int top, int footer);
+int lumen_layout_row_at(int y, int top, int rows);
+
+lumen_ui_rect lumen_layout_tab_rect(int index);
+int lumen_layout_tab_at(int x, int y);
+
+lumen_ui_rect lumen_layout_kb_page_rect(int index);
+int lumen_layout_kb_page_at(int x, int y);
+lumen_ui_rect lumen_layout_kb_key_rect(int row, int col);
+int lumen_layout_kb_key_at(int x, int y, int *row, int *col);
+lumen_ui_rect lumen_layout_kb_action_rect(int index);
+int lumen_layout_kb_action_at(int x, int y);
+
+void lumen_layout_initials(const char *label, char *out, size_t out_size);
+bool lumen_layout_ellipsize(const char *text, int max_width,
+                            lumen_ui_measure_fn measure, void *measure_ctx,
+                            char *out, size_t out_size);

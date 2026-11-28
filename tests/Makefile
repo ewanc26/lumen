@@ -10,6 +10,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/api/parse.c \
            $(ROOT)/src/playback/hls.c \
            $(ROOT)/src/storage/settings.c \
+           $(ROOT)/src/ui/layout.c \
            $(CJSON_SRC)
 
 INCLUDES := -I$(ROOT)/src -I$(CJSON_DIR)

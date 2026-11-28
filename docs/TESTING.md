@@ -11,7 +11,7 @@ Command: `make test`
 - Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 
-Verified locally on macOS, 2026-11-28: 101 checks, 0 failures (includes Videos paging-append checks and the page-size invariant).
+Verified locally on macOS, 2026-11-28: 147 checks, 0 failures (includes Videos paging-append checks, the page-size invariant and the new SDL-free UI layout checks for rows, taps, keyboard buttons, initials and ellipsis truncation).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -37,11 +37,17 @@ Verified locally on macOS, 2026-11-28 with devkitPPC r50-1 / GCC 16.1.0 and wut 
 - The WUHB includes the bundled font, CA and licence files from `romfs/`.
 - `make bundle` produces `dist/wiiu/apps/lumen.wuhb` and a 64-byte `dist/wiiu/apps/lumen/entropy.bin`.
 
+UI layout branch (`fix/ui-layout-polish`), 2026-11-28: both pinned-checkout scripts
+exited 0, `make test` reported 147 checks with 0 failures, and `make -j2` rebuilt
+`lumen.rpx` and `lumen.wuhb` with no compiler warnings. This verifies that the new
+layout module, keyboard changes and live text-scale switch compile and package; it
+does not verify rendered output, touch input or playback on hardware.
+
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
 ### CI status
 
-Not green. The branch push to `github.com/ewanc26/lumen` was refused on 2026-11-28 because the OAuth token lacks the `workflow` scope and the branch changes `.github/workflows/ci.yml`. CI therefore has not run for this branch. The CI image `devkitpro/devkitppc:latest` is unpinned and its portlibs (wiiu-sdl2, SDL2_image, SDL2_ttf, wiiu-curl) have not been checked against it.
+Not green. An earlier branch push to `github.com/ewanc26/lumen` was refused on 2026-11-28 because the OAuth token lacks the `workflow` scope and that branch changes `.github/workflows/ci.yml`. The UI layout branch does not change CI configuration, but its push was also refused on 2026-11-28: the `gh` credential helper could not read the local GitHub config (`Operation not permitted`) and no token was available to this session, so no pull request was opened and CI has not run for it. The CI image `devkitpro/devkitppc:latest` is unpinned and its portlibs (wiiu-sdl2, SDL2_image, SDL2_ttf, wiiu-curl) have not been checked against it.
 
 ## Host API probes
 

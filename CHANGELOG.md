@@ -20,9 +20,26 @@ semantic version tags.
   AAC-to-PCM audio, double-buffered SDL textures and A/V clocking.
 - Pinned FFmpeg-wiiu static libraries, built with networking and protocols disabled.
 - Documented verification status, supported playback subset and dependency policy.
+- SDL-free UI layout helpers shared by rendering and GamePad hit-testing, with host
+  tests for row/tab/keyboard geometry, initials and ellipsis-safe text truncation.
 
 ### Changed
 
 - Build now produces `lumen.rpx` and `lumen.wuhb` from pinned Wolfram and FFmpeg-wiiu
   checkouts and refuses a wrong or dirty dependency revision.
 - The GamePad playback setting now reports that video is shown on both screens.
+- The text-size setting now changes both screens immediately instead of after a restart.
+
+### Fixed
+
+- Long card, search and status labels are truncated to the measured width without
+  overrunning the text buffer or splitting a UTF-8 character.
+- GamePad taps now use the same list, tab, search-field and keyboard geometry that is
+  drawn; the keyboard page buttons switch pages and Delete/Next page/Close buttons are
+  drawn and reachable by touch and D-pad.
+- The creator keyboard shows the current query while it is open, and status messages no
+  longer cover its buttons.
+- Creator list taps on the GamePad line up with the drawn rows below the search field.
+- The player no longer advertises touch controls that are not implemented.
+- Leaving playback through Settings or a section switch stops and releases the player
+  instead of leaving a paused session behind.
