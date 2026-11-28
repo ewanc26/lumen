@@ -15,6 +15,7 @@
 #include "net/image_retry.h"
 #include "net/image_slots.h"
 #include "playback/hls.h"
+#include "playback/media_key.h"
 #include "storage/settings.h"
 #include "util/rng_stream.h"
 #include "ui/duration.h"
@@ -95,6 +96,17 @@ test_video_parser(void)
    CHECK(list.items[0].duration_ms == 372000);
    CHECK(list.items[0].views == 42);
    CHECK_STR(list.items[0].thumbnail, "https://cdn.stream.place/thumb/bafy-cid-thumb");
+}
+
+/* Pure media-key validation; no player or network is involved. */
+static void
+test_media_key(void)
+{
+    CHECK(!lumen_media_key_usable(NULL));
+    CHECK(!lumen_media_key_usable(""));
+    CHECK(!lumen_media_key_usable("   \t\r\n"));
+    CHECK(lumen_media_key_usable("did:plc:alice"));
+    CHECK(lumen_media_key_usable(" at://did:plc:bob/place.stream.video/xyz "));
 }
 
 /* Pure byte-range validation; no HTTP request is involved. */
@@ -1516,6 +1528,7 @@ main(void)
    test_video_parser();
    test_number_limits();
    test_range_limits();
+   test_media_key();
    test_actor_parser();
    test_empty_results();
    test_video_detail_parser();
