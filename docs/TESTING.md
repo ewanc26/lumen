@@ -13,7 +13,7 @@ Command: `make test`
 - The host test binary rebuilds when a Lumen or pinned cJSON header changes, not just when a `.c` file changes.
 - `make setup-host`, and `make setup` with no devkitPro variables, verify the pinned Wolfram and FFmpeg checkouts without building Wii U libraries. Normal builds still refuse an unconfigured toolchain.
 
-Verified locally on macOS, 2026-11-28: 633 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, TV hint row ordering and non-overlap with the global bar, status-pill clearance from TV sidebar hints and unchanged DRC placement, valid empty-result parsing, null/wrongly typed optional-field fixtures, mixed ranged/non-ranged playlist fixture, refresh/backoff and creator-search scheduling, DID-shaped request identity matching, full query-clear state transitions, and DID usability checks, SDL-free VOD duration formatting including the hour boundary and truncation rejection, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric and canonical boolean settings rejection, API base URL safety, focus input reset, and independent input source tracking).
+Verified locally on macOS, 2026-11-28: 637 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, TV hint row ordering and non-overlap with the global bar, status-pill clearance from TV sidebar hints and unchanged DRC placement, valid empty-result parsing, null/wrongly typed optional-field fixtures, mixed ranged/non-ranged playlist fixture, refresh/backoff and creator-search scheduling, DID-shaped request identity matching, full query-clear state transitions, and DID usability checks, SDL-free VOD duration formatting including the hour boundary and truncation rejection, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric and canonical boolean settings rejection, API base URL safety, focus input reset, and independent input source tracking).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -170,6 +170,12 @@ TV hint overlap branch (`fix/tv-hint-overlap`), 2026-11-28:
 packages without warnings. This verifies the SDL-free sidebar/hint-bar geometry,
 including row order and the clear gap; it does not render either TV screen on a
 console.
+
+Keyboard hint branch (`fix/keyboard-hints-visible`), 2026-11-28:
+`make test` reported 637 checks with 0 failures and `make -j2` rebuilt both
+packages without warnings. This verifies the SDL-free rule that keyboard hints
+own the DRC hint bar only while the keyboard is open; it does not render the
+hint bar on a console.
 
 Bundle message branch (`fix/bundle-entropy-message`), 2026-11-28:
 `make -j2` rebuilt both packages without warnings. Running `make bundle` twice

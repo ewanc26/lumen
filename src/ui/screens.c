@@ -961,17 +961,20 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
    }
    if (app->tab != LUMEN_TAB_PLAYER) {
       draw_status(app, render, surface);
-      const char *base_right = surface == LUMEN_SURFACE_TV ? "Lumen • unofficial viewer"
-                                                           : "A select";
-      char right[160];
-      if (app->loading) {
-         snprintf(right, sizeof(right), "Loading…  %s", base_right);
-      } else {
-         snprintf(right, sizeof(right), "%s", base_right);
+      if (!lumen_layout_keyboard_hints_active(surface == LUMEN_SURFACE_TV,
+                                               app->keyboard_open)) {
+         const char *base_right = surface == LUMEN_SURFACE_TV ? "Lumen • unofficial viewer"
+                                                              : "A select";
+         char right[160];
+         if (app->loading) {
+            snprintf(right, sizeof(right), "Loading…  %s", base_right);
+         } else {
+            snprintf(right, sizeof(right), "%s", base_right);
+         }
+         const char *left = app->tab == LUMEN_TAB_SETTINGS
+                               ? "D-pad/tap sides adjust  A action  B back"
+                               : "D-pad move  A open  B back";
+         lumen_draw_hints(render, left, right);
       }
-      const char *left = app->tab == LUMEN_TAB_SETTINGS
-                            ? "D-pad/tap sides adjust  A action  B back"
-                            : "D-pad move  A open  B back";
-      lumen_draw_hints(render, left, right);
    }
 }

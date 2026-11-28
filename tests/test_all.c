@@ -609,6 +609,13 @@ test_ui_layout(void)
     CHECK(lumen_layout_next_nav(LUMEN_NAV_DISCOVER, LUMEN_NAV_DISCOVER, -1) ==
           LUMEN_NAV_SETTINGS);
 
+    /* Keyboard-specific hints own the DRC hint bar only while the keyboard is
+     * open; the TV keeps its generic hints. */
+    CHECK(!lumen_layout_keyboard_hints_active(true, false));
+    CHECK(!lumen_layout_keyboard_hints_active(true, true));
+    CHECK(!lumen_layout_keyboard_hints_active(false, false));
+    CHECK(lumen_layout_keyboard_hints_active(false, true));
+
     /* Reopened keyboards start at the first character, not stale Close focus. */
     int kb_page = 2;
     int kb_row = LUMEN_UI_KB_ACTION_ROW;

@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- GamePad creator-keyboard hints are no longer overwritten by the generic hint bar immediately after being drawn.
 - Settings files with malformed boolean values are rejected instead of silently treating every non-`1` value as false.
 - Repeated thumbnail decode failures now grow the retry backoff; a successful fetch no longer clears the failure count before decoding finishes.
 - Full thumbnail caches now reuse the least recently used successful image, so later creator/VOD thumbnails no longer stay blank when every slot is occupied.
