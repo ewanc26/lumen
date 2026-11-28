@@ -1,16 +1,12 @@
 #pragma once
 
 #include "api/client.h"
+#include "net/image_fit.h"
 #include "ui/render.h"
 
 #include <SDL.h>
 #include <stdbool.h>
 #include <stddef.h>
-
-typedef enum {
-   LUMEN_IMAGE_CONTAIN = 0,
-   LUMEN_IMAGE_COVER,
-} lumen_image_fit;
 
 typedef struct lumen_image_cache lumen_image_cache;
 

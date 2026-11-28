@@ -8,6 +8,7 @@
 #include "api/urls.h"
 #include "input/controller_state.h"
 #include "input/input_state.h"
+#include "net/image_fit.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
 #include "net/image_slots.h"
@@ -807,6 +808,46 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Pure fit geometry; no textures or renderer are involved. */
+static void
+test_image_fit(void)
+{
+    lumen_image_rect dst = {10, 20, 200, 100};
+    lumen_image_rect out = {0};
+    lumen_image_rect src = {0};
+
+    CHECK(!lumen_image_fit_rect(0, 10, &dst, LUMEN_IMAGE_CONTAIN, &out, &src));
+    CHECK(!lumen_image_fit_rect(10, 0, &dst, LUMEN_IMAGE_COVER, &out, &src));
+    CHECK(!lumen_image_fit_rect(10, 10, NULL, LUMEN_IMAGE_CONTAIN, &out, &src));
+    CHECK(!lumen_image_fit_rect(10, 10, &dst, LUMEN_IMAGE_CONTAIN, NULL, &src));
+    CHECK(!lumen_image_fit_rect(10, 10, &dst, LUMEN_IMAGE_CONTAIN, &out, NULL));
+
+    lumen_image_rect empty = {0, 0, 0, 100};
+    CHECK(!lumen_image_fit_rect(10, 10, &empty, LUMEN_IMAGE_CONTAIN, &out, &src));
+
+    CHECK(lumen_image_fit_rect(400, 100, &dst, LUMEN_IMAGE_CONTAIN, &out, &src));
+    CHECK(out.x == 10);
+    CHECK(out.y == 45);
+    CHECK(out.w == 200);
+    CHECK(out.h == 50);
+    CHECK(src.x == 0 && src.y == 0 && src.w == 400 && src.h == 100);
+
+    CHECK(lumen_image_fit_rect(100, 400, &dst, LUMEN_IMAGE_CONTAIN, &out, &src));
+    CHECK(out.x == 97);
+    CHECK(out.y == 20);
+    CHECK(out.w == 25);
+    CHECK(out.h == 100);
+
+    CHECK(lumen_image_fit_rect(400, 100, &dst, LUMEN_IMAGE_COVER, &out, &src));
+    CHECK(out.x == 10 && out.y == 20);
+    CHECK(out.w == 400 && out.h == 100);
+    CHECK(src.x == 100 && src.y == 0 && src.w == 200 && src.h == 100);
+
+    CHECK(lumen_image_fit_rect(100, 400, &dst, LUMEN_IMAGE_COVER, &out, &src));
+    CHECK(out.w == 200 && out.h == 800);
+    CHECK(src.x == 0 && src.y == 175 && src.w == 100 && src.h == 50);
+}
+
 /* Pure focus/scroll rules shared by every navigation path. */
 static void
 test_focus_clamp(void)
@@ -1406,6 +1447,7 @@ main(void)
    test_ui_layout();
    test_text_cache_policy();
    test_focus_clamp();
+   test_image_fit();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
