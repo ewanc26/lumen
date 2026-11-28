@@ -28,7 +28,7 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 - Discover, Live, Videos, Creators and Settings screens, with thumbnail, cursor-paging and empty-result code paths. Videos paging ("Load more") is host-tested only.
 - Creator search: handle-prefix typeahead through `place.stream.live.searchActorsTypeahead`, with creator cards using the documented `getProfileCard` endpoint as an image fallback.
 - Playback engine for the H.264 + AAC-LC fMP4 HLS subset, with bounded buffering. Host-tested parsing and track selection only.
-- D-pad and touch input is wired into the current screens. The creator keyboard shows the query and has D-pad/touch page, delete and close controls; A opens a creator result, Y opens search, and Settings uses L/R or tap halves for values with A for actions. Text-size changes apply to both screens immediately. Reachability of every control has not been checked on a device.
+- D-pad, keyboard, both sticks and touch input are wired into the current screens. Directions from each source are tracked independently, held state is cleared on Wii U focus transitions and tracked controller removal, and game controllers are opened at startup and on hotplug. The creator keyboard shows the query and has D-pad/touch page, delete and close controls; A opens a creator result, Y opens search, and Settings uses L/R or tap halves for values with A for actions. Text-size changes apply to both screens immediately. Controller opening, event delivery and reachability of every control have not been checked on a device.
 
 ### Known limitations
 
@@ -66,7 +66,7 @@ export DEVKITPRO=/opt/devkitpro
 export DEVKITPPC=/opt/devkitpro/devkitPPC
 ./tools/setup-wolfram.sh       # checkout and verify the pinned Wolfram dependency
 ./tools/setup-ffmpeg.sh        # checkout and build the pinned playback libraries
-make test                      # host-only parser, playlist and paging tests
+make test                      # host-only parsing, settings, layout, scheduling and input-state tests
 make                           # Wii U cross-build: lumen.rpx and lumen.wuhb
 make bundle                    # copy the WUHB and generate a fresh entropy seed
 ```
@@ -77,7 +77,7 @@ A successful cross-build proves that Lumen, Wolfram and the minimal FFmpeg-wiiu 
 
 ## Controls
 
-Every action is reachable without touch. The D-pad or left stick moves focus, **A** opens, **B** goes back, **X** refreshes or closes the keyboard, **Y** opens creator search, **L/R** switch sections, and **+** opens Settings. The GamePad also supports taps in the tab strip, lists and on-screen keyboard.
+Every action is reachable without touch. Arrow keys, the D-pad or either stick moves focus, **A**/Enter opens, **B**/Escape goes back, **X** refreshes or closes the keyboard, **Y** opens creator search, **L/R** switch sections, and **+** or **M** opens Settings. The GamePad also supports taps in the tab strip, lists and on-screen keyboard. Keyboard, D-pad and stick directions remain independent if more than one is held.
 
 ## Contributing
 
