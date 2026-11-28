@@ -11,7 +11,9 @@ Command: `make test`
 - Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 
-Verified locally on macOS, 2026-11-28: 90 checks, 0 failures.
+Verified locally on macOS, 2026-11-28: 100 checks, 0 failures (includes Videos paging-append checks).
+
+Clean-clone check, 2026-11-28: the branch was cloned into an empty scratch directory, `./tools/setup-wolfram.sh` and `./tools/setup-ffmpeg.sh` both succeeded, then `make test` (100 checks, 0 failures) and `make` (producing `lumen.rpx` and `lumen.wuhb`) passed. This ran from a local clone of the branch, not from GitHub; the branch has not been pushed (see the CI section below).
 
 ## Cross-build checks
 
@@ -36,6 +38,14 @@ Verified locally on macOS, 2026-11-28 with devkitPPC r50-1 / GCC 16.1.0 and wut 
 - `make bundle` produces `dist/wiiu/apps/lumen.wuhb` and a 64-byte `dist/wiiu/apps/lumen/entropy.bin`.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
+
+### CI status
+
+Not green. The branch push to `github.com/ewanc26/lumen` was refused on 2026-11-28 because the OAuth token lacks the `workflow` scope and the branch changes `.github/workflows/ci.yml`. CI therefore has not run for this branch. The CI image `devkitpro/devkitppc:latest` is unpinned and its portlibs (wiiu-sdl2, SDL2_image, SDL2_ttf, wiiu-curl) have not been checked against it.
+
+## Host API probes
+
+Live endpoint probes are recorded with dates and status codes in `docs/RESEARCH.md` section 5. They are **host** evidence from a macOS machine, not Wii U evidence.
 
 ## Emulator
 
