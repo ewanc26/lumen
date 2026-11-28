@@ -1,7 +1,9 @@
 #include "net/image_cache.h"
 #include "net/image_limits.h"
+#include "net/image_retry.h"
 #include "util/log.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +12,9 @@
 #define IMAGE_URL_MAX 512
 #define IMAGE_MAX_BYTES (256u * 1024u)
 #define IMAGE_QUEUE_MAX 64
+#define IMAGE_RETRY_BASE_MS 10000
+#define IMAGE_RETRY_MAX_MS 60000
+#define IMAGE_RETRY_MAX_FAILURES 5
 
 typedef enum {
    SLOT_EMPTY = 0,
@@ -28,6 +33,8 @@ typedef struct {
    int texture_h;
    slot_state state;
    bool dirty;
+   uint32_t failed_at;
+   uint8_t failures;
 } image_slot;
 
 struct lumen_image_cache {
@@ -45,6 +52,17 @@ struct lumen_image_cache {
    int queue_count;
    bool stop;
 };
+
+static void
+mark_failed(image_slot *slot)
+{
+   if (slot->failures < IMAGE_RETRY_MAX_FAILURES) {
+      slot->failures++;
+   }
+   slot->failed_at = SDL_GetTicks();
+   slot->dirty = false;
+   slot->state = SLOT_FAILED;
+}
 
 static int
 fetch_thread(void *userdata)
@@ -82,9 +100,11 @@ fetch_thread(void *userdata)
             cache->slots[index].raw = raw;
             cache->slots[index].raw_len = len;
             cache->slots[index].state = SLOT_READY;
+            cache->slots[index].failures = 0;
+            cache->slots[index].failed_at = 0;
             raw = NULL;
          } else {
-            cache->slots[index].state = SLOT_FAILED;
+            mark_failed(&cache->slots[index]);
          }
       }
       SDL_UnlockMutex(cache->mutex);
@@ -165,21 +185,43 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
       return;
    }
 
+   uint32_t now = SDL_GetTicks();
    SDL_LockMutex(cache->mutex);
+   int index = -1;
+   bool retry_existing = false;
+
    for (int i = 0; i < cache->entry_count; i++) {
       image_slot *slot = &cache->slots[i];
-      if (strncmp(slot->url, url, IMAGE_URL_MAX - 1) == 0) {
+      if (strncmp(slot->url, url, IMAGE_URL_MAX - 1) != 0) {
+         continue;
+      }
+      if (slot->state == SLOT_READY && !slot->dirty) {
          SDL_UnlockMutex(cache->mutex);
          return;
       }
+      if (slot->state == SLOT_PENDING || slot->state == SLOT_DECODING) {
+         SDL_UnlockMutex(cache->mutex);
+         return;
+      }
+      if (slot->state == SLOT_FAILED &&
+          !lumen_image_retry_due(slot->failures, slot->failed_at, now,
+                                 IMAGE_RETRY_MAX_FAILURES, IMAGE_RETRY_BASE_MS,
+                                 IMAGE_RETRY_MAX_MS)) {
+         SDL_UnlockMutex(cache->mutex);
+         return;
+      }
+      index = i;
+      retry_existing = true;
+      break;
    }
 
-   int index = -1;
-   for (int i = 0; i < cache->entry_count; i++) {
-      if (cache->slots[i].state == SLOT_EMPTY || cache->slots[i].state == SLOT_FAILED ||
-          cache->slots[i].dirty) {
-         index = i;
-         break;
+   if (index < 0) {
+      for (int i = 0; i < cache->entry_count; i++) {
+         image_slot *slot = &cache->slots[i];
+         if (slot->state == SLOT_EMPTY || slot->state == SLOT_FAILED || slot->dirty) {
+            index = i;
+            break;
+         }
       }
    }
    if (index < 0 || cache->queue_count >= IMAGE_QUEUE_MAX) {
@@ -200,6 +242,10 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
    slot->texture_w = slot->texture_h = 0;
    slot->dirty = false;
    slot->state = SLOT_PENDING;
+   if (!retry_existing) {
+      slot->failures = 0;
+      slot->failed_at = 0;
+   }
    snprintf(slot->url, sizeof(slot->url), "%s", url);
 
    cache->queue[(cache->queue_head + cache->queue_count) % IMAGE_QUEUE_MAX] = index;
@@ -278,7 +324,13 @@ lumen_image_cache_pump(lumen_image_cache *cache)
          slot->texture_w = w;
          slot->texture_h = h;
          slot->dirty = false;
-         slot->state = texture ? SLOT_READY : SLOT_FAILED;
+         if (texture) {
+            slot->failures = 0;
+            slot->failed_at = 0;
+            slot->state = SLOT_READY;
+         } else {
+            mark_failed(slot);
+         }
       } else if (texture) {
          SDL_DestroyTexture(texture);
       }
