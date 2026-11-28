@@ -10,3 +10,9 @@ lumen_request_matches(const char *current, const char *requested)
    }
    return strcmp(current, requested) == 0;
 }
+
+bool
+lumen_creator_did_usable(const char *did)
+{
+   return did && did[0] != '\0';
+}

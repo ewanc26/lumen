@@ -975,7 +975,8 @@ test_input_sources(void)
 }
 
 /* Late responses are only applied when their request still owns the current
- * query. This is the pure part of the loader guard; SDL state is not involved. */
+ * query. This is the pure part of the loader guard; SDL state is not involved.
+ * Creator DIDs must also be present before they can filter a video request. */
 static void
 test_request_match(void)
 {
@@ -989,6 +990,9 @@ test_request_match(void)
    CHECK(!lumen_request_matches("alice", NULL));
    CHECK(lumen_request_matches("did:plc:alice", "did:plc:alice"));
    CHECK(!lumen_request_matches("did:plc:bob", "did:plc:alice"));
+   CHECK(!lumen_creator_did_usable(NULL));
+   CHECK(!lumen_creator_did_usable(""));
+   CHECK(lumen_creator_did_usable("did:plc:alice"));
 }
 
 int

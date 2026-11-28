@@ -493,6 +493,10 @@ lumen_app_open_creator(lumen_app *app, size_t index)
       return;
    }
    const lumen_creator *creator = &app->creators.items[index];
+   if (!lumen_creator_did_usable(creator->did)) {
+      lumen_app_message(app, "Creator details are unavailable");
+      return;
+   }
    if (loader_start(app, LOAD_CREATOR_VIDEOS, creator->did)) {
       /* Commit the selection only after the request is owned. If another load
        * is running, the existing selection must stay with that request. */
