@@ -1,5 +1,6 @@
 #include "api/client.h"
 #include "api/parse.h"
+#include "api/range_limits.h"
 #include "api/urls.h"
 #include "util/log.h"
 #include "util/rng.h"
@@ -298,9 +299,8 @@ lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t 
 {
    *out_body = NULL;
    *out_len = 0;
-   if (!api || !api->ready || !url || !url[0] || length == 0 ||
-       length > (uint64_t) API_MAX_RESPONSE ||
-       start > UINT64_MAX - length) {
+   if (!api || !api->ready || !url || !url[0] ||
+       !lumen_range_request_ok(start, length, API_MAX_RESPONSE)) {
       return WF_ERR_INVALID_ARG;
    }
 
@@ -318,8 +318,7 @@ lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t 
       wf_response_free(&response);
       return WF_ERR_HTTP;
    }
-   if (!response.body || response.body_len == 0 ||
-       response.body_len > (size_t) length) {
+   if (!response.body || !lumen_range_body_ok(length, response.body_len)) {
       wf_response_free(&response);
       return WF_ERR_VALIDATION;
    }
