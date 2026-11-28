@@ -300,18 +300,22 @@ consume_loader(lumen_app *app)
          free(payload.creators);
          break;
       case LOAD_CREATOR_VIDEOS:
-         if (status == WF_OK && payload.videos) {
-            app->creator_videos = *payload.videos;
-            /* The user may have navigated away while the request was in flight.
-             * Keep the result, but do not pull them back to Videos. */
-            if (app->tab == LUMEN_TAB_CREATORS) {
-               app->previous_tab = LUMEN_TAB_CREATORS;
-               app->showing_creator_videos = true;
-               app->tab = LUMEN_TAB_VIDEOS;
-               app->focus[LUMEN_TAB_VIDEOS] = 0;
+         /* Ignore a reply whose creator is no longer selected. A second tap
+          * during an in-flight request must not relabel the first result. */
+         if (lumen_request_matches(app->selected_creator_did, request_query)) {
+            if (status == WF_OK && payload.videos) {
+               app->creator_videos = *payload.videos;
+               /* The user may have navigated away while the request was in flight.
+                * Keep the result, but do not pull them back to Videos. */
+               if (app->tab == LUMEN_TAB_CREATORS) {
+                  app->previous_tab = LUMEN_TAB_CREATORS;
+                  app->showing_creator_videos = true;
+                  app->tab = LUMEN_TAB_VIDEOS;
+                  app->focus[LUMEN_TAB_VIDEOS] = 0;
+               }
+            } else {
+               lumen_app_message(app, "Creator videos unavailable");
             }
-         } else {
-            lumen_app_message(app, "Creator videos unavailable");
          }
          free(payload.videos);
          break;
@@ -489,10 +493,13 @@ lumen_app_open_creator(lumen_app *app, size_t index)
       return;
    }
    const lumen_creator *creator = &app->creators.items[index];
-   snprintf(app->selected_creator_did, sizeof(app->selected_creator_did), "%s", creator->did);
-   snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle), "%s",
-            creator->handle);
    if (loader_start(app, LOAD_CREATOR_VIDEOS, creator->did)) {
+      /* Commit the selection only after the request is owned. If another load
+       * is running, the existing selection must stay with that request. */
+      snprintf(app->selected_creator_did, sizeof(app->selected_creator_did), "%s",
+               creator->did);
+      snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle),
+               "%s", creator->handle);
       lumen_app_message(app, "Loading creator videos…");
    } else {
       lumen_app_message(app, "Another request is still running");
