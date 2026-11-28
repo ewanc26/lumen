@@ -22,6 +22,7 @@ typedef enum {
 
 #define LUMEN_QUERY_MAX 64
 #define LUMEN_MESSAGE_MAX 256
+#define LUMEN_MEDIA_LABEL_MAX 256
 
 typedef struct lumen_app lumen_app;
 
@@ -55,6 +56,8 @@ struct lumen_app {
    char selected_creator_did[160];
    char selected_creator_handle[160];
    bool showing_creator_videos;
+   char now_playing_title[LUMEN_MEDIA_LABEL_MAX];
+   char now_playing_context[LUMEN_MEDIA_LABEL_MAX];
    /* True once "Load more" has extended app->videos. The periodic refresh is
     * then suspended, because a full reload would discard the extra pages. */
    bool videos_paged;

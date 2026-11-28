@@ -58,5 +58,8 @@ semantic version tags.
 - An empty "Load more" page no longer suspends periodic video refresh.
 - Thumbnail initials preserve complete UTF-8 codepoints instead of emitting bare lead bytes.
 - The loading indicator now appears in the hint bar instead of being hidden beneath it.
+- The playback fallback now shows the selected media's title and creator instead of a
+  generic heading; a busy creator request reports that another request is running.
+- Settings now labels GamePad playback as "Both screens" and Exit as "Press A".
 - Leaving playback through Settings or a section switch stops and releases the player
   instead of leaving a paused session behind.
