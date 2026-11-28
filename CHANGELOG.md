@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Full thumbnail caches now reuse the least recently used successful image, so later creator/VOD thumbnails no longer stay blank when every slot is occupied.
 - Implicit `EXT-X-BYTERANGE` values are no longer recomputed during download, so a normal segment between ranges cannot redirect the next fetch to the wrong resource.
 - TV status messages no longer cover the sidebar hint lines.
 - Failed live and video refreshes now use the ten-second retry path instead of waiting a full refresh interval.
