@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "app/refresh.h"
 #include "playback/player.h"
 #include "ui/screens.h"
 #include "util/log.h"
@@ -9,6 +10,7 @@
 #include <string.h>
 
 #define REFRESH_MS 60000u
+#define RETRY_MS 10000u
 #define SEARCH_DEBOUNCE_MS 400u
 #define MESSAGE_MS 4500u
 
@@ -238,7 +240,10 @@ consume_loader(lumen_app *app)
             app->tab_ready[LUMEN_TAB_DISCOVER] = app->videos.count > 0;
             app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
          } else {
-            lumen_app_message(app, "Live streams unavailable");
+            uint32_t now = SDL_GetTicks();
+            app->tab_fetched_at[LUMEN_TAB_LIVE] = now;
+            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = now;
+            lumen_app_message(app, "Live streams unavailable; retrying soon");
          }
          free(payload.live);
          break;
@@ -251,7 +256,10 @@ consume_loader(lumen_app *app)
             app->tab_ready[LUMEN_TAB_DISCOVER] = app->live.count > 0;
             app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
          } else {
-            lumen_app_message(app, "Videos unavailable");
+            uint32_t now = SDL_GetTicks();
+            app->tab_fetched_at[LUMEN_TAB_VIDEOS] = now;
+            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = now;
+            lumen_app_message(app, "Videos unavailable; retrying soon");
          }
          free(payload.videos);
          break;
@@ -274,7 +282,8 @@ consume_loader(lumen_app *app)
             app->tab_ready[LUMEN_TAB_CREATORS] = true;
             app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
          } else {
-            lumen_app_message(app, "Creator search unavailable");
+            app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+            lumen_app_message(app, "Creator search unavailable; retrying soon");
          }
          free(payload.creators);
          break;
@@ -541,14 +550,23 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
 
    if (!app->loading) {
-      if ((app->tab == LUMEN_TAB_LIVE || app->tab == LUMEN_TAB_DISCOVER) &&
-          (!app->tab_ready[LUMEN_TAB_LIVE] ||
-           now - app->tab_fetched_at[LUMEN_TAB_LIVE] > REFRESH_MS)) {
+      bool live_due =
+          (app->tab == LUMEN_TAB_LIVE || app->tab == LUMEN_TAB_DISCOVER) &&
+          lumen_refresh_due(app->tab_ready[LUMEN_TAB_LIVE],
+                            app->tab_fetched_at[LUMEN_TAB_LIVE], now, REFRESH_MS,
+                            RETRY_MS);
+      bool videos_due =
+          (app->tab == LUMEN_TAB_VIDEOS || app->tab == LUMEN_TAB_DISCOVER) &&
+          lumen_refresh_due(app->tab_ready[LUMEN_TAB_VIDEOS],
+                            app->tab_fetched_at[LUMEN_TAB_VIDEOS], now, REFRESH_MS,
+                            RETRY_MS);
+      if (app->videos_paged && app->tab_ready[LUMEN_TAB_VIDEOS]) {
+         /* A full reload would discard the extra pages the user requested. */
+         videos_due = false;
+      }
+      if (live_due) {
          loader_start(app, LOAD_LIVE, NULL);
-      } else if ((app->tab == LUMEN_TAB_VIDEOS || app->tab == LUMEN_TAB_DISCOVER) &&
-                 (!app->tab_ready[LUMEN_TAB_VIDEOS] ||
-                  (!app->videos_paged &&
-                   now - app->tab_fetched_at[LUMEN_TAB_VIDEOS] > REFRESH_MS))) {
+      } else if (videos_due) {
          loader_start(app, LOAD_VIDEOS, NULL);
       }
    }

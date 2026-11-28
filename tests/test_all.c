@@ -3,6 +3,7 @@
 
 #include "api/models.h"
 #include "api/parse.h"
+#include "app/refresh.h"
 #include "api/urls.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
@@ -551,6 +552,24 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Synthetic clock values only; no network or wall-clock dependency. */
+static void
+test_refresh_backoff(void)
+{
+    const uint32_t refresh = 60000;
+    const uint32_t retry = 10000;
+
+    CHECK(lumen_refresh_due(false, 0, 0, refresh, retry));
+    CHECK(lumen_refresh_due(false, 1000, 1000, refresh, retry) == false);
+    CHECK(lumen_refresh_due(false, 1000, 1001 + retry, refresh, retry));
+    CHECK(lumen_refresh_due(true, 1000, 1000 + refresh - 1, refresh, retry) == false);
+    CHECK(lumen_refresh_due(true, 1000, 1000 + refresh, refresh, retry));
+
+    /* Wraparound must not make a fresh failure look old. */
+    CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50, refresh, retry) == false);
+    CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50 + retry, refresh, retry));
+}
+
 int
 main(void)
 {
@@ -564,6 +583,7 @@ main(void)
    test_bad_playlists();
    test_settings();
    test_video_paging();
+   test_refresh_backoff();
    test_profile_card_urls();
    test_ui_layout();
 

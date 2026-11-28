@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Failed list loads now back off for ten seconds instead of retrying every frame, and Discover continues to the other list instead of being starved by one failing request.
 - Empty `streams`, `videos` and `actors` arrays are treated as valid empty results instead of parse errors, so "no matches" and "nothing live" no longer look like connection failures.
 - The GamePad list headers no longer sit under the first card; the creator search field and TV creator results now use shared geometry that does not overlap.
 - Long card, search and status labels are truncated to the measured width without
