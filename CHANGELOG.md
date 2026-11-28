@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- Thumbnail cropping and scaling are bounded and centred consistently, with invalid image or target sizes rejected before drawing.
 - Navigation now keeps the focused row on screen and prevents scroll offsets from running past the end of a short list.
 - Text drawn after more than 160 strings in a single frame no longer disappears because the cache could not choose a replacement slot.
 - Decoded thumbnails keep their dimensions after Wolfram releases the pixel buffer, so cached images are no longer skipped as zero-sized and drawn blank.

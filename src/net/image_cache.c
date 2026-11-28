@@ -1,4 +1,5 @@
 #include "net/image_cache.h"
+#include "net/image_fit.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
 #include "net/image_slots.h"
@@ -403,33 +404,18 @@ lumen_image_cache_draw(lumen_image_cache *cache, const char *url, const SDL_Rect
       return false;
    }
 
-   SDL_Rect out = *dst;
-   if (fit == LUMEN_IMAGE_CONTAIN) {
-      float s = (float) dst->w / (float) tw;
-      float sh = (float) dst->h / (float) th;
-      if (sh < s) s = sh;
-      out.w = (int) (tw * s);
-      out.h = (int) (th * s);
-      out.x += (dst->w - out.w) / 2;
-      out.y += (dst->h - out.h) / 2;
-   } else {
-      float s = (float) dst->w / (float) tw;
-      float sh = (float) dst->h / (float) th;
-      if (sh > s) s = sh;
-      out.w = (int) (tw * s);
-      out.h = (int) (th * s);
+   lumen_image_rect target = {dst->x, dst->y, dst->w, dst->h};
+   lumen_image_rect fitted = {0};
+   lumen_image_rect src = {0};
+   if (!lumen_image_fit_rect(tw, th, &target, fit, &fitted, &src)) {
+      return false;
+   }
+   SDL_Rect out = {fitted.x, fitted.y, fitted.w, fitted.h};
+   if (fit == LUMEN_IMAGE_COVER) {
       SDL_Rect clip = *dst;
-      SDL_Rect src = {0, 0, tw, th};
-      if (out.w > dst->w) {
-         src.x = (tw - (int) (dst->w / s)) / 2;
-         src.w = (int) (dst->w / s);
-      }
-      if (out.h > dst->h) {
-         src.y = (th - (int) (dst->h / s)) / 2;
-         src.h = (int) (dst->h / s);
-      }
+      SDL_Rect crop = {src.x, src.y, src.w, src.h};
       SDL_RenderSetClipRect(cache->render->renderer, &clip);
-      SDL_RenderCopy(cache->render->renderer, texture, &src, &out);
+      SDL_RenderCopy(cache->render->renderer, texture, &crop, &out);
       SDL_RenderSetClipRect(cache->render->renderer, NULL);
       return true;
    }
