@@ -34,6 +34,10 @@ struct lumen_app {
    int scroll[LUMEN_TAB_COUNT];
    char query[LUMEN_QUERY_MAX];
    uint32_t query_changed_at;
+   /* Timestamp of the last failed creator query. The pending flag distinguishes
+    * "never failed" from a timestamp that legitimately wrapped to zero. */
+   uint32_t creator_search_failed_at;
+   bool creator_search_retry_pending;
    bool keyboard_open;
    int kb_page;
    int kb_row;

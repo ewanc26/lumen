@@ -733,6 +733,28 @@ test_refresh_backoff(void)
 
 /* Synthetic clock values only; no network, SDL or wall-clock dependency. */
 static void
+test_search_backoff(void)
+{
+   const uint32_t debounce = 400;
+   const uint32_t retry = 10000;
+
+   CHECK(!lumen_search_due(1000, 1000, false, 0, debounce, retry));
+   CHECK(lumen_search_due(1000, 600, false, 0, debounce, retry));
+   /* No pending failure means an old failed_at is irrelevant. */
+   CHECK(lumen_search_due(1000, 600, false, 999, debounce, retry));
+   CHECK(!lumen_search_due(1000, 600, true, 1000, debounce, retry));
+   CHECK(lumen_search_due(10000, 600, true, 0, debounce, retry));
+
+   /* Both the debounce and the retry interval survive tick wraparound. */
+   CHECK(!lumen_search_due(50, UINT32_MAX - 100, false, 0, debounce, retry));
+   CHECK(lumen_search_due(300, UINT32_MAX - 100, false, 0, debounce, retry));
+   CHECK(!lumen_search_due(50, 0, true, UINT32_MAX - 100, debounce, retry));
+   CHECK(lumen_search_due(50 + retry, 0, true, UINT32_MAX - 100, debounce,
+                          retry));
+}
+
+/* Synthetic clock values only; no network, SDL or wall-clock dependency. */
+static void
 test_image_retry(void)
 {
    const uint8_t max_failures = 5;
@@ -984,6 +1006,7 @@ main(void)
    test_image_limits();
    test_refresh_backoff();
    test_request_match();
+   test_search_backoff();
    test_image_retry();
    test_controller_state();
    test_input_reset();
