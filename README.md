@@ -33,7 +33,7 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 ### Known limitations
 
 - **Search is creator search only.** It is a handle-prefix typeahead. Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
-- **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap. Once extra pages are loaded, the Videos list stops auto-refreshing, so restart Lumen to see new uploads at the top. Tracked in [#6](https://github.com/ewanc26/lumen/issues/6).
+- **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap to bound RAM use. Periodic refresh still fetches the first page and merges new uploads into the list without dropping the extra pages; this is host-tested only. Tracked in [#6](https://github.com/ewanc26/lumen/issues/6).
 - **Video and live thumbnails do not load.** They use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to initials. Creator cards use the documented `getProfileCard` endpoint instead. Tracked in [#5](https://github.com/ewanc26/lumen/issues/5).
 - **Playback is the documented subset only.** H.264 video (Main or High profile) with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are reported as unsupported and are never advertised.
 - **Not yet run on hardware.** No Wii U run is recorded. Every feature is untested on a console until [`docs/TESTING.md`](docs/TESTING.md) says otherwise. Tracked in [#9](https://github.com/ewanc26/lumen/issues/9).

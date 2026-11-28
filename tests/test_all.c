@@ -790,6 +790,105 @@ test_video_paging(void)
    CHECK(lumen_video_list_append(&dst, NULL) == 0);
 }
 
+static void
+set_synthetic_video(lumen_video *video, const char *cid, const char *uri)
+{
+   memset(video, 0, sizeof(*video));
+   snprintf(video->cid, sizeof(video->cid), "%s", cid ? cid : "");
+   snprintf(video->uri, sizeof(video->uri), "%s", uri ? uri : "");
+}
+
+/* Synthetic fixtures only: a paged list refreshed with a new first page. */
+static void
+test_video_refresh_merge(void)
+{
+   static lumen_video_list list;
+   static lumen_video_list page;
+
+   lumen_video_list_clear(&list);
+   set_synthetic_video(&list.items[0], "keep", "");
+   set_synthetic_video(&list.items[1], "old", "");
+   list.count = 2;
+   snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-2");
+
+   lumen_video_list_clear(&page);
+   set_synthetic_video(&page.items[0], "new1", "");
+   set_synthetic_video(&page.items[1], "keep", "");
+   set_synthetic_video(&page.items[2], "new2", "");
+   page.count = 3;
+   snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-fresh-cursor");
+
+   CHECK(lumen_video_list_merge_first_page(&list, &page) == 2);
+   CHECK(list.count == 4);
+   CHECK_STR(list.items[0].cid, "new1");
+   CHECK_STR(list.items[1].cid, "new2");
+   CHECK_STR(list.items[2].cid, "keep");
+   CHECK_STR(list.items[3].cid, "old");
+   /* The extra pages and their cursor survive the refresh. */
+   CHECK_STR(list.cursor, "synthetic-page-2");
+
+   /* A repeated refresh of the same page inserts nothing and keeps order. */
+   CHECK(lumen_video_list_merge_first_page(&list, &page) == 0);
+   CHECK(list.count == 4);
+   CHECK_STR(list.items[0].cid, "new1");
+   CHECK_STR(list.items[1].cid, "new2");
+
+   /* A video without a cid is matched by uri when the uri is known. */
+   lumen_video_list_clear(&list);
+   set_synthetic_video(&list.items[0], "", "synthetic:uri:keep");
+   list.count = 1;
+   snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-3");
+   lumen_video_list_clear(&page);
+   set_synthetic_video(&page.items[0], "", "synthetic:uri:keep");
+   page.count = 1;
+   CHECK(lumen_video_list_merge_first_page(&list, &page) == 0);
+   CHECK(list.count == 1);
+   CHECK_STR(list.cursor, "synthetic-page-3");
+
+   /* With no identity at all, do not hide a possibly distinct video. */
+   lumen_video_list_clear(&list);
+   lumen_video_list_clear(&page);
+   set_synthetic_video(&page.items[0], "", "");
+   page.count = 1;
+   CHECK(lumen_video_list_merge_first_page(&list, &page) == 1);
+   CHECK(list.count == 1);
+
+   /* A full list stays bounded; the extra pages are evicted from the tail. */
+   lumen_video_list_clear(&list);
+   for (size_t i = 0; i < LUMEN_MAX_VIDEOS; i++) {
+      char cid[16];
+      snprintf(cid, sizeof(cid), "old%zu", i);
+      set_synthetic_video(&list.items[i], cid, "");
+   }
+   list.count = LUMEN_MAX_VIDEOS;
+   snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-4");
+   lumen_video_list_clear(&page);
+   for (size_t i = 0; i < LUMEN_VIDEO_PAGE_SIZE; i++) {
+      char cid[16];
+      snprintf(cid, sizeof(cid), "fresh%zu", i);
+      set_synthetic_video(&page.items[i], cid, "");
+   }
+   page.count = LUMEN_VIDEO_PAGE_SIZE;
+   CHECK(lumen_video_list_merge_first_page(&list, &page) ==
+         LUMEN_VIDEO_PAGE_SIZE);
+   CHECK(list.count == LUMEN_MAX_VIDEOS);
+   CHECK_STR(list.items[0].cid, "fresh0");
+   char last_fresh[16];
+   snprintf(last_fresh, sizeof(last_fresh), "fresh%zu",
+            (size_t) (LUMEN_VIDEO_PAGE_SIZE - 1));
+   CHECK_STR(list.items[LUMEN_VIDEO_PAGE_SIZE - 1].cid, last_fresh);
+   CHECK_STR(list.items[LUMEN_VIDEO_PAGE_SIZE].cid, "old0");
+   CHECK_STR(list.cursor, "synthetic-page-4");
+
+   CHECK(lumen_video_list_merge_first_page(NULL, &page) == 0);
+   CHECK(lumen_video_list_merge_first_page(&list, NULL) == 0);
+   CHECK(list.count == LUMEN_MAX_VIDEOS);
+   lumen_video_list_clear(&page);
+   snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-fresh-cursor");
+   CHECK(lumen_video_list_merge_first_page(&list, &page) == 0);
+   CHECK_STR(list.cursor, "synthetic-page-4");
+}
+
 /* Synthetic URL fixtures only; no live endpoint is contacted. */
 static void
 test_api_base_url_safety(void)
@@ -1983,6 +2082,7 @@ main(void)
    test_segment_identity();
    test_settings();
    test_video_paging();
+   test_video_refresh_merge();
    test_image_limits();
    test_refresh_backoff();
    test_request_match();

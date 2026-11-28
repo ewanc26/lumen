@@ -21,6 +21,7 @@ typedef enum {
    LOAD_HEALTH,
    LOAD_LIVE,
    LOAD_VIDEOS,
+   LOAD_VIDEOS_REFRESH,
    LOAD_VIDEOS_MORE,
    LOAD_CREATORS,
    LOAD_CREATOR_VIDEOS,
@@ -63,7 +64,10 @@ loader_work(lumen_loader *loader)
          }
          return st;
       }
-      case LOAD_VIDEOS: {
+      case LOAD_VIDEOS:
+      case LOAD_VIDEOS_REFRESH: {
+         /* A paged list refreshes the first page without a cursor and merges
+          * it on completion; a fresh full load still replaces the list. */
          lumen_video_list *list = calloc(1, sizeof(*list));
          if (!list) return WF_ERR_ALLOC;
          wf_status st = lumen_api_get_videos(api, NULL, NULL, list);
@@ -134,6 +138,7 @@ task_name(load_task task)
       case LOAD_HEALTH: return "health";
       case LOAD_LIVE: return "live";
       case LOAD_VIDEOS: return "videos";
+      case LOAD_VIDEOS_REFRESH: return "videos (refresh)";
       case LOAD_VIDEOS_MORE: return "videos (more)";
       case LOAD_CREATORS: return "creators";
       case LOAD_CREATOR_VIDEOS: return "creator videos";
@@ -289,6 +294,28 @@ consume_loader(lumen_app *app)
                                       &app->tab_ready[LUMEN_TAB_DISCOVER],
                                       &app->tab_fetched_at[LUMEN_TAB_DISCOVER]);
             lumen_app_message(app, "Videos unavailable; retrying soon");
+         }
+         free(payload.videos);
+         break;
+      case LOAD_VIDEOS_REFRESH:
+         if (status == WF_OK && payload.videos) {
+            size_t added =
+                lumen_video_list_merge_first_page(&app->videos, payload.videos);
+            uint32_t now = SDL_GetTicks();
+            app->tab_ready[LUMEN_TAB_VIDEOS] = true;
+            app->tab_fetched_at[LUMEN_TAB_VIDEOS] = now;
+            app->tab_ready[LUMEN_TAB_DISCOVER] = app->live.count > 0;
+            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = now;
+            LUMEN_LOGD("videos refresh: %zu new of %zu kept", added,
+                       app->videos.count);
+         } else {
+            uint32_t now = SDL_GetTicks();
+            lumen_refresh_mark_failed(now, app->live.count > 0,
+                                      &app->tab_ready[LUMEN_TAB_VIDEOS],
+                                      &app->tab_fetched_at[LUMEN_TAB_VIDEOS],
+                                      &app->tab_ready[LUMEN_TAB_DISCOVER],
+                                      &app->tab_fetched_at[LUMEN_TAB_DISCOVER]);
+            lumen_app_message(app, "Videos refresh unavailable; retrying soon");
          }
          free(payload.videos);
          break;
@@ -619,14 +646,13 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
           lumen_refresh_due(app->tab_ready[LUMEN_TAB_VIDEOS],
                             app->tab_fetched_at[LUMEN_TAB_VIDEOS], now, REFRESH_MS,
                             RETRY_MS);
-      if (app->videos_paged && app->tab_ready[LUMEN_TAB_VIDEOS]) {
-         /* A full reload would discard the extra pages the user requested. */
-         videos_due = false;
-      }
+      /* Paging no longer suspends refresh. A paged list fetches the first page
+       * and merges it back in, keeping the extra pages the user requested. */
       if (live_due) {
          loader_start(app, LOAD_LIVE, NULL);
       } else if (videos_due) {
-         loader_start(app, LOAD_VIDEOS, NULL);
+         loader_start(app, app->videos_paged ? LOAD_VIDEOS_REFRESH : LOAD_VIDEOS,
+                      NULL);
       }
    }
 
