@@ -234,7 +234,7 @@ A cross-build proves compilation and packaging only. It does **not** prove that 
 
 ### CI status
 
-Not green. An earlier branch push to `github.com/ewanc26/lumen` was refused on 2026-11-28 because the OAuth token lacks the `workflow` scope and that branch changes `.github/workflows/ci.yml`. The UI layout branch does not change CI configuration, but its push was also refused on 2026-11-28: the `gh` credential helper could not read the local GitHub config (`Operation not permitted`) and no token was available to this session, so no pull request was opened and CI has not run for it. The CI image `devkitpro/devkitppc:latest` is unpinned and its portlibs (wiiu-sdl2, SDL2_image, SDL2_ttf, wiiu-curl) have not been checked against it.
+Not green. An earlier branch push to `github.com/ewanc26/lumen` was refused on 2026-11-28 because the OAuth token lacks the `workflow` scope and that branch changes `.github/workflows/ci.yml`. The UI layout branch does not change CI configuration, but its push was also refused on 2026-11-28: the `gh` credential helper could not read the local GitHub config (`Operation not permitted`) and no token was available to this session, so no pull request was opened and CI has not run for it. The CI image is now pinned by manifest digest `sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868`, verified from Docker Hub tag metadata and the registry manifest SHA-256 on 2026-11-28. `actions/checkout` and `actions/upload-artifact` are pinned to commit SHAs resolved from their upstream `v4` tags on 2026-11-28. Its portlibs (wiiu-sdl2, SDL2_image, SDL2_ttf, wiiu-curl) have not been independently checked against that image, and the workflow has not been observed running on GitHub.
 
 ## Host API probes
 
