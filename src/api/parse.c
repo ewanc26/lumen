@@ -8,7 +8,7 @@ static void
 copy_str(const cJSON *obj, const char *key, char *out, size_t out_size)
 {
    const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
-   if (cJSON_IsString(v) && v->valuestring) {
+   if (v != NULL && cJSON_IsString(v) && v->valuestring) {
       snprintf(out, out_size, "%s", v->valuestring);
    }
 }
@@ -35,7 +35,7 @@ copy_thumb(const cJSON *record, char *out, size_t out_size)
    const cJSON *link = ref ? cJSON_GetObjectItemCaseSensitive(ref, "$link") : NULL;
    const cJSON *cid = thumb ? cJSON_GetObjectItemCaseSensitive(thumb, "cid") : NULL;
    const cJSON *value = cJSON_IsString(link) ? link : cid;
-   if (cJSON_IsString(value) && value->valuestring) {
+   if (value != NULL && cJSON_IsString(value) && value->valuestring) {
       snprintf(out, out_size, "https://cdn.stream.place/thumb/%s", value->valuestring);
    }
 }
@@ -44,7 +44,7 @@ static uint64_t
 number_u64(const cJSON *obj, const char *key)
 {
    const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
-   if (cJSON_IsNumber(v) && v->valuedouble > 0) {
+   if (v != NULL && cJSON_IsNumber(v) && v->valuedouble > 0) {
       return (uint64_t) v->valuedouble;
    }
    return 0;
@@ -163,7 +163,7 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
       if (out->count >= LUMEN_MAX_CREATORS || !cJSON_IsObject(item)) {
          break;
       }
-      char handle[LUMEN_ID_MAX];
+      char handle[LUMEN_ID_MAX] = {0};
       lumen_creator *c = &out->items[out->count++];
       copy_str(item, "did", c->did, sizeof(c->did));
       copy_str(item, "handle", handle, sizeof(handle));

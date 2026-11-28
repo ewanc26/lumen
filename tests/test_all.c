@@ -141,6 +141,74 @@ test_video_detail_parser(void)
    CHECK_STR(detail.thumbnail, "https://cdn.stream.place/thumb/bafy-detail");
 }
 
+/* Synthetic optional-field fixtures; none of these values are live data. */
+static void
+test_optional_fields(void)
+{
+    lumen_stream_list streams;
+    const char *live =
+        "{\"streams\":[{"
+        "\"uri\":null,\"cid\":17,\"indexedAt\":false,"
+        "\"author\":null,\"record\":null,"
+        "\"viewerCount\":null}]}";
+    CHECK(lumen_parse_live_users(live, strlen(live), &streams));
+    CHECK(streams.count == 1);
+    CHECK_STR(streams.items[0].uri, "");
+    CHECK_STR(streams.items[0].cid, "");
+    CHECK_STR(streams.items[0].started_at, "");
+    CHECK_STR(streams.items[0].creator_handle, "");
+    CHECK_STR(streams.items[0].title, "");
+    CHECK_STR(streams.items[0].thumbnail, "");
+    CHECK(streams.items[0].viewer_count == 0);
+
+    lumen_video_list videos;
+    const char *page =
+        "{\"cursor\":null,\"videos\":[{"
+        "\"uri\":null,\"cid\":false,"
+        "\"author\":{\"did\":null,\"handle\":7,"
+        "\"displayName\":null,\"avatar\":null},"
+        "\"record\":{\"title\":null,\"createdAt\":9,"
+        "\"durationMs\":null,"
+        "\"thumb\":{\"ref\":{\"$link\":null},\"cid\":false}},"
+        "\"viewCounts\":null}]}";
+    CHECK(lumen_parse_videos(page, strlen(page), &videos));
+    CHECK(videos.count == 1);
+    CHECK_STR(videos.cursor, "");
+    CHECK_STR(videos.items[0].cid, "");
+    CHECK_STR(videos.items[0].creator_handle, "");
+    CHECK_STR(videos.items[0].title, "");
+    CHECK_STR(videos.items[0].created_at, "");
+    CHECK_STR(videos.items[0].thumbnail, "");
+    CHECK(videos.items[0].duration_ms == 0);
+    CHECK(videos.items[0].views == 0);
+
+    lumen_creator_list creators;
+    const char *actors = "{\"actors\":[{\"did\":null,\"handle\":123}]}";
+    CHECK(lumen_parse_actors(actors, strlen(actors), &creators));
+    CHECK(creators.count == 1);
+    CHECK_STR(creators.items[0].did, "");
+    CHECK_STR(creators.items[0].handle, "");
+    CHECK_STR(creators.items[0].display_name, "@");
+
+    lumen_video_detail detail;
+    const char *empty_detail = "{\"record\":null}";
+    CHECK(!lumen_parse_video_detail(empty_detail, strlen(empty_detail), &detail));
+    CHECK_STR(detail.title, "");
+    CHECK_STR(detail.created_at, "");
+    CHECK_STR(detail.thumbnail, "");
+    CHECK(detail.duration_ms == 0);
+
+    const char *typed_detail =
+        "{\"record\":{\"title\":false,\"createdAt\":123,"
+        "\"durationMs\":\"90000\","
+        "\"thumb\":{\"ref\":null,\"cid\":false}}}";
+    CHECK(!lumen_parse_video_detail(typed_detail, strlen(typed_detail), &detail));
+    CHECK_STR(detail.title, "");
+    CHECK_STR(detail.created_at, "");
+    CHECK_STR(detail.thumbnail, "");
+    CHECK(detail.duration_ms == 0);
+}
+
 static void
 test_master_playlist(void)
 {
@@ -891,6 +959,7 @@ main(void)
    test_actor_parser();
    test_empty_results();
    test_video_detail_parser();
+   test_optional_fields();
    test_master_playlist();
    test_media_playlist();
    test_bad_playlists();

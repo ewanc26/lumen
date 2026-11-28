@@ -8,11 +8,11 @@ Command: `make test`
 
 - Runs `tests/test_all.c` with the host C compiler.
 - Uses synthetic JSON and HLS fixtures only. Fixtures are labelled in the source and are **not** live Stream.place responses, captures or signed URLs.
-- Covers live/video/actor/video-detail parsing, valid empty result arrays, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection, settings load/save validation including strict numeric values and unsafe API base URLs, profile-card URL construction and creator thumbnail fallback selection, pure refresh/backoff scheduling including tick wraparound, the thumbnail dimension budget (not the Wolfram decode itself), bounded failed-image retry delays including tick wraparound, bounded controller-handle bookkeeping, player section switching from the watched tab, creator keyboard focus reset, dynamic header width bounds, and SDL-free input state reset and independent source tracking.
+- Covers live/video/actor/video-detail parsing, valid empty result arrays, null/missing/wrongly typed optional JSON fields, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection, settings load/save validation including strict numeric values and unsafe API base URLs, profile-card URL construction and creator thumbnail fallback selection, pure refresh/backoff scheduling including tick wraparound, the thumbnail dimension budget (not the Wolfram decode itself), bounded failed-image retry delays including tick wraparound, bounded controller-handle bookkeeping, player section switching from the watched tab, creator keyboard focus reset, dynamic header width bounds, and SDL-free input state reset and independent source tracking.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 - The host test binary rebuilds when a Lumen or pinned cJSON header changes, not just when a `.c` file changes.
 
-Verified locally on macOS, 2026-11-28: 437 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, valid empty-result parsing, refresh/backoff scheduling, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric settings rejection, API base URL safety, focus input reset, and independent input source tracking).
+Verified locally on macOS, 2026-11-28: 471 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, valid empty-result parsing, null/wrongly typed optional-field fixtures, refresh/backoff scheduling, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric settings rejection, API base URL safety, focus input reset, and independent input source tracking).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -117,6 +117,12 @@ Controller devices branch (`fix/controller-device-open`), 2026-11-28: `make test
 reported 437 checks with 0 failures and `make -j2` rebuilt both packages. This
 verifies the bounded controller bookkeeping without SDL; it does not prove that a
 Wii U controller opens, generates events or remains connected on hardware.
+
+Parser guards branch (`fix/parse-null-guards`), 2026-11-28: `clang --analyze`
+reported no warnings for `src/api/parse.c`, `make test` reported 471 checks with
+0 failures, and `make -j2` rebuilt both packages without warnings. This verifies
+that optional null/wrongly typed fields leave destinations empty in synthetic
+fixtures; it does not use live API responses.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
