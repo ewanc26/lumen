@@ -29,6 +29,7 @@ Lumen uses [FFmpeg-wiiu](https://github.com/GaryOderNichts/FFmpeg-wiiu) only for
 ## Wii U system / devkitPro
 
 - devkitPro devkitPPC + WUT (tested locally with devkitPPC r50-1 / GCC 16.1.0, wut 1.9.1).
+- CI cross-builds in `devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868`, pinned by manifest digest on 2026-11-28 instead of a floating tag. CI checks that this image supplies the SDL2, SDL2_image, SDL2_ttf, curl and mbedTLS libraries and headers before building.
 - Wii U portlibs: curl 8.7.1 (mbedTLS backend), mbedTLS 2.28.8, SDL2 2.32.10, SDL2_image, SDL2_ttf.
 - TLS 1.2 is the practical ceiling of the installed mbedTLS. Lumen ships a refreshable CA bundle and enables certificate verification; it never disables verification.
 - Wii U builds require a per-installation entropy seed for Wolfram's TLS RNG. See `docs/RESEARCH.md`.
@@ -44,6 +45,6 @@ Cobalt is a development reference only, not a runtime dependency. Lumen follows 
 - FFmpeg-wiiu: LGPL-2.1-or-later. Static libraries are built by `tools/setup-ffmpeg.sh`; source is not vendored in this repository.
 - Bundled `romfs/font.ttf` and `romfs/fallback.ttf`: SIL Open Font License 1.1; licence text in `romfs/OFL.txt`, details in `romfs/FONTS.md`.
 - Bundled `romfs/icons.ttf` and `romfs/icons-fill.ttf`: Phosphor Icons, MIT; licence text in `romfs/PHOSPHOR-LICENSE.txt`.
-- `romfs/cacert.pem`: Mozilla CA bundle, refreshed by `tools/update-cacert.sh`; used with certificate verification enabled.
+- `romfs/cacert.pem`: Mozilla CA bundle, refreshed by `tools/update-cacert.sh`; used with certificate verification enabled. Refresh at least every 180 days: the script writes the UTC date to `romfs/cacert.refreshed`, and `make test` fails if that date is older than 180 days (`tests/check_cacert_cadence.py`). Expiring individual certificates fail `tests/check_cacert_expiry.py` at 90 days, so a refresh may be needed earlier than the cadence.
 - Lumen's splash/icon artwork in `assets/` was generated for this project and contains no Nintendo or Stream.place branding.
 - Lumen is unofficial and community-developed. It is not endorsed by Nintendo or Stream.place.

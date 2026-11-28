@@ -6,6 +6,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="$root/romfs/cacert.pem"
+stamp="$root/romfs/cacert.refreshed"
 tmp="$(mktemp)"
 trap 'rm -f "$tmp"' EXIT
 
@@ -18,5 +19,6 @@ if ! grep -q 'BEGIN CERTIFICATE' "$tmp"; then
 fi
 
 mv "$tmp" "$target"
+date -u +%F > "$stamp"
 trap - EXIT
-echo "update-cacert: wrote $target"
+echo "update-cacert: wrote $target, refreshed $(cat "$stamp")"

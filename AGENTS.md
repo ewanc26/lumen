@@ -25,7 +25,7 @@ Lumen is an unofficial, community-developed Stream.place viewing client for the 
 - C source, Wolfram-style `wf_status` for errors crossing the Wolfram boundary; Lumen-owned statuses translate at the boundary.
 - Semantic version tags; buildinfo from `git describe`.
 - `.clang-format` from the developer's shared convention; host tests under `tests/`.
-- `make test` runs the host unit tests, the log-redaction check and the CA-bundle expiry check (`tests/check_cacert_expiry.py`). It needs `python3` and `openssl`, but no devkitPro. Do not weaken either check to make a change pass; fix the code instead.
+- `make test` runs the host unit tests, the log-redaction check, the CA-bundle expiry check (`tests/check_cacert_expiry.py`) and the CA refresh-cadence check (`tests/check_cacert_cadence.py`). It needs `python3` and `openssl`, but no devkitPro. Do not weaken any of these checks to make a change pass; fix the code or refresh the bundle instead.
 - Debug logging is on by default (`LUMEN_DEBUG_LOG=1`). Changing that flag needs `make clean`.
 - Release tags are `vX.Y.Z` (optionally with a prerelease suffix). Run `tools/release-check.sh` before tagging: the tag must sit on `origin/main`, `CHANGELOG.md` must have a section for that version, and CI must be green on the tagged commit. Do not push a release tag to test the workflow.
 - Shared repository files (issue and PR templates, labels, dependabot, logo under `docs/logo/`) follow the layout in `ewanc26/cobalt`. Keep them consistent with that layout when editing them.

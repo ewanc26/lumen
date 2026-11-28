@@ -17,6 +17,23 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Check pinned Wii U portlibs
+        run: |
+          portlibs=/opt/devkitpro/portlibs/wiiu
+          for name in SDL2 SDL2_image SDL2_ttf curl mbedtls; do
+            if [ ! -f "$portlibs/lib/lib$name.a" ]; then
+              echo "missing pinned-image library: lib$name.a" >&2
+              exit 1
+            fi
+          done
+          for header in SDL2/SDL.h SDL2/SDL_image.h SDL2/SDL_ttf.h curl/curl.h mbedtls/ssl.h; do
+            if [ ! -f "$portlibs/include/$header" ]; then
+              echo "missing pinned-image header: $header" >&2
+              exit 1
+            fi
+          done
+          echo "portlibs: SDL2, SDL2_image, SDL2_ttf, curl and mbedTLS present"
+
       - name: Prepare pinned Wolfram checkout
         run: ./tools/setup-wolfram.sh
 
