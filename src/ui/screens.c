@@ -393,7 +393,12 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    if (input->pressed[LUMEN_BTN_X]) {
       if (app->tab == LUMEN_TAB_CREATORS) {
          app->query[0] = '\0';
+         lumen_creator_list_clear(&app->creators);
+         app->focus[LUMEN_TAB_CREATORS] = 0;
+         app->scroll[LUMEN_TAB_CREATORS] = 0;
          app->tab_ready[LUMEN_TAB_CREATORS] = false;
+         app->tab_fetched_at[LUMEN_TAB_CREATORS] = 0;
+         app->query_changed_at = 0;
          open_keyboard(app);
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);

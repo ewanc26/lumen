@@ -1,5 +1,6 @@
 #include "app/app.h"
 #include "app/refresh.h"
+#include "app/request_match.h"
 #include "playback/player.h"
 #include "ui/screens.h"
 #include "util/log.h"
@@ -207,6 +208,7 @@ consume_loader(lumen_app *app)
    load_task task;
    wf_status status;
    load_payload payload;
+   char request_query[sizeof(loader->query)];
 
    SDL_LockMutex(loader->mutex);
    if (!loader->finished) {
@@ -216,6 +218,7 @@ consume_loader(lumen_app *app)
    task = loader->task;
    status = loader->status;
    payload = loader->payload;
+   snprintf(request_query, sizeof(request_query), "%s", loader->query);
    loader->payload.any = NULL;
    loader->finished = false;
    loader->running = false;
@@ -277,13 +280,18 @@ consume_loader(lumen_app *app)
          free(payload.videos);
          break;
       case LOAD_CREATORS:
-         if (status == WF_OK && payload.creators) {
-            app->creators = *payload.creators;
-            app->tab_ready[LUMEN_TAB_CREATORS] = true;
-            app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
-         } else {
-            app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
-            lumen_app_message(app, "Creator search unavailable; retrying soon");
+         /* A query can be cleared or changed while the request is in flight.
+          * Only apply the result if it still belongs to the active query. */
+         if (lumen_request_matches(app->query, request_query)) {
+            if (status == WF_OK && payload.creators) {
+               app->creators = *payload.creators;
+               app->tab_ready[LUMEN_TAB_CREATORS] = true;
+               app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+            } else {
+               app->tab_ready[LUMEN_TAB_CREATORS] = false;
+               app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+               lumen_app_message(app, "Creator search unavailable; retrying soon");
+            }
          }
          free(payload.creators);
          break;

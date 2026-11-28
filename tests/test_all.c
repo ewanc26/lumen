@@ -4,6 +4,7 @@
 #include "api/models.h"
 #include "api/parse.h"
 #include "app/refresh.h"
+#include "app/request_match.h"
 #include "api/urls.h"
 #include "input/controller_state.h"
 #include "input/input_state.h"
@@ -951,6 +952,21 @@ test_input_sources(void)
    CHECK(input.sources[LUMEN_BTN_LEFT] == LUMEN_INPUT_SRC_LEFT_AXIS);
 }
 
+/* Late responses are only applied when their request still owns the current
+ * query. This is the pure part of the loader guard; SDL state is not involved. */
+static void
+test_request_match(void)
+{
+   CHECK(lumen_request_matches("alice", "alice"));
+   CHECK(!lumen_request_matches("alice", "bob"));
+   CHECK(!lumen_request_matches("alice", "alic"));
+   CHECK(!lumen_request_matches("", ""));
+   CHECK(!lumen_request_matches("", "alice"));
+   CHECK(!lumen_request_matches("alice", ""));
+   CHECK(!lumen_request_matches(NULL, "alice"));
+   CHECK(!lumen_request_matches("alice", NULL));
+}
+
 int
 main(void)
 {
@@ -967,6 +983,7 @@ main(void)
    test_video_paging();
    test_image_limits();
    test_refresh_backoff();
+   test_request_match();
    test_image_retry();
    test_controller_state();
    test_input_reset();
