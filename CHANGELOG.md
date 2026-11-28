@@ -29,6 +29,7 @@ semantic version tags.
 ### Changed
 
 - Long UI labels are ellipsized with a bounded number of font measurements instead of remeasuring every prefix.
+- README now states the bounded live page size and the host-only scope of live retry and signed-CDN renewal behaviour.
 - Live Discover now requests and retains 50 streams, matching the documented `getLiveUsers` default and official web client while keeping the list bounded; no live cursor is claimed.
 - Relative HLS references now resolve consistently against the playlist document URL, including origin-only bases and query-only references; absolute URLs longer than the 1 KB storage cap are rejected instead of being silently truncated.
 - HLS playlists now accept signed URLs up to 1 KB on 4 KB lines instead of rejecting the whole playlist when a token makes a line longer than 1 KB.
