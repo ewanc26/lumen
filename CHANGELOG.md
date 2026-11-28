@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- CI push triggers now include `ci/**` and `chore/**` branches.
 - CI now pins the devkitPro container by verified manifest digest and its actions by commit SHA instead of tracking floating tags.
 - Research notes now describe the actual pinned Wolfram clone setup instead of a planned submodule.
 - Test records now mention canonical boolean settings validation in the host-check summary.
