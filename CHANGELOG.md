@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- Relative HLS references now resolve consistently against the playlist document URL, including origin-only bases and query-only references; absolute URLs longer than the 1 KB storage cap are rejected instead of being silently truncated.
 - HLS playlists now accept signed URLs up to 1 KB on 4 KB lines instead of rejecting the whole playlist when a token makes a line longer than 1 KB.
 - CI push triggers now include `ci/**` and `chore/**` branches.
 - CI now pins the devkitPro container by verified manifest digest and its actions by commit SHA instead of tracking floating tags.
