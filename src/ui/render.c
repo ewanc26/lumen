@@ -41,6 +41,25 @@ make_background(SDL_Renderer *renderer, int height)
    return tex;
 }
 
+static void
+open_fonts(lumen_render *r)
+{
+   static const lumen_font_id ids[] = {
+      LUMEN_FONT_TITLE, LUMEN_FONT_HEADING, LUMEN_FONT_BODY, LUMEN_FONT_CAPTION,
+   };
+   for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+      if (r->fonts[ids[i]]) {
+         TTF_CloseFont(r->fonts[ids[i]]);
+         r->fonts[ids[i]] = NULL;
+      }
+      r->fonts[ids[i]] = TTF_OpenFont(r->font_path, font_size(r, ids[i]));
+      if (!r->fonts[ids[i]]) {
+         LUMEN_LOGW("could not open font %s at %d: %s", r->font_path,
+                    font_size(r, ids[i]), TTF_GetError());
+      }
+   }
+}
+
 lumen_render *
 lumen_render_create(lumen_surface_id surface, const char *font_path, bool prevent_swap,
                     int text_scale)
@@ -51,7 +70,8 @@ lumen_render_create(lumen_surface_id surface, const char *font_path, bool preven
    }
    r->surface = surface;
    r->metrics = lumen_metrics_for(surface);
-   r->text_scale = text_scale;
+   r->text_scale = text_scale > 0 ? 1 : 0;
+   snprintf(r->font_path, sizeof(r->font_path), "%s", font_path ? font_path : "");
 
    uint32_t flags = surface == LUMEN_SURFACE_DRC ? SDL_WINDOW_WIIU_GAMEPAD_ONLY
                                                  : SDL_WINDOW_WIIU_TV_ONLY;
@@ -77,16 +97,7 @@ lumen_render_create(lumen_surface_id surface, const char *font_path, bool preven
    SDL_SetRenderDrawBlendMode(r->renderer, SDL_BLENDMODE_BLEND);
    r->background = make_background(r->renderer, r->metrics->height);
 
-   static const lumen_font_id ids[] = {
-      LUMEN_FONT_TITLE, LUMEN_FONT_HEADING, LUMEN_FONT_BODY, LUMEN_FONT_CAPTION,
-   };
-   for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
-      r->fonts[ids[i]] = TTF_OpenFont(font_path, font_size(r, ids[i]));
-      if (!r->fonts[ids[i]]) {
-         LUMEN_LOGW("could not open font %s at %d: %s", font_path,
-                    font_size(r, ids[i]), TTF_GetError());
-      }
-   }
+   open_fonts(r);
    return r;
 }
 
@@ -158,6 +169,21 @@ lumen_render_flush_text_cache(lumen_render *r)
       r->background = NULL;
    }
    r->background = make_background(r->renderer, r->metrics->height);
+}
+
+void
+lumen_render_set_text_scale(lumen_render *r, int scale)
+{
+   if (!r) {
+      return;
+   }
+   scale = scale > 0 ? 1 : 0;
+   if (scale == r->text_scale) {
+      return;
+   }
+   r->text_scale = scale;
+   open_fonts(r);
+   lumen_render_flush_text_cache(r);
 }
 
 void
@@ -242,7 +268,7 @@ cache_text(lumen_render *r, lumen_font_id font, const char *text, SDL_Color colo
       return NULL;
    }
 
-   if (!r->fonts[font]) {
+   if (font < 0 || font >= LUMEN_FONT_COUNT || !r->fonts[font]) {
       return NULL;
    }
    SDL_Surface *s = TTF_RenderUTF8_Blended(r->fonts[font], text, colour);
@@ -270,26 +296,31 @@ cache_text(lumen_render *r, lumen_font_id font, const char *text, SDL_Color colo
    return slot;
 }
 
+bool
+lumen_render_measure_text(lumen_render *r, lumen_font_id font, const char *text,
+                          int *w, int *h)
+{
+   if (!r || !text || font < 0 || font >= LUMEN_FONT_COUNT || !r->fonts[font]) {
+      return false;
+   }
+   int width = 0;
+   int height = 0;
+   if (TTF_SizeUTF8(r->fonts[font], text, &width, &height) != 0) {
+      return false;
+   }
+   if (w) {
+      *w = width;
+   }
+   if (h) {
+      *h = height;
+   }
+   return true;
+}
+
 int
 lumen_measure_text(lumen_render *r, lumen_font_id font, const char *text, int *w, int *h)
 {
-   if (!r || !text || font >= LUMEN_FONT_COUNT || !r->fonts[font]) {
-      return 0;
-   }
-   lumen_text_entry *e = find_cached(r, font, text, LUMEN_TEXT);
-   if (!e) {
-      e = cache_text(r, font, text, LUMEN_TEXT);
-   }
-   if (!e) {
-      return 0;
-   }
-   if (w) {
-      *w = e->width;
-   }
-   if (h) {
-      *h = e->height;
-   }
-   return 1;
+   return lumen_render_measure_text(r, font, text, w, h) ? 1 : 0;
 }
 
 void

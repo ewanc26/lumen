@@ -1,19 +1,23 @@
 #include "ui/screens.h"
 #include "playback/player.h"
+#include "ui/layout.h"
 #include "util/buildinfo.h"
 #include "util/log.h"
 
-#include <SDL_ttf.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define SIDEBAR_W 268
-#define CARD_H 108
-#define CARD_GAP 14
-#define DRC_TAB_H 56
-#define KEYBOARD_ROWS 5
-#define KEYBOARD_COLS 10
+#define SIDEBAR_W LUMEN_UI_SIDEBAR_W
+#define CARD_H LUMEN_UI_CARD_H
+#define CARD_GAP LUMEN_UI_CARD_GAP
+#define KEYBOARD_ROWS LUMEN_UI_KB_ROWS
+#define KEYBOARD_COLS LUMEN_UI_KB_COLS
+#define KEYBOARD_TOTAL_ROWS LUMEN_UI_KB_TOTAL_ROWS
+#define KEYBOARD_ACTION_ROW LUMEN_UI_KB_ACTION_ROW
+#define KEYBOARD_ACTION_COLS LUMEN_UI_KB_ACTION_COLS
+
+static SDL_Rect to_sdl_rect(lumen_ui_rect rect);
 
 static const lumen_tab NAV_TABS[] = {
    LUMEN_TAB_DISCOVER, LUMEN_TAB_LIVE, LUMEN_TAB_VIDEOS,
@@ -37,18 +41,43 @@ main_tab_index(lumen_tab tab)
 }
 
 static void
+leave_player(lumen_app *app)
+{
+   if (app->tab != LUMEN_TAB_PLAYER) {
+      return;
+   }
+   if (app->player) {
+      lumen_player_destroy(app->player);
+      app->player = NULL;
+   }
+   app->tab = app->previous_tab == LUMEN_TAB_PLAYER ? LUMEN_TAB_DISCOVER
+                                                    : app->previous_tab;
+}
+
+static void
+select_tab(lumen_app *app, lumen_tab tab)
+{
+   if (app->tab == tab) {
+      return;
+   }
+   leave_player(app);
+   lumen_tab back = app->tab;
+   if (back != LUMEN_TAB_SETTINGS && back != LUMEN_TAB_PLAYER) {
+      app->previous_tab = back;
+   }
+   app->tab = tab;
+   app->keyboard_open = false;
+   if (tab != LUMEN_TAB_VIDEOS) {
+      app->showing_creator_videos = false;
+   }
+}
+
+static void
 switch_tab(lumen_app *app, int direction)
 {
    int index = main_tab_index(app->tab);
    index = (index + direction + NAV_TAB_COUNT) % NAV_TAB_COUNT;
-   if (app->tab == LUMEN_TAB_PLAYER && app->player) {
-      lumen_player_stop(app->player);
-   }
-   app->tab = NAV_TABS[index];
-   app->keyboard_open = false;
-   if (app->tab != LUMEN_TAB_VIDEOS) {
-      app->showing_creator_videos = false;
-   }
+   select_tab(app, NAV_TABS[index]);
 }
 
 static int
@@ -75,16 +104,16 @@ item_count(const lumen_app *app)
 static int
 list_top(const lumen_app *app, bool tv)
 {
-   if (tv) return 152;
-   return app && app->tab == LUMEN_TAB_CREATORS ? 118 : 88;
+   if (tv) return LUMEN_UI_TV_LIST_TOP;
+   return app && app->tab == LUMEN_TAB_CREATORS ? LUMEN_UI_DRC_CREATOR_LIST_TOP
+                                                : LUMEN_UI_DRC_LIST_TOP;
 }
 
 static int
 visible_rows(const lumen_metrics *m, bool tv, int top)
 {
-   int footer = tv ? 56 : 52;
-   int usable = m->height - top - footer;
-   return usable / (CARD_H + CARD_GAP) > 0 ? usable / (CARD_H + CARD_GAP) : 1;
+   int footer = tv ? LUMEN_UI_TV_FOOTER : LUMEN_UI_DRC_FOOTER;
+   return lumen_layout_visible_rows(m->height, top, footer);
 }
 
 static void
@@ -109,75 +138,116 @@ static void
 insert_key(lumen_app *app, char key)
 {
    if (key == '\0') return;
+   if (key == '<') {
+      size_t len = strlen(app->query);
+      if (len > 0) app->query[len - 1] = '\0';
+      app->query_changed_at = SDL_GetTicks();
+      return;
+   }
+   if (key == '[') {
+      app->kb_page = (app->kb_page + 1) % LUMEN_UI_KB_PAGES;
+      return;
+   }
+   if (key == ']') {
+      app->kb_page = (app->kb_page + 2) % LUMEN_UI_KB_PAGES;
+      return;
+   }
    size_t len = strlen(app->query);
    if (len + 1 >= sizeof(app->query)) return;
-   if (key == '<') {
-      if (len > 0) app->query[len - 1] = '\0';
-   } else if (key == '[') {
-      app->kb_page = (app->kb_page + 1) % 3;
-      return;
-   } else if (key == ']') {
-      app->kb_page = (app->kb_page + 2) % 3;
-      return;
-   } else if (key != ' ') {
-      app->query[len] = key;
-      app->query[len + 1] = '\0';
-   } else if (len + 1 < sizeof(app->query)) {
-      app->query[len] = ' ';
-      app->query[len + 1] = '\0';
-   }
+   app->query[len] = key;
+   app->query[len + 1] = '\0';
    app->query_changed_at = SDL_GetTicks();
+}
+
+static void
+delete_last_key(lumen_app *app)
+{
+   size_t len = strlen(app->query);
+   if (len > 0) {
+      app->query[len - 1] = '\0';
+      app->query_changed_at = SDL_GetTicks();
+   }
+}
+
+static void
+keyboard_action(lumen_app *app, int action)
+{
+   if (action == 0) {
+      delete_last_key(app);
+   } else if (action == 1) {
+      app->kb_page = (app->kb_page + 1) % LUMEN_UI_KB_PAGES;
+   } else if (action == 2) {
+      app->keyboard_open = false;
+   }
+}
+
+static void
+insert_focused_key(lumen_app *app)
+{
+   if (app->kb_row < 0 || app->kb_row >= KEYBOARD_ROWS) {
+      return;
+   }
+   const char *row = KEYBOARD_PAGES[app->kb_page][app->kb_row];
+   char key = app->kb_col < (int) strlen(row) ? row[app->kb_col] : '\0';
+   insert_key(app, key);
 }
 
 static void
 update_keyboard(lumen_app *app, const lumen_input *input)
 {
-   if (input->pressed[LUMEN_BTN_BACK]) {
-      size_t len = strlen(app->query);
-      if (len > 0) app->query[len - 1] = '\0';
-      app->query_changed_at = SDL_GetTicks();
-   }
    if (input->pressed[LUMEN_BTN_X] || input->pressed[LUMEN_BTN_MENU]) {
       app->keyboard_open = false;
       return;
    }
-   if (input->pressed[LUMEN_BTN_UP]) app->kb_row = (app->kb_row + KEYBOARD_ROWS - 1) % KEYBOARD_ROWS;
-   if (input->pressed[LUMEN_BTN_DOWN]) app->kb_row = (app->kb_row + 1) % KEYBOARD_ROWS;
-   if (input->pressed[LUMEN_BTN_LEFT]) app->kb_col = (app->kb_col + KEYBOARD_COLS - 1) % KEYBOARD_COLS;
-   if (input->pressed[LUMEN_BTN_RIGHT]) app->kb_col = (app->kb_col + 1) % KEYBOARD_COLS;
-   if (input->pressed[LUMEN_BTN_L]) app->kb_page = (app->kb_page + 2) % 3;
-   if (input->pressed[LUMEN_BTN_R]) app->kb_page = (app->kb_page + 1) % 3;
-   if (input->pressed[LUMEN_BTN_Y]) app->kb_page = (app->kb_page + 1) % 3;
+   if (input->pressed[LUMEN_BTN_BACK]) {
+      delete_last_key(app);
+   }
+   if (input->pressed[LUMEN_BTN_L]) app->kb_page = (app->kb_page + 2) % LUMEN_UI_KB_PAGES;
+   if (input->pressed[LUMEN_BTN_R] || input->pressed[LUMEN_BTN_Y]) {
+      app->kb_page = (app->kb_page + 1) % LUMEN_UI_KB_PAGES;
+   }
+
+   int cols = app->kb_row == KEYBOARD_ACTION_ROW ? KEYBOARD_ACTION_COLS : KEYBOARD_COLS;
+   if (input->pressed[LUMEN_BTN_UP] || input->pressed[LUMEN_BTN_DOWN]) {
+      int dir = input->pressed[LUMEN_BTN_UP] ? -1 : 1;
+      app->kb_row = (app->kb_row + dir + KEYBOARD_TOTAL_ROWS) % KEYBOARD_TOTAL_ROWS;
+      cols = app->kb_row == KEYBOARD_ACTION_ROW ? KEYBOARD_ACTION_COLS : KEYBOARD_COLS;
+      if (app->kb_col >= cols) app->kb_col = cols - 1;
+   }
+   if (input->pressed[LUMEN_BTN_LEFT] || input->pressed[LUMEN_BTN_RIGHT]) {
+      int dir = input->pressed[LUMEN_BTN_LEFT] ? -1 : 1;
+      app->kb_col = (app->kb_col + dir + cols) % cols;
+   }
    if (input->pressed[LUMEN_BTN_CONFIRM]) {
-      const char *row = KEYBOARD_PAGES[app->kb_page][app->kb_row];
-      char key = app->kb_col < (int) strlen(row) ? row[app->kb_col] : '\0';
-      insert_key(app, key);
+      if (app->kb_row == KEYBOARD_ACTION_ROW) {
+         keyboard_action(app, app->kb_col);
+      } else {
+         insert_focused_key(app);
+      }
+      return;
    }
 
    if (input->touch_ended && !input->touch_dragged) {
       int x = input->touch_x;
       int y = input->touch_y;
-      int start_x = 36;
-      int start_y = 214;
-      int cell_w = 76;
-      int cell_h = 46;
-      if (x >= start_x && x < start_x + cell_w * KEYBOARD_COLS &&
-          y >= start_y && y < start_y + cell_h * KEYBOARD_ROWS) {
-         app->kb_col = (x - start_x) / cell_w;
-         app->kb_row = (y - start_y) / cell_h;
-         const char *row = KEYBOARD_PAGES[app->kb_page][app->kb_row];
-         char key = app->kb_col < (int) strlen(row) ? row[app->kb_col] : '\0';
-         insert_key(app, key);
-      } else if (y >= 168 && y < 208) {
-         if (x < 300) {
-            size_t len = strlen(app->query);
-            if (len > 0) app->query[len - 1] = '\0';
-            app->query_changed_at = SDL_GetTicks();
-         } else if (x < 560) {
-            app->kb_page = (app->kb_page + 1) % 3;
-         } else {
-            app->keyboard_open = false;
-         }
+      int page = lumen_layout_kb_page_at(x, y);
+      if (page >= 0) {
+         app->kb_page = page;
+         return;
+      }
+      int row = 0;
+      int col = 0;
+      if (lumen_layout_kb_key_at(x, y, &row, &col)) {
+         app->kb_row = row;
+         app->kb_col = col;
+         insert_focused_key(app);
+         return;
+      }
+      int action = lumen_layout_kb_action_at(x, y);
+      if (action >= 0) {
+         app->kb_row = KEYBOARD_ACTION_ROW;
+         app->kb_col = action;
+         keyboard_action(app, action);
       }
    }
 }
@@ -199,7 +269,9 @@ change_setting(lumen_app *app, int row, int direction)
          break;
       case 2:
          s->text_scale = s->text_scale ? 0 : 1;
-         lumen_app_message(app, "Text size applies after restarting Lumen");
+         lumen_render_set_text_scale(app->tv, s->text_scale);
+         lumen_render_set_text_scale(app->drc, s->text_scale);
+         lumen_app_message(app, "Text size updated on both screens");
          break;
       case 3:
          s->timeout_ms += direction * 5000;
@@ -278,6 +350,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    if (input->pressed[LUMEN_BTN_L]) switch_tab(app, -1);
    if (input->pressed[LUMEN_BTN_R]) switch_tab(app, 1);
    if (input->pressed[LUMEN_BTN_MENU]) {
+      leave_player(app);
       if (app->tab == LUMEN_TAB_SETTINGS) {
          app->tab = app->previous_tab == LUMEN_TAB_SETTINGS ? LUMEN_TAB_DISCOVER
                                                             : app->previous_tab;
@@ -295,11 +368,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       }
       if (input->pressed[LUMEN_BTN_BACK] || input->pressed[LUMEN_BTN_X] ||
           (app->player && lumen_player_finished(app->player))) {
-         if (app->player) {
-            lumen_player_destroy(app->player);
-            app->player = NULL;
-         }
-         app->tab = app->previous_tab;
+         leave_player(app);
       }
       return;
    }
@@ -360,21 +429,20 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    if (input->touch_ended && !input->touch_dragged) {
       int x = input->touch_x;
       int y = input->touch_y;
-      if (y >= 8 && y < 8 + DRC_TAB_H) {
-         int index = (x - 18) / 160;
-         if (index >= 0 && index < NAV_TAB_COUNT) {
-            app->tab = NAV_TABS[index];
-            app->keyboard_open = false;
-         }
+      int tab = lumen_layout_tab_at(x, y);
+      if (tab >= 0) {
+         select_tab(app, NAV_TABS[tab]);
          return;
       }
-      if (app->tab == LUMEN_TAB_CREATORS && y >= 60 && y < 106) {
+      const lumen_metrics *m = lumen_metrics_for(LUMEN_SURFACE_DRC);
+      if (app->tab == LUMEN_TAB_CREATORS && y >= LUMEN_UI_DRC_SEARCH_Y &&
+          y < LUMEN_UI_DRC_SEARCH_Y + LUMEN_UI_DRC_SEARCH_H &&
+          x >= LUMEN_UI_DRC_SEARCH_X && x < m->width - LUMEN_UI_DRC_SEARCH_X) {
          app->keyboard_open = true;
          return;
       }
-      int first = 88;
-      int row = (y - first) / (CARD_H + CARD_GAP);
-      if (row >= 0 && row < rows && x >= 20 && x < 834) {
+      int row = lumen_layout_row_at(y, list_top(app, false), rows);
+      if (row >= 0 && x >= LUMEN_UI_DRC_SEARCH_X && x < m->width - LUMEN_UI_DRC_SEARCH_X) {
          int index = app->scroll[app->tab] + row;
          if (index < count) {
             app->focus[app->tab] = index;
@@ -384,32 +452,32 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
 }
 
+typedef struct {
+   lumen_render *render;
+   lumen_font_id font;
+} ui_measure_ctx;
+
+static bool
+measure_ui_text(void *ctx, const char *text, int *width)
+{
+   ui_measure_ctx *measure = ctx;
+   return lumen_render_measure_text(measure->render, measure->font, text, width, NULL);
+}
+
 static void
 draw_clipped(lumen_render *render, lumen_font_id font, const char *text, int x, int y,
              int max_w, SDL_Color colour)
 {
-   if (!text || max_w <= 0) return;
-   int w = 0;
-   int h = 0;
-   if (TTF_SizeUTF8(render->fonts[font], text, &w, &h) == 0 && w <= max_w) {
-      lumen_draw_text(render, font, text, x, y, colour);
+   if (!render || !text || max_w <= 0) {
       return;
    }
+   ui_measure_ctx ctx = {render, font};
    char buffer[LUMEN_TEXT_MAX];
-   size_t len = strlen(text);
-   if (len >= sizeof(buffer)) len = sizeof(buffer) - 1;
-   while (len > 0) {
-      buffer[len] = '\0';
-      memcpy(buffer, text, len);
-      if (TTF_SizeUTF8(render->fonts[font], buffer, &w, &h) == 0 && w <= max_w - 12) {
-         break;
-      }
-      len--;
+   if (!lumen_layout_ellipsize(text, max_w, measure_ui_text, &ctx, buffer,
+                               sizeof(buffer))) {
+      return;
    }
-   if (len > 0) {
-      strcat(buffer, "…");
-      lumen_draw_text(render, font, buffer, x, y, colour);
-   }
+   lumen_draw_text(render, font, buffer, x, y, colour);
 }
 
 static void
@@ -425,8 +493,14 @@ draw_status(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    if (app->message[0]) {
       SDL_Rect pill = {m->margin, m->height - 92, m->width - m->margin * 2, 34};
       if (surface == LUMEN_SURFACE_DRC) {
-         pill.y = m->height - 92;
-         pill.h = 30;
+         if (app->keyboard_open) {
+            /* Keep the message clear of the keyboard's action row. */
+            pill.y = LUMEN_UI_KB_MESSAGE_Y;
+            pill.h = LUMEN_UI_KB_MESSAGE_H;
+         } else {
+            pill.y = m->height - 92;
+            pill.h = 30;
+         }
       }
       draw_panel(render, &pill, (SDL_Color) {14, 22, 54, 232});
       draw_clipped(render, LUMEN_FONT_CAPTION, app->message, pill.x + 12,
@@ -467,7 +541,7 @@ draw_nav(lumen_app *app, lumen_render *render, lumen_surface_id surface)
                       m->height - 46, LUMEN_MUTED);
    } else {
       for (int i = 0; i < NAV_TAB_COUNT; i++) {
-         SDL_Rect item = {18 + i * 160, 8, 150, DRC_TAB_H - 14};
+         SDL_Rect item = to_sdl_rect(lumen_layout_tab_rect(i));
          bool focused = NAV_TABS[i] == app->tab;
          draw_panel(render, &item,
                     focused ? (SDL_Color) {45, 38, 104, 255} : (SDL_Color) {16, 22, 54, 230});
@@ -482,7 +556,7 @@ draw_nav(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 
 static void
 draw_thumb(lumen_app *app, lumen_render *render, lumen_surface_id surface,
-           const char *url, const SDL_Rect *rect, const char *initials)
+           const char *url, const SDL_Rect *rect, const char *label)
 {
    lumen_image_cache *cache = surface == LUMEN_SURFACE_TV ? app->tv_images : app->drc_images;
    if (app->settings.load_thumbnails && url && url[0] &&
@@ -490,7 +564,9 @@ draw_thumb(lumen_app *app, lumen_render *render, lumen_surface_id surface,
       return;
    }
    draw_panel(render, rect, (SDL_Color) {35, 27, 78, 255});
-   if (initials && initials[0]) {
+   char initials[3] = {0};
+   lumen_layout_initials(label && label[0] ? label : "L", initials, sizeof(initials));
+   if (initials[0]) {
       int w = 0;
       lumen_measure_text(render, LUMEN_FONT_HEADING, initials, &w, NULL);
       lumen_draw_text(render, LUMEN_FONT_HEADING, initials,
@@ -567,12 +643,19 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          snprintf(empty, sizeof(empty), "Loading…");
       } else if (app->tab == LUMEN_TAB_CREATORS && app->query[0]) {
          snprintf(empty, sizeof(empty), "No creators match '%s'", app->query);
+      } else if (app->tab == LUMEN_TAB_CREATORS) {
+         snprintf(empty, sizeof(empty), "Press Y to search for a creator by handle");
+      } else if (app->tab == LUMEN_TAB_LIVE) {
+         snprintf(empty, sizeof(empty), "No live streams right now. Press X to retry.");
+      } else if (app->tab == LUMEN_TAB_VIDEOS) {
+         snprintf(empty, sizeof(empty), "No videos available. Press X to retry.");
       } else {
          snprintf(empty, sizeof(empty), "Nothing available right now. Press X to retry.");
       }
       SDL_Rect box = {x, first_y, w, 180};
       draw_panel(render, &box, LUMEN_PANEL);
-      lumen_draw_text(render, LUMEN_FONT_BODY, empty, x + 24, first_y + 30, LUMEN_MUTED);
+      draw_clipped(render, LUMEN_FONT_BODY, empty, x + 24, first_y + 30, w - 48,
+                   LUMEN_MUTED);
       return;
    }
 
@@ -648,7 +731,9 @@ draw_search(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    const lumen_metrics *m = render->metrics;
    SDL_Rect field = surface == LUMEN_SURFACE_TV
                         ? (SDL_Rect) {SIDEBAR_W + 42, 122, m->width - SIDEBAR_W - 84, 56}
-                        : (SDL_Rect) {20, 64, m->width - 40, 42};
+                        : (SDL_Rect) {LUMEN_UI_DRC_SEARCH_X, LUMEN_UI_DRC_SEARCH_Y,
+                                       m->width - LUMEN_UI_DRC_SEARCH_X * 2,
+                                       LUMEN_UI_DRC_SEARCH_H};
    draw_panel(render, &field, (SDL_Color) {18, 24, 58, 245});
    char label[LUMEN_QUERY_MAX + 32];
    snprintf(label, sizeof(label), "Search creators: %s%s", app->query,
@@ -662,6 +747,13 @@ draw_search(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    }
 }
 
+static SDL_Rect
+to_sdl_rect(lumen_ui_rect rect)
+{
+   SDL_Rect out = {rect.x, rect.y, rect.w, rect.h};
+   return out;
+}
+
 static void
 draw_keyboard(lumen_app *app, lumen_render *render)
 {
@@ -672,32 +764,50 @@ draw_keyboard(lumen_app *app, lumen_render *render)
    draw_panel(render, &panel, (SDL_Color) {16, 20, 52, 255});
    lumen_draw_text(render, LUMEN_FONT_HEADING, "Creator search", 42, 30, LUMEN_TEXT);
 
-   for (int i = 0; i < 3; i++) {
-      SDL_Rect b = {42 + i * 250, 168, 230, 38};
+   SDL_Rect query = {42, 62, m->width - 84, 40};
+   draw_panel(render, &query, (SDL_Color) {18, 24, 58, 255});
+   char label[LUMEN_QUERY_MAX + 32];
+   snprintf(label, sizeof(label), "Search: %s_", app->query);
+   draw_clipped(render, LUMEN_FONT_BODY, label, query.x + 12, query.y + 7,
+                query.w - 24, LUMEN_TEXT);
+
+   for (int i = 0; i < LUMEN_UI_KB_PAGES; i++) {
+      SDL_Rect b = to_sdl_rect(lumen_layout_kb_page_rect(i));
       bool active = i == app->kb_page;
       draw_panel(render, &b, active ? (SDL_Color) {52, 44, 118, 255}
                                     : (SDL_Color) {28, 32, 72, 255});
       lumen_draw_text(render, LUMEN_FONT_CAPTION,
                       i == 0 ? "lower" : i == 1 ? "upper" : "symbols",
-                      b.x + 12, b.y + 8, active ? LUMEN_FOCUS : LUMEN_MUTED);
+                      b.x + 12, b.y + 7, active ? LUMEN_FOCUS : LUMEN_MUTED);
    }
 
    for (int row = 0; row < KEYBOARD_ROWS; row++) {
       const char *chars = KEYBOARD_PAGES[app->kb_page][row];
       for (int col = 0; col < KEYBOARD_COLS; col++) {
-         SDL_Rect key = {36 + col * 76, 214 + row * 46, 70, 40};
+         SDL_Rect key = to_sdl_rect(lumen_layout_kb_key_rect(row, col));
          bool focused = row == app->kb_row && col == app->kb_col;
          draw_panel(render, &key, focused ? (SDL_Color) {60, 51, 132, 255}
                                          : (SDL_Color) {24, 29, 68, 255});
          char text[2] = {col < (int) strlen(chars) ? chars[col] : ' ', '\0'};
-         if (text[0] == '<') snprintf(text, sizeof(text), "<");
          int w = 0;
          lumen_measure_text(render, LUMEN_FONT_BODY, text, &w, NULL);
          lumen_draw_text(render, LUMEN_FONT_BODY, text, key.x + (key.w - w) / 2,
-                         key.y + 7, focused ? LUMEN_FOCUS : LUMEN_TEXT);
+                         key.y + 6, focused ? LUMEN_FOCUS : LUMEN_TEXT);
       }
    }
-   lumen_draw_hints(render, "A insert  B delete  Y/L/R page", "X/Menu close");
+
+   const char *const actions[] = {"Delete", "Next page", "Close"};
+   for (int i = 0; i < KEYBOARD_ACTION_COLS; i++) {
+      SDL_Rect b = to_sdl_rect(lumen_layout_kb_action_rect(i));
+      bool focused = app->kb_row == KEYBOARD_ACTION_ROW && app->kb_col == i;
+      draw_panel(render, &b, focused ? (SDL_Color) {82, 52, 130, 255}
+                                     : (SDL_Color) {28, 32, 72, 255});
+      int w = 0;
+      lumen_measure_text(render, LUMEN_FONT_CAPTION, actions[i], &w, NULL);
+      lumen_draw_text(render, LUMEN_FONT_CAPTION, actions[i], b.x + (b.w - w) / 2,
+                      b.y + 7, focused ? LUMEN_FOCUS : LUMEN_MUTED);
+   }
+   lumen_draw_hints(render, "D-pad move  A insert  Y/L/R page", "X close");
 }
 
 static void
@@ -708,10 +818,18 @@ setting_row(lumen_app *app, lumen_render *render, const SDL_Rect *rect, int inde
    lumen_draw_tile(render, rect, focused);
    lumen_draw_text(render, LUMEN_FONT_BODY, label, rect->x + 18, rect->y + 14,
                    focused ? LUMEN_FOCUS : LUMEN_TEXT);
+   ui_measure_ctx ctx = {render, LUMEN_FONT_BODY};
+   char shown[128];
+   int max_w = rect->w / 2 - 20;
+   if (max_w < 20 || !lumen_layout_ellipsize(value, max_w, measure_ui_text, &ctx,
+                                             shown, sizeof(shown))) {
+      return;
+   }
    int w = 0;
-   lumen_measure_text(render, LUMEN_FONT_BODY, value, &w, NULL);
-   draw_clipped(render, LUMEN_FONT_BODY, value, rect->x + rect->w - w - 20,
-                rect->y + 14, rect->w / 2, LUMEN_CYAN);
+   lumen_measure_text(render, LUMEN_FONT_BODY, shown, &w, NULL);
+   int x = rect->x + rect->w - w - 20;
+   if (x < rect->x + rect->w / 2) x = rect->x + rect->w / 2;
+   draw_clipped(render, LUMEN_FONT_BODY, shown, x, rect->y + 14, max_w, LUMEN_CYAN);
 }
 
 static void
@@ -739,7 +857,7 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    values[0] = lumen_quality_label(app->settings.quality);
    snprintf(buffer, sizeof(buffer), "%d%%", app->settings.volume);
    values[1] = buffer;
-   values[2] = app->settings.text_scale ? "Large (restart)" : "Normal";
+   values[2] = app->settings.text_scale ? "Large" : "Normal";
    snprintf(buffer + 64, sizeof(buffer) - 64, "%ld ms", app->settings.timeout_ms);
    values[3] = buffer + 64;
    values[4] = app->settings.load_thumbnails ? "On" : "Off";
@@ -775,7 +893,7 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    SDL_Rect bar = {0, area.h, m->width, m->height - area.h};
    lumen_fill_rect(render, &bar, (SDL_Color) {5, 8, 26, 245});
    const char *hint = tv ? "A pause/resume  B stop  L/R switch sections"
-                         : "A pause/resume  B stop  touch controls below";
+                         : "A pause/resume  B stop";
    lumen_draw_text(render, LUMEN_FONT_CAPTION, hint, 20, area.h + 14, LUMEN_MUTED);
 }
 

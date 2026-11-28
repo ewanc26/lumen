@@ -5,6 +5,7 @@
 #include "api/parse.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
+#include "ui/layout.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -312,6 +313,93 @@ test_video_paging(void)
    CHECK(lumen_video_list_append(&dst, NULL) == 0);
 }
 
+/* UI helpers are synthetic geometry checks, not claims about a rendered frame. */
+static bool
+measure_chars(void *ctx, const char *text, int *width)
+{
+    int unit = *(int *) ctx;
+    if (!text || !width) return false;
+    int count = 0;
+    for (const unsigned char *p = (const unsigned char *) text; *p; p++) {
+        if ((*p & 0xC0) != 0x80) count++;
+    }
+    *width = count * unit;
+    return true;
+}
+
+static void
+test_ui_layout(void)
+{
+    CHECK(lumen_layout_visible_rows(720, 152, 56) == 4);
+    CHECK(lumen_layout_visible_rows(480, 88, 52) == 2);
+    CHECK(lumen_layout_visible_rows(480, 118, 52) == 2);
+    CHECK(lumen_layout_visible_rows(200, 118, 52) == 1);
+
+    CHECK(lumen_layout_row_at(87, 88, 2) == -1);
+    CHECK(lumen_layout_row_at(88, 88, 2) == 0);
+    CHECK(lumen_layout_row_at(195, 88, 2) == 0);
+    CHECK(lumen_layout_row_at(196, 88, 2) == -1);
+    CHECK(lumen_layout_row_at(210, 88, 2) == 1);
+    CHECK(lumen_layout_row_at(317, 88, 2) == 1);
+    CHECK(lumen_layout_row_at(318, 88, 2) == -1);
+
+    lumen_ui_rect tab = lumen_layout_tab_rect(2);
+    CHECK(tab.x == 338 && tab.y == 8 && tab.w == 150);
+    CHECK(lumen_layout_tab_at(tab.x + tab.w / 2, tab.y + tab.h / 2) == 2);
+    CHECK(lumen_layout_tab_at(tab.x - 5, tab.y + 4) == -1);
+    CHECK(lumen_layout_tab_at(tab.x + 4, 4) == -1);
+    CHECK(lumen_layout_tab_at(tab.x + 4, 8 + LUMEN_UI_TAB_H) == -1);
+    CHECK(lumen_layout_tab_at(807, 20) == 4);
+    CHECK(lumen_layout_tab_at(808, 20) == -1);
+
+    lumen_ui_rect page = lumen_layout_kb_page_rect(1);
+    CHECK(lumen_layout_kb_page_at(page.x + 2, page.y + 2) == 1);
+    CHECK(lumen_layout_kb_page_at(page.x + page.w, page.y + 2) == -1);
+
+    int row = -1;
+    int col = -1;
+    lumen_ui_rect key = lumen_layout_kb_key_rect(4, 9);
+    CHECK(lumen_layout_kb_key_at(key.x + 4, key.y + 4, &row, &col));
+    CHECK(row == 4 && col == 9);
+    CHECK(!lumen_layout_kb_key_at(key.x + key.w, key.y + 4, &row, &col));
+    CHECK(!lumen_layout_kb_key_at(36, 370, &row, &col));
+
+    lumen_ui_rect action = lumen_layout_kb_action_rect(2);
+    CHECK(lumen_layout_kb_action_at(action.x + 4, action.y + 4) == 2);
+    CHECK(lumen_layout_kb_action_at(action.x + action.w, action.y + 4) == -1);
+    CHECK(action.y + action.h <= LUMEN_UI_KB_MESSAGE_Y);
+    CHECK(LUMEN_UI_KB_MESSAGE_Y + LUMEN_UI_KB_MESSAGE_H < 436); /* hint bar */
+
+    char initials[3] = {0};
+    lumen_layout_initials("@alice.test", initials, sizeof(initials));
+    CHECK_STR(initials, "AT");
+    lumen_layout_initials("bob", initials, sizeof(initials));
+    CHECK_STR(initials, "B");
+    lumen_layout_initials("  carol_2", initials, sizeof(initials));
+    CHECK_STR(initials, "C2");
+    lumen_layout_initials("", initials, sizeof(initials));
+    CHECK_STR(initials, "?");
+    lumen_layout_initials(NULL, initials, sizeof(initials));
+    CHECK_STR(initials, "?");
+
+    int unit = 10;
+    char out[160];
+    CHECK(lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, out, sizeof(out)));
+    CHECK_STR(out, "abcd");
+    CHECK(lumen_layout_ellipsize("abcdefghij", 65, measure_chars, &unit, out, sizeof(out)));
+    CHECK_STR(out, "abcde…");
+    CHECK(lumen_layout_ellipsize("abcdefgh", 200, measure_chars, &unit, out, 8));
+    CHECK_STR(out, "abcd…");
+    CHECK(lumen_layout_ellipsize("abcdef", 5, measure_chars, &unit, out, 5));
+    CHECK(out[0] == '\0');
+    CHECK(lumen_layout_ellipsize("\xC3\xA9\xC3\xA9\xC3\xA9\xC3\xA9", 35,
+                                 measure_chars, &unit, out, sizeof(out)));
+    CHECK_STR(out, "\xC3\xA9\xC3\xA9…");
+    CHECK(!lumen_layout_ellipsize(NULL, 40, measure_chars, &unit, out, sizeof(out)));
+    CHECK(!lumen_layout_ellipsize("abcd", 40, NULL, &unit, out, sizeof(out)));
+    CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
+}
+
 int
 main(void)
 {
@@ -324,6 +412,7 @@ main(void)
    test_bad_playlists();
    test_settings();
    test_video_paging();
+   test_ui_layout();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
