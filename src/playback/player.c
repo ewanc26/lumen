@@ -1,6 +1,7 @@
 #include "playback/player.h"
 
 #include "playback/hls.h"
+#include "playback/media_key.h"
 #include "util/log.h"
 
 #include <libavcodec/avcodec.h>
@@ -1113,7 +1114,7 @@ lumen_player *
 lumen_player_create(lumen_api *api, lumen_media_kind kind, const char *key,
                     const char *title, int volume, int max_width)
 {
-    if (!api || !key) {
+    if (!api || !lumen_media_key_usable(key)) {
         return NULL;
     }
     av_log_set_level(AV_LOG_ERROR);

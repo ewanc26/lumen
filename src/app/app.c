@@ -1,6 +1,7 @@
 #include "app/app.h"
 #include "app/refresh.h"
 #include "app/request_match.h"
+#include "playback/media_key.h"
 #include "playback/player.h"
 #include "ui/screens.h"
 #include "util/log.h"
@@ -445,8 +446,12 @@ lumen_app_open_live(lumen_app *app, size_t index)
       lumen_app_message(app, "That stream is no longer available");
       return;
    }
-   if (app->player) lumen_player_destroy(app->player);
    const lumen_stream *stream = &app->live.items[index];
+   if (!lumen_media_key_usable(stream->creator_did)) {
+      lumen_app_message(app, "That stream is missing its playback key");
+      return;
+   }
+   if (app->player) lumen_player_destroy(app->player);
    snprintf(app->now_playing_title, sizeof(app->now_playing_title), "%s",
             stream->title[0] ? stream->title : "Live stream");
    snprintf(app->now_playing_context, sizeof(app->now_playing_context), "%s",
@@ -478,6 +483,10 @@ lumen_app_open_video(lumen_app *app, size_t index)
             video->title[0] ? video->title : "Video");
    snprintf(app->now_playing_context, sizeof(app->now_playing_context), "%s",
             video->creator_handle[0] ? video->creator_handle : video->creator_did);
+   if (!lumen_media_key_usable(video->uri)) {
+      lumen_app_message(app, "That video is missing its playback key");
+      return;
+   }
    if (app->player) lumen_player_destroy(app->player);
    app->player = lumen_player_create(app->api, LUMEN_MEDIA_VOD, video->uri,
                                      video->title, app->settings.volume,

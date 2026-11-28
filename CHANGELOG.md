@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- Items with an empty playback key are rejected immediately instead of opening a player that can only fail with a generic playlist error.
 - Short or overlong `206` byte-range responses are rejected instead of being passed to the media decoder as a complete fMP4 segment.
 - JSON numbers that are non-finite, fractional, negative or larger than a bounded count/duration cap are rejected instead of being cast into impossible viewer counts or durations.
 - Thumbnail cropping and scaling are bounded and centred consistently, with invalid image or target sizes rejected before drawing.
