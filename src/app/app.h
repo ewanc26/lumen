@@ -62,6 +62,7 @@ struct lumen_app {
    bool showing_creator_videos;
    char now_playing_title[LUMEN_MEDIA_LABEL_MAX];
    char now_playing_context[LUMEN_MEDIA_LABEL_MAX];
+    uint64_t now_playing_duration_ms;   /* VOD only; live leaves it at zero. */
    /* True once "Load more" has extended app->videos. The periodic refresh is
     * then suspended, because a full reload would discard the extra pages. */
    bool videos_paged;
