@@ -26,7 +26,7 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 ### Implemented
 
 - Discover, Live, Videos, Creators and Settings screens, with thumbnail, cursor-paging and empty-result code paths. Videos paging ("Load more") is host-tested only.
-- Creator search: handle-prefix typeahead through `place.stream.live.searchActorsTypeahead`.
+- Creator search: handle-prefix typeahead through `place.stream.live.searchActorsTypeahead`, with creator cards using the documented `getProfileCard` endpoint as an image fallback.
 - Playback engine for the H.264 + AAC-LC fMP4 HLS subset, with bounded buffering. Host-tested parsing and track selection only.
 - D-pad and touch input is wired into the current screens. The creator keyboard shows the query and has D-pad/touch page, delete and close controls; A opens a creator result, Y opens search, and Settings uses L/R or tap halves for values with A for actions. Text-size changes apply to both screens immediately. Reachability of every control has not been checked on a device.
 
@@ -34,7 +34,7 @@ The app foundation, API browsing screens, a bounded H.264/AAC fMP4 playback engi
 
 - **Search is creator search only.** It is a handle-prefix typeahead. Stream.place has no documented full-text search for videos or streams, so Lumen does not offer one.
 - **Videos stop at 40 items.** "Load more" fetches the next page through the cursor, then stops at the in-memory cap. Once extra pages are loaded, the Videos list stops auto-refreshing, so restart Lumen to see new uploads at the top.
-- **Thumbnails do not load.** Video and live thumbnails use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to placeholders.
+- **Video and live thumbnails do not load.** They use `https://cdn.stream.place/thumb/<cid>`, the same URL the upstream web app builds. That host returned NXDOMAIN from several public resolvers when checked on 2026-11-28. Cards fall back to initials. Creator cards use the documented `getProfileCard` endpoint instead.
 - **Playback is the documented subset only.** H.264 video (Main or High profile) with AAC-LC audio in fMP4 HLS. Opus, HEVC, VP9, AV1, SAMPLE-AES, DRM and MPEG-TS are reported as unsupported and are never advertised.
 - **Not yet run on hardware.** No Wii U run is recorded. Every feature is untested on a console until [`docs/TESTING.md`](docs/TESTING.md) says otherwise.
 - **No screenshots yet.** Screenshots will come from an emulator or hardware run and will be labelled as such.

@@ -1,5 +1,6 @@
 #include "api/client.h"
 #include "api/parse.h"
+#include "api/urls.h"
 #include "util/log.h"
 #include "util/rng.h"
 
@@ -207,7 +208,18 @@ lumen_api_search_creators(lumen_api *api, const char *query, lumen_creator_list 
    }
    int ok = lumen_parse_actors(body, len, out);
    free(body);
-   return ok ? WF_OK : WF_ERR_PARSE;
+   if (!ok) {
+      return WF_ERR_PARSE;
+   }
+
+   /* Typeahead actors rarely carry a fetchable avatar URL, and the frontend's
+    * thumbnail host does not resolve. Use the documented profile-card endpoint
+    * for creator cards instead; video and live thumbnails remain unavailable. */
+   char base[512];
+   if (lumen_api_base_url(api, base, sizeof(base)) == WF_OK) {
+      (void) lumen_api_use_profile_cards(out, base);
+   }
+   return WF_OK;
 }
 
 static wf_status

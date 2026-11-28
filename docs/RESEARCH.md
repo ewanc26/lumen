@@ -174,7 +174,7 @@ Probed from the developer's macOS host with plain `curl` (anonymous, no credenti
 ### What this changes in the research
 
 - The public host is `https://stream.place`. `api.stream.place` was not needed and was not probed further.
-- **Defect:** `src/api/parse.c` builds video and live thumbnails as `https://cdn.stream.place/thumb/<cid>`, and that host does not resolve on public DNS. Thumbnails therefore fall back to placeholders. Nothing in this research shows a replacement thumbnail endpoint. The only verified image endpoint is `getProfileCard`, which returns a JPEG.
+- **Defect:** `src/api/parse.c` builds video and live thumbnails as `https://cdn.stream.place/thumb/<cid>`, and that host does not resolve on public DNS. Those thumbnails therefore fall back to initials. Nothing in this research shows a replacement video/live thumbnail endpoint. The only verified image endpoint is `getProfileCard`, which returns a JPEG; Lumen uses it only for creator cards, not as a claimed video/live thumbnail source.
 - `getVideoList` with `limit=20` returned 9 items plus a cursor. Following the cursor returned 9 items and no cursor. The server can return fewer items than `limit`, so clients must end paging on an absent cursor or an empty page, not on a count.
 - Search is limited to creator handle prefix typeahead. No full-text video or stream search endpoint was observed in the Lexicon or in these probes. Lumen's Search must be described as creator search.
 - The observed live H.264 variant (`avc1.4d402a`) and VOD variant (`avc1.64002a`) are within the High/Main profile subset Lumen targets. Opus is advertised alongside AAC on the live master, so track selection must keep choosing AAC.

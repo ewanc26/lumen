@@ -3,6 +3,7 @@
 
 #include "api/models.h"
 #include "api/parse.h"
+#include "api/urls.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
 #include "ui/layout.h"
@@ -313,6 +314,62 @@ test_video_paging(void)
    CHECK(lumen_video_list_append(&dst, NULL) == 0);
 }
 
+/* Synthetic creator fixtures only; these URLs use example.invalid or the
+ * documented Stream.place XRPC path, not live responses. */
+static void
+test_profile_card_urls(void)
+{
+   char url[LUMEN_URL_MAX];
+
+   CHECK(lumen_api_profile_card_url("https://stream.place", "alice.test", url,
+                                    sizeof(url)));
+   CHECK_STR(url, "https://stream.place/xrpc/place.stream.live.getProfileCard"
+                  "?id=alice.test");
+
+   CHECK(lumen_api_profile_card_url("https://stream.place/", "did:plc:alice", url,
+                                    sizeof(url)));
+   CHECK_STR(url, "https://stream.place/xrpc/place.stream.live.getProfileCard"
+                  "?id=did%3Aplc%3Aalice");
+
+   CHECK(lumen_api_profile_card_url("https://example.invalid/base/", "a b&c", url,
+                                    sizeof(url)));
+   CHECK_STR(url, "https://example.invalid/base/xrpc/place.stream.live.getProfileCard"
+                  "?id=a%20b%26c");
+
+   CHECK(!lumen_api_profile_card_url("http://stream.place", "alice.test", url,
+                                     sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place", "", url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place", "alice.test", url, 32));
+   CHECK(!lumen_api_profile_card_url(NULL, "alice.test", url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place", "alice.test", NULL,
+                                     sizeof(url)));
+
+   lumen_creator_list list;
+   lumen_creator_list_clear(&list);
+   list.count = 4;
+   snprintf(list.items[0].handle, sizeof(list.items[0].handle), "%s", "alice.test");
+   snprintf(list.items[0].avatar, sizeof(list.items[0].avatar), "%s", "bafy-blob");
+   snprintf(list.items[1].handle, sizeof(list.items[1].handle), "%s", "bob.test");
+   snprintf(list.items[1].avatar, sizeof(list.items[1].avatar), "%s",
+            "https://example.invalid/existing.png");
+   snprintf(list.items[2].handle, sizeof(list.items[2].handle), "%s", "carol.test");
+   snprintf(list.items[3].did, sizeof(list.items[3].did), "%s", "did:plc:dave");
+
+   CHECK(lumen_api_use_profile_cards(&list, "https://stream.place") == 3);
+   CHECK_STR(list.items[0].avatar,
+             "https://stream.place/xrpc/place.stream.live.getProfileCard?id=alice.test");
+   CHECK_STR(list.items[1].avatar, "https://example.invalid/existing.png");
+   CHECK_STR(list.items[2].avatar,
+             "https://stream.place/xrpc/place.stream.live.getProfileCard?id=carol.test");
+   CHECK_STR(list.items[3].avatar,
+             "https://stream.place/xrpc/place.stream.live.getProfileCard?id=did%3Aplc%3Adave");
+
+   /* A second pass does not overwrite the generated URLs. */
+   CHECK(lumen_api_use_profile_cards(&list, "https://stream.place") == 0);
+   CHECK(lumen_api_use_profile_cards(NULL, "https://stream.place") == 0);
+   CHECK(lumen_api_use_profile_cards(&list, NULL) == 0);
+}
+
 /* UI helpers are synthetic geometry checks, not claims about a rendered frame. */
 static bool
 measure_chars(void *ctx, const char *text, int *width)
@@ -461,6 +518,7 @@ main(void)
    test_bad_playlists();
    test_settings();
    test_video_paging();
+   test_profile_card_urls();
    test_ui_layout();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);

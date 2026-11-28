@@ -8,6 +8,8 @@ semantic version tags.
 
 ### Added
 
+- Creator cards use the documented anonymous `place.stream.live.getProfileCard`
+  endpoint as a thumbnail fallback when the record has no fetchable avatar URL.
 - Native WUT/SDL2 foundation with TV and GamePad rendering, input abstraction,
   settings persistence, bounded logging and per-installation entropy setup.
 - Anonymous Stream.place API wrapper over Wolfram: health, live streams, videos,
