@@ -975,10 +975,10 @@ test_ui_layout(void)
     CHECK(lumen_layout_next_nav(LUMEN_NAV_DISCOVER, LUMEN_NAV_DISCOVER, -1) ==
           LUMEN_NAV_SETTINGS);
 
-    /* Keyboard-specific hints own the DRC hint bar only while the keyboard is
-     * open; the TV keeps its generic hints. */
+    /* The keyboard is drawn on both screens and owns their hint bars while
+     * open, so a TV-opened keyboard is never an invisible input grab. */
     CHECK(!lumen_layout_keyboard_hints_active(true, false));
-    CHECK(!lumen_layout_keyboard_hints_active(true, true));
+    CHECK(lumen_layout_keyboard_hints_active(true, true));
     CHECK(!lumen_layout_keyboard_hints_active(false, false));
     CHECK(lumen_layout_keyboard_hints_active(false, true));
 

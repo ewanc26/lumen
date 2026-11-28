@@ -272,7 +272,8 @@ lumen_layout_clamp_touch(float x, float y, int width, int height,
 bool
 lumen_layout_keyboard_hints_active(bool tv, bool keyboard_open)
 {
-    return keyboard_open && !tv;
+    (void) tv;
+    return keyboard_open;
 }
 
 bool
