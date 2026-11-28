@@ -97,6 +97,31 @@ test_actor_parser(void)
    CHECK(list.count == 0);
 }
 
+/* Synthetic empty-result fixtures; these mirror documented response shapes but
+ * are not live captures. */
+static void
+test_empty_results(void)
+{
+    lumen_stream_list streams;
+    lumen_video_list videos;
+    lumen_creator_list creators;
+
+    CHECK(lumen_parse_live_users("{\"streams\":[]}", 14, &streams));
+    CHECK(streams.count == 0);
+
+    CHECK(lumen_parse_videos("{\"videos\":[]}", 13, &videos));
+    CHECK(videos.count == 0);
+    CHECK(videos.cursor[0] == '\0');
+
+    CHECK(lumen_parse_actors("{\"actors\":[]}", 13, &creators));
+    CHECK(creators.count == 0);
+
+    /* Missing or wrongly typed arrays remain parse errors. */
+    CHECK(!lumen_parse_live_users("{}", 2, &streams));
+    CHECK(!lumen_parse_videos("{\"videos\":{}}", 13, &videos));
+    CHECK(!lumen_parse_actors("{\"actors\":null}", 15, &creators));
+}
+
 static void
 test_video_detail_parser(void)
 {
@@ -532,6 +557,7 @@ main(void)
    test_live_parser();
    test_video_parser();
    test_actor_parser();
+   test_empty_results();
    test_video_detail_parser();
    test_master_playlist();
    test_media_playlist();

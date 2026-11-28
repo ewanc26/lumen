@@ -91,7 +91,9 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
       s->live = true;
    }
    cJSON_Delete(root);
-   return out->count > 0;
+   /* An empty streams array is a valid "nothing live" response, not a parse
+    * failure. Treat it as success so the UI shows an empty state. */
+   return 1;
 }
 
 int
@@ -134,7 +136,9 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       v->views = (int) number_u64(counts, "count");
    }
    cJSON_Delete(root);
-   return out->count > 0;
+   /* The server can return fewer items than requested and no cursor. An empty
+    * videos array is still a valid page, not a malformed response. */
+   return 1;
 }
 
 int
@@ -167,7 +171,8 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
       snprintf(c->display_name, sizeof(c->display_name), "@%s", handle);
    }
    cJSON_Delete(root);
-   return out->count > 0;
+   /* A prefix with no matches is a valid typeahead result. */
+   return 1;
 }
 
 int
