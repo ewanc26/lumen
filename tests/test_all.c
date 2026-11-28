@@ -736,6 +736,56 @@ test_api_base_url_safety(void)
     CHECK(!lumen_api_base_url_is_safe("https://stream.place", 0));
 }
 
+/* Synthetic URL fixtures only; no endpoint is contacted. */
+static void
+test_api_url_join(void)
+{
+    char url[192];
+
+    CHECK(lumen_api_join_url("https://stream.place", "/api/healthz",
+                             url, sizeof(url)));
+    CHECK_STR(url, "https://stream.place/api/healthz");
+    CHECK(lumen_api_join_url("https://stream.place/", "/api/healthz",
+                             url, sizeof(url)));
+    CHECK_STR(url, "https://stream.place/api/healthz");
+    CHECK(lumen_api_join_url("https://example.invalid/prefix", "/api/healthz",
+                             url, sizeof(url)));
+    CHECK_STR(url, "https://example.invalid/prefix/api/healthz");
+    CHECK(lumen_api_join_url("https://example.invalid/prefix///", "/api/healthz",
+                             url, sizeof(url)));
+    CHECK_STR(url, "https://example.invalid/prefix/api/healthz");
+
+    CHECK(!lumen_api_join_url("http://stream.place", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://user:pass@stream.place", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place?token=abc", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place/#token", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place/a b", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place\\evil", "/api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "api/healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "/api?healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "/api#healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "/api healthz",
+                              url, sizeof(url)));
+    CHECK(!lumen_api_join_url(NULL, "/api/healthz", url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", NULL, url, sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "/api/healthz", NULL,
+                              sizeof(url)));
+    CHECK(!lumen_api_join_url("https://stream.place", "/api/healthz", url, 0));
+
+    char tiny[8];
+    CHECK(!lumen_api_join_url("https://stream.place", "/api/healthz",
+                              tiny, sizeof(tiny)));
+}
+
 /* Synthetic creator fixtures only; these URLs use example.invalid or the
  * documented Stream.place XRPC path, not live responses. */
 static void
@@ -1721,6 +1771,7 @@ main(void)
    test_input_reset();
    test_input_sources();
    test_api_base_url_safety();
+   test_api_url_join();
    test_profile_card_urls();
    test_ui_layout();
    test_text_cache_policy();

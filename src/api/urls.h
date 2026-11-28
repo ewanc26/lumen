@@ -14,6 +14,13 @@
  * terminating NUL. */
 bool lumen_api_base_url_is_safe(const char *url, size_t max_len);
 
+/* Join a rooted path onto a validated HTTPS API base URL. The base may carry
+ * a path and trailing slashes are collapsed; `path` must start with '/' and
+ * contain no query, fragment, userinfo, whitespace or control characters.
+ * Clears out on failure. */
+bool lumen_api_join_url(const char *base_url, const char *path,
+                        char *out, size_t out_size);
+
 /* Build the documented anonymous getProfileCard URL for a handle or DID.
  * Refuses a non-HTTPS base, an empty id, or an output buffer that is too small.
  * The id is percent-encoded so it is safe as a query value. */

@@ -43,6 +43,36 @@ lumen_api_base_url_is_safe(const char *url, size_t max_len)
 }
 
 bool
+lumen_api_join_url(const char *base_url, const char *path, char *out, size_t out_size)
+{
+   if (!path || path[0] != '/' || !out || out_size == 0 ||
+       !lumen_api_base_url_is_safe(base_url, out_size)) {
+      return false;
+   }
+   for (const unsigned char *p = (const unsigned char *) path; *p; p++) {
+      unsigned char c = *p;
+      if (c <= 0x20 || c == 0x7f || c == '?' || c == '#' || c == '@' || c == '\\') {
+         out[0] = '\0';
+         return false;
+      }
+   }
+
+   size_t base_len = strlen(base_url);
+   while (base_len > 8 && base_url[base_len - 1] == '/') {
+      base_len--;
+   }
+   size_t path_len = strlen(path);
+   if (base_len + path_len >= out_size) {
+      out[0] = '\0';
+      return false;
+   }
+   memcpy(out, base_url, base_len);
+   memcpy(out + base_len, path, path_len);
+   out[base_len + path_len] = '\0';
+   return true;
+}
+
+bool
 lumen_api_profile_card_url(const char *base_url, const char *id, char *out,
                            size_t out_size)
 {
