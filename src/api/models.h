@@ -1,0 +1,75 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define LUMEN_MAX_STREAMS 40
+#define LUMEN_MAX_VIDEOS 40
+#define LUMEN_MAX_CREATORS 40
+#define LUMEN_TITLE_MAX 256
+#define LUMEN_ID_MAX 160
+#define LUMEN_URL_MAX 512
+#define LUMEN_TIME_MAX 64
+#define LUMEN_CURSOR_MAX 160
+
+typedef struct {
+   char did[LUMEN_ID_MAX];
+   char handle[LUMEN_ID_MAX];
+   char display_name[LUMEN_TITLE_MAX];
+   char avatar[LUMEN_URL_MAX];
+   char description[LUMEN_URL_MAX];
+} lumen_creator;
+
+typedef struct {
+   char uri[LUMEN_URL_MAX];
+   char cid[LUMEN_ID_MAX];
+   char title[LUMEN_TITLE_MAX];
+   char creator_did[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_ID_MAX];
+   char thumbnail[LUMEN_URL_MAX];
+   char started_at[LUMEN_TIME_MAX];
+   int viewer_count;
+   bool live;
+} lumen_stream;
+
+typedef struct {
+   char uri[LUMEN_URL_MAX];
+   char cid[LUMEN_ID_MAX];
+   char title[LUMEN_TITLE_MAX];
+   char creator_did[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_ID_MAX];
+   char thumbnail[LUMEN_URL_MAX];
+   char created_at[LUMEN_TIME_MAX];
+   uint64_t duration_ms;
+   int views;
+} lumen_video;
+
+typedef struct {
+   lumen_stream items[LUMEN_MAX_STREAMS];
+   size_t count;
+   char cursor[LUMEN_CURSOR_MAX];
+} lumen_stream_list;
+
+typedef struct {
+   lumen_video items[LUMEN_MAX_VIDEOS];
+   size_t count;
+   char cursor[LUMEN_CURSOR_MAX];
+} lumen_video_list;
+
+typedef struct {
+   lumen_creator items[LUMEN_MAX_CREATORS];
+   size_t count;
+} lumen_creator_list;
+
+typedef struct {
+   char title[LUMEN_TITLE_MAX];
+   char description[LUMEN_URL_MAX];
+   char thumbnail[LUMEN_URL_MAX];
+   uint64_t duration_ms;
+   char created_at[LUMEN_TIME_MAX];
+} lumen_video_detail;
+
+void lumen_stream_list_clear(lumen_stream_list *list);
+void lumen_video_list_clear(lumen_video_list *list);
+void lumen_creator_list_clear(lumen_creator_list *list);

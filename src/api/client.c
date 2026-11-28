@@ -1,0 +1,338 @@
+#include "api/client.h"
+#include "api/parse.h"
+#include "util/log.h"
+#include "util/rng.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define API_MAX_RESPONSE (2u * 1024u * 1024u)
+#define PLAYLIST_MAX_BYTES (256u * 1024u)
+
+static wf_status
+fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
+           size_t param_count, char **out_body, size_t *out_len)
+{
+   *out_body = NULL;
+   *out_len = 0;
+   if (!api || !api->ready || !nsid) {
+      return WF_ERR_STATE;
+   }
+
+   wf_response response = {0};
+   wf_status st = wf_xrpc_query_params(api->client, nsid, params, param_count, &response);
+   if (st != WF_OK) {
+      LUMEN_LOGE("XRPC %s failed (%d)", nsid, (int) st);
+      wf_response_free(&response);
+      return st;
+   }
+
+   if (!response.body || response.body_len == 0) {
+      LUMEN_LOGE("XRPC %s returned an empty body", nsid);
+      wf_response_free(&response);
+      return WF_ERR_PARSE;
+   }
+
+   char *copy = malloc(response.body_len + 1);
+   if (!copy) {
+      wf_response_free(&response);
+      return WF_ERR_ALLOC;
+   }
+   memcpy(copy, response.body, response.body_len);
+   copy[response.body_len] = '\0';
+   *out_body = copy;
+   *out_len = response.body_len;
+   wf_response_free(&response);
+   return WF_OK;
+}
+
+wf_status
+lumen_api_init(lumen_api *api, const char *base_url, const char *ca_path, long timeout_ms)
+{
+   if (!api || !base_url || !ca_path) {
+      return WF_ERR_INVALID_ARG;
+   }
+   memset(api, 0, sizeof(*api));
+   snprintf(api->ca_path, sizeof(api->ca_path), "%s", ca_path);
+   api->timeout_ms = timeout_ms;
+
+   api->client = wf_xrpc_client_new(base_url);
+   if (!api->client) {
+      return WF_ERR_ALLOC;
+   }
+   wf_xrpc_client_set_max_response_bytes(api->client, API_MAX_RESPONSE);
+   wf_xrpc_client_set_https_only(api->client, 1);
+   wf_xrpc_client_set_max_redirects(api->client, 3);
+   wf_xrpc_client_set_total_timeout_ms(api->client, timeout_ms);
+   wf_xrpc_client_set_user_agent(api->client, "lumen (Wii U)");
+   wf_xrpc_client_set_ca_bundle(api->client, ca_path);
+
+   if (lumen_rng_ready()) {
+      wf_status rng = wf_xrpc_client_set_tls_rng(api->client, lumen_rng_random, NULL);
+      if (rng != WF_OK) {
+         LUMEN_LOGE("could not install TLS RNG (%d)", (int) rng);
+      }
+   } else {
+      LUMEN_LOGE("TLS RNG is not provisioned; HTTPS will use the platform fallback");
+   }
+
+   api->ready = true;
+   LUMEN_LOGI("Stream.place API client ready for %s", base_url);
+   return WF_OK;
+}
+
+void
+lumen_api_shutdown(lumen_api *api)
+{
+   if (!api) {
+      return;
+   }
+   if (api->client) {
+      wf_xrpc_client_free(api->client);
+      api->client = NULL;
+   }
+   api->ready = false;
+}
+
+wf_status
+lumen_api_base_url(lumen_api *api, char *out, size_t out_size)
+{
+   if (!api || !api->ready || !out || out_size == 0) {
+      return WF_ERR_INVALID_ARG;
+   }
+   char *base = wf_xrpc_get_base_url(api->client);
+   if (!base) {
+      return WF_ERR_ALLOC;
+   }
+   int n = snprintf(out, out_size, "%s", base);
+   free(base);
+   return n >= 0 && (size_t) n < out_size ? WF_OK : WF_ERR_VALIDATION;
+}
+
+wf_status
+lumen_api_health(lumen_api *api)
+{
+   char url[512];
+   if (!api || !api->ready) {
+      return WF_ERR_STATE;
+   }
+   char *base = wf_xrpc_get_base_url(api->client);
+   if (!base) {
+      return WF_ERR_ALLOC;
+   }
+   int n = snprintf(url, sizeof(url), "%s/api/healthz", base);
+   free(base);
+   if (n < 0 || (size_t) n >= sizeof(url)) {
+      return WF_ERR_INVALID_ARG;
+   }
+
+   wf_response response = {0};
+   wf_status st = wf_http_get_limited(api->client, url, 1024, &response);
+   if (st == WF_OK && response.status != 200) {
+      st = WF_ERR_HTTP;
+   }
+   wf_response_free(&response);
+   return st;
+}
+
+wf_status
+lumen_api_get_live(lumen_api *api, lumen_stream_list *out)
+{
+   char *body = NULL;
+   size_t len = 0;
+   wf_xrpc_param params[] = {{"limit", "40"}};
+   wf_status st = fetch_json(api, "place.stream.live.getLiveUsers", params, 1, &body, &len);
+   if (st != WF_OK) {
+      return st;
+   }
+   int ok = lumen_parse_live_users(body, len, out);
+   free(body);
+   return ok ? WF_OK : WF_ERR_PARSE;
+}
+
+wf_status
+lumen_api_get_videos(lumen_api *api, const char *repo, const char *cursor,
+                     lumen_video_list *out)
+{
+   char *body = NULL;
+   size_t len = 0;
+   wf_xrpc_param params[3];
+   size_t count = 0;
+   char limit[] = "40";
+   params[count++] = (wf_xrpc_param) {"limit", limit};
+   if (repo && repo[0]) {
+      params[count++] = (wf_xrpc_param) {"repo", repo};
+   }
+   if (cursor && cursor[0]) {
+      params[count++] = (wf_xrpc_param) {"cursor", cursor};
+   }
+
+   wf_status st = fetch_json(api, "place.stream.media.getVideoList", params, count,
+                             &body, &len);
+   if (st != WF_OK) {
+      return st;
+   }
+   int ok = lumen_parse_videos(body, len, out);
+   free(body);
+   return ok ? WF_OK : WF_ERR_PARSE;
+}
+
+wf_status
+lumen_api_get_video(lumen_api *api, const char *uri, lumen_video_detail *out)
+{
+   char *body = NULL;
+   size_t len = 0;
+   wf_xrpc_param params[] = {{"uri", uri}};
+   wf_status st = fetch_json(api, "place.stream.media.getVideo", params, 1, &body, &len);
+   if (st != WF_OK) {
+      return st;
+   }
+   int ok = lumen_parse_video_detail(body, len, out);
+   free(body);
+   return ok ? WF_OK : WF_ERR_PARSE;
+}
+
+wf_status
+lumen_api_search_creators(lumen_api *api, const char *query, lumen_creator_list *out)
+{
+   char *body = NULL;
+   size_t len = 0;
+   wf_xrpc_param params[] = {{"q", query}, {"limit", "40"}};
+   wf_status st = fetch_json(api, "place.stream.live.searchActorsTypeahead", params, 2,
+                             &body, &len);
+   if (st != WF_OK) {
+      return st;
+   }
+   int ok = lumen_parse_actors(body, len, out);
+   free(body);
+   return ok ? WF_OK : WF_ERR_PARSE;
+}
+
+static wf_status
+fetch_absolute(lumen_api *api, const char *url, size_t max_bytes, bool public_only,
+               unsigned char **out_body, size_t *out_len)
+{
+   *out_body = NULL;
+   *out_len = 0;
+   if (!api || !api->ready || !url || url[0] == '\0') {
+      return WF_ERR_INVALID_ARG;
+   }
+
+   wf_response response = {0};
+   wf_status st = public_only
+                      ? wf_http_get_public(api->client, url, max_bytes, &response)
+                      : wf_http_get_limited(api->client, url, max_bytes, &response);
+   if (st != WF_OK && st != WF_ERR_HTTP) {
+      wf_response_free(&response);
+      return st;
+   }
+   if (st == WF_ERR_HTTP || response.status < 200 || response.status >= 300) {
+      wf_response_free(&response);
+      return WF_ERR_HTTP;
+   }
+   if (!response.body || response.body_len == 0 || response.body_len > max_bytes) {
+      wf_response_free(&response);
+      return WF_ERR_VALIDATION;
+   }
+
+   unsigned char *copy = malloc(response.body_len);
+   if (!copy) {
+      wf_response_free(&response);
+      return WF_ERR_ALLOC;
+   }
+   memcpy(copy, response.body, response.body_len);
+   *out_body = copy;
+   *out_len = response.body_len;
+   wf_response_free(&response);
+   return WF_OK;
+}
+
+wf_status
+lumen_api_fetch_public(lumen_api *api, const char *url, size_t max_bytes,
+                       unsigned char **out_body, size_t *out_len)
+{
+   return fetch_absolute(api, url, max_bytes, true, out_body, out_len);
+}
+
+wf_status
+lumen_api_fetch_binary(lumen_api *api, const char *url, size_t max_bytes,
+                       unsigned char **out_body, size_t *out_len)
+{
+   return fetch_absolute(api, url, max_bytes, false, out_body, out_len);
+}
+
+wf_status
+lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t length,
+                      unsigned char **out_body, size_t *out_len)
+{
+   *out_body = NULL;
+   *out_len = 0;
+   if (!api || !api->ready || !url || !url[0] || length == 0 ||
+       length > (uint64_t) API_MAX_RESPONSE ||
+       start > UINT64_MAX - length) {
+      return WF_ERR_INVALID_ARG;
+   }
+
+   char range[96];
+   snprintf(range, sizeof(range), "bytes=%llu-%llu", (unsigned long long) start,
+            (unsigned long long) (start + length - 1));
+   wf_http_header headers[] = {{"Range", range}};
+   wf_response response = {0};
+   wf_status st = wf_http_get_with_headers(api->client, url, headers, 1, &response);
+   if (st != WF_OK && st != WF_ERR_HTTP) {
+      wf_response_free(&response);
+      return st;
+   }
+   if (st == WF_ERR_HTTP || response.status != 206) {
+      wf_response_free(&response);
+      return WF_ERR_HTTP;
+   }
+   if (!response.body || response.body_len == 0 ||
+       response.body_len > (size_t) length) {
+      wf_response_free(&response);
+      return WF_ERR_VALIDATION;
+   }
+   unsigned char *copy = malloc(response.body_len);
+   if (!copy) {
+      wf_response_free(&response);
+      return WF_ERR_ALLOC;
+   }
+   memcpy(copy, response.body, response.body_len);
+   *out_body = copy;
+   *out_len = response.body_len;
+   wf_response_free(&response);
+   return WF_OK;
+}
+
+wf_status
+lumen_api_get_playlist(lumen_api *api, bool live, const char *key, const char *track,
+                       const char *sid, char **out_body, size_t *out_len)
+{
+   char *body = NULL;
+   size_t len = 0;
+   wf_xrpc_param params[3];
+   size_t count = 0;
+   params[count++] = (wf_xrpc_param) {live ? "streamer" : "uri", key};
+   if (track && track[0]) {
+      params[count++] = (wf_xrpc_param) {"track", track};
+   }
+   if (sid && sid[0]) {
+      params[count++] = (wf_xrpc_param) {"sid", sid};
+   }
+
+   wf_status st = fetch_json(api,
+                             live ? "place.stream.playback.getLivePlaylist"
+                                  : "place.stream.playback.getVideoPlaylist",
+                             params, count, &body, &len);
+   if (st != WF_OK) {
+      return st;
+   }
+   if (len > PLAYLIST_MAX_BYTES) {
+      free(body);
+      return WF_ERR_VALIDATION;
+   }
+   *out_body = body;
+   *out_len = len;
+   return WF_OK;
+}

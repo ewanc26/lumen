@@ -1,0 +1,514 @@
+#include "app/app.h"
+#include "playback/player.h"
+#include "ui/screens.h"
+#include "util/log.h"
+
+#include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define REFRESH_MS 60000u
+#define SEARCH_DEBOUNCE_MS 400u
+#define MESSAGE_MS 4500u
+
+typedef enum {
+   LOAD_NONE = 0,
+   LOAD_HEALTH,
+   LOAD_LIVE,
+   LOAD_VIDEOS,
+   LOAD_CREATORS,
+   LOAD_CREATOR_VIDEOS,
+} load_task;
+
+typedef union {
+   void *any;
+   lumen_stream_list *live;
+   lumen_video_list *videos;
+   lumen_creator_list *creators;
+} load_payload;
+
+typedef struct lumen_loader {
+   lumen_app *app;
+   SDL_mutex *mutex;
+   SDL_Thread *thread;
+   bool running;
+   bool finished;
+   load_task task;
+   char query[512];
+   wf_status status;
+   load_payload payload;
+} lumen_loader;
+
+static wf_status
+loader_work(lumen_loader *loader)
+{
+   lumen_api *api = loader->app->api;
+   switch (loader->task) {
+      case LOAD_HEALTH:
+         return lumen_api_health(api);
+      case LOAD_LIVE: {
+         lumen_stream_list *list = calloc(1, sizeof(*list));
+         if (!list) return WF_ERR_ALLOC;
+         wf_status st = lumen_api_get_live(api, list);
+         if (st == WF_OK) {
+            loader->payload.live = list;
+         } else {
+            free(list);
+         }
+         return st;
+      }
+      case LOAD_VIDEOS: {
+         lumen_video_list *list = calloc(1, sizeof(*list));
+         if (!list) return WF_ERR_ALLOC;
+         wf_status st = lumen_api_get_videos(api, NULL, NULL, list);
+         if (st == WF_OK) {
+            loader->payload.videos = list;
+         } else {
+            free(list);
+         }
+         return st;
+      }
+      case LOAD_CREATORS: {
+         lumen_creator_list *list = calloc(1, sizeof(*list));
+         if (!list) return WF_ERR_ALLOC;
+         wf_status st = lumen_api_search_creators(api, loader->query, list);
+         if (st == WF_OK) {
+            loader->payload.creators = list;
+         } else {
+            free(list);
+         }
+         return st;
+      }
+      case LOAD_CREATOR_VIDEOS: {
+         lumen_video_list *list = calloc(1, sizeof(*list));
+         if (!list) return WF_ERR_ALLOC;
+         wf_status st = lumen_api_get_videos(api, loader->query, NULL, list);
+         if (st == WF_OK) {
+            loader->payload.videos = list;
+         } else {
+            free(list);
+         }
+         return st;
+      }
+      default:
+         return WF_ERR_STATE;
+   }
+}
+
+static int
+loader_thread(void *userdata)
+{
+   lumen_loader *loader = (lumen_loader *) userdata;
+   wf_status status = loader_work(loader);
+
+   SDL_LockMutex(loader->mutex);
+   loader->status = status;
+   loader->finished = true;
+   SDL_UnlockMutex(loader->mutex);
+   return 0;
+}
+
+static bool
+loader_start(lumen_app *app, load_task task, const char *query)
+{
+   lumen_loader *loader = app->loader;
+   if (!loader) {
+      return false;
+   }
+
+   SDL_LockMutex(loader->mutex);
+   if (loader->running) {
+      SDL_UnlockMutex(loader->mutex);
+      return false;
+   }
+   loader->task = task;
+   snprintf(loader->query, sizeof(loader->query), "%s", query ? query : "");
+   loader->status = WF_OK;
+   loader->finished = false;
+   loader->payload.any = NULL;
+   loader->running = true;
+   SDL_UnlockMutex(loader->mutex);
+
+   loader->thread = SDL_CreateThread(loader_thread, "lumen-load", loader);
+   if (!loader->thread) {
+      SDL_LockMutex(loader->mutex);
+      loader->running = false;
+      SDL_UnlockMutex(loader->mutex);
+      LUMEN_LOGE("loader thread failed: %s", SDL_GetError());
+      return false;
+   }
+   app->loading = true;
+   return true;
+}
+
+static void
+loader_destroy(lumen_loader *loader)
+{
+   if (!loader) {
+      return;
+   }
+   if (loader->thread) {
+      SDL_WaitThread(loader->thread, NULL);
+      loader->thread = NULL;
+   }
+   free(loader->payload.any);
+   if (loader->mutex) {
+      SDL_DestroyMutex(loader->mutex);
+   }
+   free(loader);
+}
+
+static int
+quality_max_width(lumen_quality quality)
+{
+   switch (quality) {
+      case LUMEN_QUALITY_480P: return 854;
+      case LUMEN_QUALITY_720P: return 1280;
+      case LUMEN_QUALITY_SOURCE: return 1920;
+      default: return 1280;
+   }
+}
+
+static void
+status_text(wf_status status, char *out, size_t size)
+{
+   switch (status) {
+      case WF_OK: snprintf(out, size, "ok"); break;
+      case WF_ERR_NETWORK: snprintf(out, size, "network error"); break;
+      case WF_ERR_TIMEOUT: snprintf(out, size, "timed out"); break;
+      case WF_ERR_TLS: snprintf(out, size, "TLS verification failed"); break;
+      case WF_ERR_HTTP: snprintf(out, size, "server rejected the request"); break;
+      case WF_ERR_PARSE: snprintf(out, size, "unexpected response"); break;
+      case WF_ERR_ALLOC: snprintf(out, size, "out of memory"); break;
+      default: snprintf(out, size, "error %d", (int) status); break;
+   }
+}
+
+static void
+consume_loader(lumen_app *app)
+{
+   lumen_loader *loader = app->loader;
+   load_task task;
+   wf_status status;
+   load_payload payload;
+
+   SDL_LockMutex(loader->mutex);
+   if (!loader->finished) {
+      SDL_UnlockMutex(loader->mutex);
+      return;
+   }
+   task = loader->task;
+   status = loader->status;
+   payload = loader->payload;
+   loader->payload.any = NULL;
+   loader->finished = false;
+   loader->running = false;
+   SDL_UnlockMutex(loader->mutex);
+   SDL_WaitThread(loader->thread, NULL);
+   loader->thread = NULL;
+   app->loading = false;
+
+   char text[128];
+   status_text(status, text, sizeof(text));
+
+   switch (task) {
+      case LOAD_HEALTH:
+         app->api_ok = status == WF_OK;
+         snprintf(app->api_status, sizeof(app->api_status), "%s", text);
+         break;
+      case LOAD_LIVE:
+         if (status == WF_OK && payload.live) {
+            app->live = *payload.live;
+            app->tab_ready[LUMEN_TAB_LIVE] = true;
+            app->tab_fetched_at[LUMEN_TAB_LIVE] = SDL_GetTicks();
+            app->tab_ready[LUMEN_TAB_DISCOVER] = app->videos.count > 0;
+            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
+         } else {
+            lumen_app_message(app, "Live streams unavailable");
+         }
+         free(payload.live);
+         break;
+      case LOAD_VIDEOS:
+         if (status == WF_OK && payload.videos) {
+            app->videos = *payload.videos;
+            app->tab_ready[LUMEN_TAB_VIDEOS] = true;
+            app->tab_fetched_at[LUMEN_TAB_VIDEOS] = SDL_GetTicks();
+            app->tab_ready[LUMEN_TAB_DISCOVER] = app->live.count > 0;
+            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
+         } else {
+            lumen_app_message(app, "Videos unavailable");
+         }
+         free(payload.videos);
+         break;
+      case LOAD_CREATORS:
+         if (status == WF_OK && payload.creators) {
+            app->creators = *payload.creators;
+            app->tab_ready[LUMEN_TAB_CREATORS] = true;
+            app->tab_fetched_at[LUMEN_TAB_CREATORS] = SDL_GetTicks();
+         } else {
+            lumen_app_message(app, "Creator search unavailable");
+         }
+         free(payload.creators);
+         break;
+      case LOAD_CREATOR_VIDEOS:
+         if (status == WF_OK && payload.videos) {
+            app->creator_videos = *payload.videos;
+            app->previous_tab = LUMEN_TAB_CREATORS;
+            app->showing_creator_videos = true;
+            app->tab = LUMEN_TAB_VIDEOS;
+            app->focus[LUMEN_TAB_VIDEOS] = 0;
+         } else {
+            lumen_app_message(app, "Creator videos unavailable");
+         }
+         free(payload.videos);
+         break;
+      default:
+         break;
+   }
+}
+
+lumen_app *
+lumen_app_create(lumen_render *tv, lumen_render *drc, lumen_api *api,
+                 const char *settings_path)
+{
+   if (!tv || !drc || !api) {
+      return NULL;
+   }
+   lumen_app *app = calloc(1, sizeof(*app));
+   if (!app) {
+      return NULL;
+   }
+   app->tv = tv;
+   app->drc = drc;
+   app->api = api;
+   app->tab = LUMEN_TAB_DISCOVER;
+   app->previous_tab = LUMEN_TAB_DISCOVER;
+   snprintf(app->settings_path, sizeof(app->settings_path), "%s",
+            settings_path ? settings_path : "lumen-settings.conf");
+
+   if (!lumen_settings_load(app->settings_path, &app->settings)) {
+      LUMEN_LOGW("settings file was damaged or unknown; defaults restored");
+   }
+
+   app->loader = calloc(1, sizeof(*app->loader));
+   if (!app->loader) {
+      lumen_app_destroy(app);
+      return NULL;
+   }
+   app->loader->app = app;
+   app->loader->mutex = SDL_CreateMutex();
+   if (!app->loader->mutex) {
+      lumen_app_destroy(app);
+      return NULL;
+   }
+
+   app->tv_images = lumen_image_cache_create(tv, api, 24, 360);
+   app->drc_images = lumen_image_cache_create(drc, api, 24, 240);
+   if (!app->tv_images || !app->drc_images) {
+      LUMEN_LOGW("thumbnail caches unavailable; cards will use placeholders");
+   }
+
+   loader_start(app, LOAD_HEALTH, NULL);
+   lumen_app_message(app, "Connecting to Stream.place…");
+   return app;
+}
+
+void
+lumen_app_destroy(lumen_app *app)
+{
+   if (!app) {
+      return;
+   }
+   if (app->player) {
+      lumen_player_destroy(app->player);
+      app->player = NULL;
+   }
+   loader_destroy(app->loader);
+   app->loader = NULL;
+   if (app->tv_images) lumen_image_cache_destroy(app->tv_images);
+   if (app->drc_images) lumen_image_cache_destroy(app->drc_images);
+   lumen_settings_save(app->settings_path, &app->settings);
+   free(app);
+}
+
+void
+lumen_app_pump_images(lumen_app *app)
+{
+   if (!app) return;
+   if (app->tv_images) lumen_image_cache_pump(app->tv_images);
+   if (app->drc_images) lumen_image_cache_pump(app->drc_images);
+}
+
+void
+lumen_app_flush_textures(lumen_app *app)
+{
+   if (!app) return;
+   lumen_render_flush_text_cache(app->tv);
+   lumen_render_flush_text_cache(app->drc);
+   if (app->tv_images) lumen_image_cache_flush(app->tv_images);
+   if (app->drc_images) lumen_image_cache_flush(app->drc_images);
+}
+
+bool
+lumen_app_should_quit(const lumen_app *app)
+{
+   return app && app->quit;
+}
+
+void
+lumen_app_message(lumen_app *app, const char *message)
+{
+   if (!app || !message) {
+      return;
+   }
+   snprintf(app->message, sizeof(app->message), "%s", message);
+   app->message_until = SDL_GetTicks() + MESSAGE_MS;
+}
+
+void
+lumen_app_save_settings(lumen_app *app)
+{
+   if (!app) return;
+   if (!lumen_settings_save(app->settings_path, &app->settings)) {
+      lumen_app_message(app, "Could not save settings");
+   }
+}
+
+void
+lumen_app_open_live(lumen_app *app, size_t index)
+{
+   if (!app) return;
+   if (index >= app->live.count) {
+      lumen_app_message(app, "That stream is no longer available");
+      return;
+   }
+   if (app->player) lumen_player_destroy(app->player);
+   const lumen_stream *stream = &app->live.items[index];
+   app->player = lumen_player_create(app->api, LUMEN_MEDIA_LIVE, stream->creator_did,
+                                     stream->title, app->settings.volume,
+                                     quality_max_width(app->settings.quality));
+   app->previous_tab = app->tab;
+   app->tab = LUMEN_TAB_PLAYER;
+   app->keyboard_open = false;
+   if (!app->player) {
+      lumen_app_message(app, "Could not start the playback engine");
+   }
+}
+
+void
+lumen_app_open_video(lumen_app *app, size_t index)
+{
+   if (!app) return;
+   size_t count = app->showing_creator_videos ? app->creator_videos.count : app->videos.count;
+   if (index >= count) {
+      lumen_app_message(app, "That video is no longer available");
+      return;
+   }
+   const lumen_video *video = app->showing_creator_videos
+                                  ? &app->creator_videos.items[index]
+                                  : &app->videos.items[index];
+   if (app->player) lumen_player_destroy(app->player);
+   app->player = lumen_player_create(app->api, LUMEN_MEDIA_VOD, video->uri,
+                                     video->title, app->settings.volume,
+                                     quality_max_width(app->settings.quality));
+   app->previous_tab = app->tab;
+   app->tab = LUMEN_TAB_PLAYER;
+   app->keyboard_open = false;
+   if (!app->player) {
+      lumen_app_message(app, "Could not start the playback engine");
+   }
+}
+
+void
+lumen_app_open_creator(lumen_app *app, size_t index)
+{
+   if (!app) return;
+   if (index >= app->creators.count) {
+      lumen_app_message(app, "That creator is no longer available");
+      return;
+   }
+   const lumen_creator *creator = &app->creators.items[index];
+   snprintf(app->selected_creator_did, sizeof(app->selected_creator_did), "%s", creator->did);
+   snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle), "%s",
+            creator->handle);
+   loader_start(app, LOAD_CREATOR_VIDEOS, creator->did);
+   lumen_app_message(app, "Loading creator videos…");
+}
+
+void
+lumen_app_refresh_health(lumen_app *app)
+{
+   if (!app) return;
+   if (loader_start(app, LOAD_HEALTH, NULL)) {
+      lumen_app_message(app, "Checking API connectivity…");
+   }
+}
+
+const char *
+lumen_tab_label(lumen_tab tab)
+{
+   switch (tab) {
+      case LUMEN_TAB_DISCOVER: return "Discover";
+      case LUMEN_TAB_LIVE: return "Live";
+      case LUMEN_TAB_VIDEOS: return "Videos";
+      case LUMEN_TAB_CREATORS: return "Creators";
+      case LUMEN_TAB_SETTINGS: return "Settings";
+      case LUMEN_TAB_PLAYER: return "Watch";
+      default: return "";
+   }
+}
+
+void
+lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
+{
+   if (!app) {
+      return;
+   }
+   if (app->message_until && now >= app->message_until) {
+      app->message[0] = '\0';
+      app->message_until = 0;
+   }
+
+   consume_loader(app);
+
+   if (app->tab == LUMEN_TAB_PLAYER && app->player) {
+      lumen_player_update(app->player, now);
+   }
+
+   if (!app->loading && !app->api_ok && app->tab_fetched_at[LUMEN_TAB_SETTINGS] == 0) {
+      /* The first health check has had its chance; do not block browsing if a
+       * node is unreachable. The Settings screen keeps the exact status. */
+      app->tab_fetched_at[LUMEN_TAB_SETTINGS] = now;
+   }
+
+   if (!app->loading) {
+      if ((app->tab == LUMEN_TAB_LIVE || app->tab == LUMEN_TAB_DISCOVER) &&
+          (!app->tab_ready[LUMEN_TAB_LIVE] ||
+           now - app->tab_fetched_at[LUMEN_TAB_LIVE] > REFRESH_MS)) {
+         loader_start(app, LOAD_LIVE, NULL);
+      } else if ((app->tab == LUMEN_TAB_VIDEOS || app->tab == LUMEN_TAB_DISCOVER) &&
+                 (!app->tab_ready[LUMEN_TAB_VIDEOS] ||
+                  now - app->tab_fetched_at[LUMEN_TAB_VIDEOS] > REFRESH_MS)) {
+         loader_start(app, LOAD_VIDEOS, NULL);
+      }
+   }
+
+   if (app->tab == LUMEN_TAB_CREATORS && app->query[0] && !app->loading &&
+       now - app->query_changed_at > SEARCH_DEBOUNCE_MS &&
+       now - app->tab_fetched_at[LUMEN_TAB_CREATORS] > SEARCH_DEBOUNCE_MS) {
+      app->tab_fetched_at[LUMEN_TAB_CREATORS] = now;
+      loader_start(app, LOAD_CREATORS, app->query);
+   }
+
+   lumen_screens_update(app, input, now);
+}
+
+void
+lumen_app_draw(lumen_app *app, lumen_render *render, lumen_surface_id surface)
+{
+   if (!app || !render) {
+      return;
+   }
+   lumen_screens_draw(app, render, surface);
+}

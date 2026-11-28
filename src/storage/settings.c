@@ -1,0 +1,167 @@
+#include "storage/settings.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define FORMAT_VERSION 1
+#define LINE_MAX 320
+
+void
+lumen_settings_defaults(lumen_settings *s)
+{
+   if (!s) {
+      return;
+   }
+   memset(s, 0, sizeof(*s));
+   s->quality = LUMEN_QUALITY_AUTO;
+   s->volume = 80;
+   s->text_scale = 0;
+   s->timeout_ms = 30000;
+   s->load_thumbnails = true;
+   s->off_tv_playback = false;
+   snprintf(s->api_base, sizeof(s->api_base), "https://stream.place");
+}
+
+const char *
+lumen_quality_label(lumen_quality quality)
+{
+   switch (quality) {
+      case LUMEN_QUALITY_AUTO: return "Automatic";
+      case LUMEN_QUALITY_480P: return "480p";
+      case LUMEN_QUALITY_720P: return "720p";
+      case LUMEN_QUALITY_SOURCE: return "Source (if compatible)";
+      default: return "Unknown";
+   }
+}
+
+/* A damaged file is refused whole. New keys may be absent; older files remain
+ * loadable and take the default for the missing key. */
+bool
+lumen_settings_load(const char *path, lumen_settings *s)
+{
+   char line[LINE_MAX];
+   int seen_version = -1;
+   bool ok = true;
+
+   if (!path || !s) {
+      return false;
+   }
+   lumen_settings_defaults(s);
+
+   FILE *f = fopen(path, "r");
+   if (!f) {
+      return true; /* first boot */
+   }
+
+   while (fgets(line, sizeof(line), f)) {
+      char *nl = strchr(line, '\n');
+      if (nl) {
+         *nl = '\0';
+      }
+      if (line[0] == '\0' || line[0] == '#') {
+         continue;
+      }
+
+      char *eq = strchr(line, '=');
+      if (!eq) {
+         ok = false;
+         break;
+      }
+      *eq = '\0';
+      const char *key = line;
+      const char *val = eq + 1;
+
+      if (strcmp(key, "version") == 0) {
+         seen_version = atoi(val);
+      } else if (strcmp(key, "quality") == 0) {
+         int q = atoi(val);
+         if (q < LUMEN_QUALITY_AUTO || q > LUMEN_QUALITY_SOURCE) {
+            ok = false;
+            break;
+         }
+         s->quality = (lumen_quality) q;
+      } else if (strcmp(key, "volume") == 0) {
+         int v = atoi(val);
+         if (v < 0 || v > 100) {
+            ok = false;
+            break;
+         }
+         s->volume = v;
+      } else if (strcmp(key, "text_scale") == 0) {
+         int v = atoi(val);
+         if (v < 0 || v > 1) {
+            ok = false;
+            break;
+         }
+         s->text_scale = v;
+      } else if (strcmp(key, "timeout_ms") == 0) {
+         long v = strtol(val, NULL, 10);
+         if (v < 5000 || v > 120000) {
+            ok = false;
+            break;
+         }
+         s->timeout_ms = v;
+      } else if (strcmp(key, "load_thumbnails") == 0) {
+         s->load_thumbnails = strcmp(val, "1") == 0;
+      } else if (strcmp(key, "off_tv_playback") == 0) {
+         s->off_tv_playback = strcmp(val, "1") == 0;
+      } else if (strcmp(key, "api_base") == 0) {
+         if (strncmp(val, "https://", 8) != 0 || strlen(val) >= sizeof(s->api_base)) {
+            ok = false;
+            break;
+         }
+         snprintf(s->api_base, sizeof(s->api_base), "%s", val);
+      }
+      /* Unknown keys are ignored so future settings load in older builds. */
+   }
+
+   fclose(f);
+   if (!ok || seen_version != FORMAT_VERSION) {
+      lumen_settings_defaults(s);
+      return false;
+   }
+   return true;
+}
+
+bool
+lumen_settings_save(const char *path, const lumen_settings *s)
+{
+   char tmp[LINE_MAX];
+   if (!path) {
+      return false;
+   }
+   if (snprintf(tmp, sizeof(tmp), "%s.tmp", path) < 0 || strlen(tmp) >= sizeof(tmp)) {
+      return false;
+   }
+
+   FILE *f = fopen(tmp, "w");
+   if (!f) {
+      return false;
+   }
+   int n = fprintf(f,
+                   "version=%d\n"
+                   "quality=%d\n"
+                   "volume=%d\n"
+                   "text_scale=%d\n"
+                   "timeout_ms=%ld\n"
+                   "load_thumbnails=%d\n"
+                   "off_tv_playback=%d\n"
+                   "api_base=%s\n",
+                   FORMAT_VERSION, (int) s->quality, s->volume, s->text_scale,
+                   s->timeout_ms, s->load_thumbnails ? 1 : 0,
+                   s->off_tv_playback ? 1 : 0, s->api_base);
+   bool ok = n > 0;
+   if (fclose(f) != 0) {
+      ok = false;
+   }
+   if (!ok) {
+      remove(tmp);
+      return false;
+   }
+   if (rename(tmp, path) != 0) {
+      remove(tmp);
+      return false;
+   }
+   return true;
+}
