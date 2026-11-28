@@ -451,6 +451,13 @@ test_ui_layout(void)
     lumen_layout_kb_reset(NULL, &kb_row, NULL);
     CHECK(kb_row == 0);
 
+    /* Dynamic titles fit the header area instead of running over the cards. */
+    CHECK(lumen_layout_header_width(true, LUMEN_UI_TV_WIDTH) ==
+          LUMEN_UI_TV_WIDTH - (LUMEN_UI_SIDEBAR_W + 42) - 42);
+    CHECK(lumen_layout_header_width(false, LUMEN_UI_DRC_WIDTH) ==
+          LUMEN_UI_DRC_WIDTH - LUMEN_UI_DRC_MARGIN * 2);
+    CHECK(lumen_layout_header_width(true, 1) == 1);
+
     /* Shared search/header geometry must stay clear of the first result row. */
     lumen_ui_rect tv_search = lumen_layout_search_rect(true);
     CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);

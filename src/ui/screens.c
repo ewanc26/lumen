@@ -615,7 +615,9 @@ draw_list_header(lumen_render *render, lumen_surface_id surface, const char *tit
    const lumen_metrics *m = render->metrics;
    int x = surface == LUMEN_SURFACE_TV ? SIDEBAR_W + 42 : m->margin;
    int y = surface == LUMEN_SURFACE_TV ? 28 : LUMEN_UI_DRC_HEADER_Y;
-   lumen_draw_text(render, LUMEN_FONT_TITLE, title, x, y, LUMEN_TEXT);
+   draw_clipped(render, LUMEN_FONT_TITLE, title, x, y,
+                lumen_layout_header_width(surface == LUMEN_SURFACE_TV, m->width),
+                LUMEN_TEXT);
    if (surface == LUMEN_SURFACE_TV && subtitle) {
       lumen_draw_text(render, LUMEN_FONT_CAPTION, subtitle, x, y + 68, LUMEN_MUTED);
    }

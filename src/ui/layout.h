@@ -10,6 +10,8 @@
 #define LUMEN_UI_TV_HEIGHT 720
 #define LUMEN_UI_DRC_WIDTH 854
 #define LUMEN_UI_DRC_HEIGHT 480
+#define LUMEN_UI_TV_MARGIN 64
+#define LUMEN_UI_DRC_MARGIN 36
 #define LUMEN_UI_CARD_H 108
 #define LUMEN_UI_CARD_GAP 14
 #define LUMEN_UI_SIDEBAR_W 268
@@ -83,6 +85,7 @@ int lumen_layout_row_at(int y, int top, int rows);
 int lumen_layout_next_nav(int current, int previous, int direction);
 lumen_ui_rect lumen_layout_search_rect(bool tv);
 int lumen_layout_list_top(bool tv, bool creators);
+int lumen_layout_header_width(bool tv, int width);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
 bool lumen_layout_settings_adjustable(int index);

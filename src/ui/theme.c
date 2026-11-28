@@ -13,11 +13,11 @@ const SDL_Color LUMEN_LIVE = {255, 91, 125, 255};
 const SDL_Color LUMEN_FOCUS = {158, 245, 255, 255};
 
 static const lumen_metrics TV_METRICS = {
-   LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT, 64, 42, 28, 20, 64, 22,
+   LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT, 64, 42, 28, 20, LUMEN_UI_TV_MARGIN, 22,
 };
 
 static const lumen_metrics DRC_METRICS = {
-   LUMEN_UI_DRC_WIDTH, LUMEN_UI_DRC_HEIGHT, 40, 28, 22, 16, 36, 14,
+   LUMEN_UI_DRC_WIDTH, LUMEN_UI_DRC_HEIGHT, 40, 28, 22, 16, LUMEN_UI_DRC_MARGIN, 14,
 };
 
 const lumen_metrics *

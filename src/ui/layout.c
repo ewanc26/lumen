@@ -146,6 +146,14 @@ lumen_layout_list_top(bool tv, bool creators)
     return LUMEN_UI_DRC_LIST_TOP;
 }
 
+int
+lumen_layout_header_width(bool tv, int width)
+{
+    int left = tv ? LUMEN_UI_SIDEBAR_W + 42 : LUMEN_UI_DRC_MARGIN;
+    int right = tv ? 42 : LUMEN_UI_DRC_MARGIN;
+    return width > left + right ? width - left - right : 1;
+}
+
 bool
 lumen_layout_clamp_touch(float x, float y, int width, int height,
                          int *out_x, int *out_y)
