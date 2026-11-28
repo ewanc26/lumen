@@ -4,7 +4,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define LUMEN_MAX_STREAMS 40
+/* getLiveUsers has no response cursor. Request and retain the documented
+ * default/official-web page size so the bounded list matches upstream without
+ * claiming a paged live feed. */
+#define LUMEN_MAX_STREAMS 50
 #define LUMEN_MAX_VIDEOS 40
 /* Page size for getVideoList. Must stay below LUMEN_MAX_VIDEOS, otherwise the
  * first page fills the buffer and "Load more" can never appear. */
