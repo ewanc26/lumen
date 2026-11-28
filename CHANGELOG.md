@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Reopening the creator keyboard now starts at the first character instead of the previous Close button, so the next A press inserts rather than closing it again.
 - L/R in the player now moves from the section being watched, so switching sections from Videos reaches Creators instead of Live.
 - Thumbnail decoding now uses Wolfram's bounded image API, rejecting oversized sources before any full-size surface is allocated.
 - Failed list loads now back off for ten seconds instead of retrying every frame, and Discover continues to the other list instead of being starved by one failing request.

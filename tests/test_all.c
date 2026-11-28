@@ -441,6 +441,16 @@ test_ui_layout(void)
     CHECK(lumen_layout_next_nav(LUMEN_NAV_DISCOVER, LUMEN_NAV_DISCOVER, -1) ==
           LUMEN_NAV_SETTINGS);
 
+    /* Reopened keyboards start at the first character, not stale Close focus. */
+    int kb_page = 2;
+    int kb_row = LUMEN_UI_KB_ACTION_ROW;
+    int kb_col = 2;
+    lumen_layout_kb_reset(&kb_page, &kb_row, &kb_col);
+    CHECK(kb_page == 0 && kb_row == 0 && kb_col == 0);
+    kb_row = LUMEN_UI_KB_ACTION_ROW;
+    lumen_layout_kb_reset(NULL, &kb_row, NULL);
+    CHECK(kb_row == 0);
+
     /* Shared search/header geometry must stay clear of the first result row. */
     lumen_ui_rect tv_search = lumen_layout_search_rect(true);
     CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);

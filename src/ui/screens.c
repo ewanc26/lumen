@@ -174,6 +174,15 @@ insert_focused_key(lumen_app *app)
 }
 
 static void
+open_keyboard(lumen_app *app)
+{
+   /* Reopening must start on a character: the previous session may have ended
+    * on Close, which would otherwise be activated by the next A press. */
+   app->keyboard_open = true;
+   lumen_layout_kb_reset(&app->kb_page, &app->kb_row, &app->kb_col);
+}
+
+static void
 update_keyboard(lumen_app *app, const lumen_input *input)
 {
    if (input->pressed[LUMEN_BTN_X] || input->pressed[LUMEN_BTN_MENU]) {
@@ -376,14 +385,14 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       return;
    }
    if (input->pressed[LUMEN_BTN_Y] && app->tab == LUMEN_TAB_CREATORS) {
-      app->keyboard_open = true;
+      open_keyboard(app);
       return;
    }
    if (input->pressed[LUMEN_BTN_X]) {
       if (app->tab == LUMEN_TAB_CREATORS) {
          app->query[0] = '\0';
          app->tab_ready[LUMEN_TAB_CREATORS] = false;
-         app->keyboard_open = true;
+         open_keyboard(app);
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);
       } else {
@@ -405,7 +414,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
    /* With no results, A is a convenient way to open the creator keyboard. */
    if (input->pressed[LUMEN_BTN_CONFIRM] && app->tab == LUMEN_TAB_CREATORS) {
-      app->keyboard_open = true;
+      open_keyboard(app);
       return;
    }
 
@@ -422,7 +431,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       if (app->tab == LUMEN_TAB_CREATORS && y >= LUMEN_UI_DRC_SEARCH_Y &&
           y < LUMEN_UI_DRC_SEARCH_Y + LUMEN_UI_DRC_SEARCH_H &&
           x >= LUMEN_UI_DRC_SEARCH_X && x < m->width - LUMEN_UI_DRC_SEARCH_X) {
-         app->keyboard_open = true;
+         open_keyboard(app);
          return;
       }
       int row = lumen_layout_row_at(y, list_top(app, false), rows);
