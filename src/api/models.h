@@ -80,3 +80,12 @@ void lumen_creator_list_clear(lumen_creator_list *list);
 /* Append one page of videos to dst, bounded by LUMEN_MAX_VIDEOS. Returns the
  * number appended. dst takes src's cursor only when something was appended. */
 size_t lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src);
+
+/* Merge a freshly fetched first page into a list that may already contain
+ * further pages. New videos are inserted at the front in page order; videos
+ * already present (same cid, or same uri when cid is absent) stay where they
+ * are. The paging cursor is kept, so "Load more" continues from the last page
+ * the user requested, and the list never grows past LUMEN_MAX_VIDEOS. Returns
+ * the number of videos inserted. */
+size_t lumen_video_list_merge_first_page(lumen_video_list *dst,
+                                         const lumen_video_list *fresh);

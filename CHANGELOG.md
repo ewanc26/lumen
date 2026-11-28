@@ -47,6 +47,7 @@ semantic version tags.
 
 ### Fixed
 
+- "Load more" no longer suspends Videos refresh: a fresh first page is merged in with dedupe, keeping the extra pages and paging cursor instead of requiring a restart to see new uploads.
 - Player status and a bounded elapsed clock now stay visible in the footer once video frames are flowing; finished playback reports a message before returning to the previous tab.
 - The creator keyboard now appears on both screens, so a TV-opened keyboard is visible and keeps its own hints instead of hiding generic hints.
 - Conflicting navigation buttons now cancel instead of applying two moves in one frame; the on-screen keyboard also turns its page only once when R and Y are both held.
