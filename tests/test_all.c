@@ -814,6 +814,19 @@ test_image_limits(void)
     CHECK(lumen_image_safe_dimension(0) == 1);
     CHECK(lumen_image_safe_dimension(-20) == 1);
     CHECK(lumen_image_safe_dimension(100000) == LUMEN_IMAGE_SOURCE_MAX);
+
+    int w = 0;
+    int h = 0;
+    CHECK(lumen_image_snapshot_dimensions(320, 180, &w, &h));
+    CHECK(w == 320);
+    CHECK(h == 180);
+    /* Rejected snapshots leave the caller's values alone. */
+    CHECK(!lumen_image_snapshot_dimensions(0, 180, &w, &h));
+    CHECK(!lumen_image_snapshot_dimensions(320, -1, &w, &h));
+    CHECK(!lumen_image_snapshot_dimensions(320, 180, NULL, &h));
+    CHECK(!lumen_image_snapshot_dimensions(320, 180, &w, NULL));
+    CHECK(w == 320);
+    CHECK(h == 180);
 }
 
 /* Synthetic clock values only; no network or wall-clock dependency. */
