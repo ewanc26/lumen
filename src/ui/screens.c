@@ -34,11 +34,15 @@ _Static_assert(LUMEN_TAB_CREATORS == LUMEN_NAV_CREATORS, "nav id mismatch");
 _Static_assert(LUMEN_TAB_SETTINGS == LUMEN_NAV_SETTINGS, "nav id mismatch");
 _Static_assert(LUMEN_TAB_PLAYER == LUMEN_NAV_PLAYER, "nav id mismatch");
 
-static const char *const KEYBOARD_PAGES[3][KEYBOARD_ROWS] = {
+static const char *const KEYBOARD_PAGES[LUMEN_UI_KB_PAGES][KEYBOARD_ROWS] = {
    {"1234567890", "qwertyuiop", "asdfghjkl ", "zxcvbnm   ", "  <-  []  "},
    {"!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL ", "ZXCVBNM   ", "  <-  []  "},
    {"[]{}<>?/\\|", "+-=_:;\"'~`", "0123456789", ",.!       ", "  <-  []  "},
 };
+
+_Static_assert(sizeof(KEYBOARD_PAGES) / sizeof(KEYBOARD_PAGES[0]) ==
+                   LUMEN_UI_KB_PAGES,
+               "keyboard page count mismatch");
 
 static void
 leave_player(lumen_app *app)
@@ -209,21 +213,29 @@ update_keyboard(lumen_app *app, const lumen_input *input)
    if (input->pressed[LUMEN_BTN_BACK]) {
       delete_last_key(app);
    }
-   if (input->pressed[LUMEN_BTN_L]) app->kb_page = (app->kb_page + 2) % LUMEN_UI_KB_PAGES;
-   if (input->pressed[LUMEN_BTN_R] || input->pressed[LUMEN_BTN_Y]) {
-      app->kb_page = (app->kb_page + 1) % LUMEN_UI_KB_PAGES;
+   /* R and Y are two labels for the same forward page turn; with L they form
+    * one conflict rather than two turns in opposite directions. */
+   int page_dir = lumen_layout_nav_direction(
+       input->pressed[LUMEN_BTN_L],
+       input->pressed[LUMEN_BTN_R] || input->pressed[LUMEN_BTN_Y]);
+   if (page_dir != 0) {
+      app->kb_page = (app->kb_page + page_dir + LUMEN_UI_KB_PAGES) %
+                     LUMEN_UI_KB_PAGES;
    }
 
    int cols = app->kb_row == KEYBOARD_ACTION_ROW ? KEYBOARD_ACTION_COLS : KEYBOARD_COLS;
-   if (input->pressed[LUMEN_BTN_UP] || input->pressed[LUMEN_BTN_DOWN]) {
-      int dir = input->pressed[LUMEN_BTN_UP] ? -1 : 1;
-      app->kb_row = (app->kb_row + dir + KEYBOARD_TOTAL_ROWS) % KEYBOARD_TOTAL_ROWS;
+   int row_dir = lumen_layout_nav_direction(input->pressed[LUMEN_BTN_UP],
+                                            input->pressed[LUMEN_BTN_DOWN]);
+   if (row_dir != 0) {
+      app->kb_row = (app->kb_row + row_dir + KEYBOARD_TOTAL_ROWS) %
+                    KEYBOARD_TOTAL_ROWS;
       cols = app->kb_row == KEYBOARD_ACTION_ROW ? KEYBOARD_ACTION_COLS : KEYBOARD_COLS;
       if (app->kb_col >= cols) app->kb_col = cols - 1;
    }
-   if (input->pressed[LUMEN_BTN_LEFT] || input->pressed[LUMEN_BTN_RIGHT]) {
-      int dir = input->pressed[LUMEN_BTN_LEFT] ? -1 : 1;
-      app->kb_col = (app->kb_col + dir + cols) % cols;
+   int col_dir = lumen_layout_nav_direction(input->pressed[LUMEN_BTN_LEFT],
+                                            input->pressed[LUMEN_BTN_RIGHT]);
+   if (col_dir != 0) {
+      app->kb_col = (app->kb_col + col_dir + cols) % cols;
    }
    if (input->pressed[LUMEN_BTN_CONFIRM]) {
       if (app->kb_row == KEYBOARD_ACTION_ROW) {
@@ -356,8 +368,11 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       return;
    }
 
-   if (input->pressed[LUMEN_BTN_L]) switch_tab(app, -1);
-   if (input->pressed[LUMEN_BTN_R]) switch_tab(app, 1);
+   int tab_dir = lumen_layout_nav_direction(input->pressed[LUMEN_BTN_L],
+                                            input->pressed[LUMEN_BTN_R]);
+   if (tab_dir != 0) {
+      switch_tab(app, tab_dir);
+   }
    if (input->pressed[LUMEN_BTN_MENU]) {
       leave_player(app);
       if (app->tab == LUMEN_TAB_SETTINGS) {
@@ -387,12 +402,10 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
                            list_top(app, false));
    clamp_focus(app, count, rows);
 
-   if (input->pressed[LUMEN_BTN_UP]) {
-      app->focus[app->tab]--;
-      clamp_focus(app, count, rows);
-   }
-   if (input->pressed[LUMEN_BTN_DOWN]) {
-      app->focus[app->tab]++;
+   int focus_dir = lumen_layout_nav_direction(input->pressed[LUMEN_BTN_UP],
+                                              input->pressed[LUMEN_BTN_DOWN]);
+   if (focus_dir != 0) {
+      app->focus[app->tab] += focus_dir;
       clamp_focus(app, count, rows);
    }
    if (input->pressed[LUMEN_BTN_BACK]) {
@@ -419,11 +432,11 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       }
       return;
    }
-   if (app->tab == LUMEN_TAB_SETTINGS &&
-       (input->pressed[LUMEN_BTN_LEFT] || input->pressed[LUMEN_BTN_RIGHT]) &&
+   int setting_dir = lumen_layout_nav_direction(input->pressed[LUMEN_BTN_LEFT],
+                                                input->pressed[LUMEN_BTN_RIGHT]);
+   if (app->tab == LUMEN_TAB_SETTINGS && setting_dir != 0 &&
        lumen_layout_settings_adjustable(app->focus[app->tab])) {
-      int direction = input->pressed[LUMEN_BTN_LEFT] ? -1 : 1;
-      change_setting(app, app->focus[app->tab], direction);
+      change_setting(app, app->focus[app->tab], setting_dir);
       return;
    }
    if (input->pressed[LUMEN_BTN_CONFIRM] && count > 0) {

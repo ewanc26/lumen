@@ -867,6 +867,15 @@ measure_chars(void *ctx, const char *text, int *width)
 }
 
 static void
+test_nav_direction(void)
+{
+   CHECK(lumen_layout_nav_direction(false, false) == 0);
+   CHECK(lumen_layout_nav_direction(true, true) == 0);
+   CHECK(lumen_layout_nav_direction(true, false) == -1);
+   CHECK(lumen_layout_nav_direction(false, true) == 1);
+}
+
+static void
 test_ui_layout(void)
 {
     CHECK(lumen_layout_visible_rows(720, 152, 56) == 4);
@@ -1783,6 +1792,7 @@ main(void)
    test_api_base_url_safety();
    test_api_url_join();
    test_profile_card_urls();
+   test_nav_direction();
    test_ui_layout();
    test_text_cache_policy();
    test_focus_clamp();

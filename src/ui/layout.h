@@ -98,6 +98,9 @@ typedef bool (*lumen_ui_measure_fn)(void *ctx, const char *text, int *width);
 
 int lumen_layout_visible_rows(int height, int top, int footer);
 int lumen_layout_row_at(int y, int top, int rows);
+/* Resolve opposite navigation buttons into one direction. Conflicting or
+ * absent presses produce 0 so no navigation action is taken. */
+int lumen_layout_nav_direction(bool negative, bool positive);
 void lumen_layout_clamp_focus(int *focus, int *scroll, int count, int rows);
 int lumen_layout_next_nav(int current, int previous, int direction);
 lumen_ui_rect lumen_layout_search_rect(bool tv);
