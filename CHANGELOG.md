@@ -8,6 +8,7 @@ semantic version tags.
 
 ### Added
 
+- The "Video on TV" setting now toggles TV video output during playback; turning it off leaves audio and GamePad video running.
 - Creator cards use the documented anonymous `place.stream.live.getProfileCard`
   endpoint as a thumbnail fallback when the record has no fetchable avatar URL.
 - Native WUT/SDL2 foundation with TV and GamePad rendering, input abstraction,

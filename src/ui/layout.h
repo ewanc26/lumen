@@ -63,7 +63,7 @@
 #define LUMEN_UI_DRC_SEARCH_Y 64
 #define LUMEN_UI_DRC_SEARCH_H 42
 #define LUMEN_UI_SETTINGS_ROWS 9
-#define LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS 5
+#define LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS 6
 
 #define LUMEN_UI_KB_PAGES 3
 #define LUMEN_UI_KB_ROWS 5
@@ -112,6 +112,9 @@ lumen_ui_rect lumen_layout_status_pill(bool tv, int width, int height,
                                        bool keyboard_open);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
+/* Video is drawn on the TV unless the user opted out; the GamePad always
+ * shows it while playback is active. */
+bool lumen_layout_video_visible(bool tv, bool off_tv_playback);
 bool lumen_layout_settings_adjustable(int index);
 int lumen_layout_settings_touch_direction(int x, lumen_ui_rect row, int index);
 /* The on-screen keyboard is drawn only on the DRC and supplies its own hint

@@ -467,6 +467,11 @@ test_settings(void)
    CHECK(loaded.off_tv_playback);
    CHECK_STR(loaded.api_base, "https://stream.place");
 
+    saved.off_tv_playback = false;
+    CHECK(lumen_settings_save(path, &saved));
+    CHECK(lumen_settings_load(path, &loaded));
+    CHECK(!loaded.off_tv_playback);
+
    FILE *f = fopen(path, "w");
    CHECK(f != NULL);
    if (f) {
@@ -1076,6 +1081,11 @@ test_ui_layout(void)
     CHECK(!lumen_layout_clamp_touch(0.0f, 0.0f, LUMEN_UI_DRC_WIDTH,
                                     LUMEN_UI_DRC_HEIGHT, NULL, &ty));
 
+    CHECK(lumen_layout_video_visible(false, false));
+    CHECK(lumen_layout_video_visible(false, true));
+    CHECK(lumen_layout_video_visible(true, false));
+    CHECK(!lumen_layout_video_visible(true, true));
+
     for (int i = 0; i < LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS; i++) {
         CHECK(lumen_layout_settings_adjustable(i));
     }
@@ -1091,7 +1101,8 @@ test_ui_layout(void)
     CHECK(lumen_layout_settings_touch_direction(400, setting_row, 0) == 1);
     CHECK(lumen_layout_settings_touch_direction(699, setting_row, 0) == 1);
     CHECK(lumen_layout_settings_touch_direction(700, setting_row, 0) == 0);
-    CHECK(lumen_layout_settings_touch_direction(150, setting_row, 5) == 0);
+    CHECK(lumen_layout_settings_touch_direction(150, setting_row, 5) == -1);
+    CHECK(lumen_layout_settings_touch_direction(650, setting_row, 5) == 1);
     CHECK(lumen_layout_settings_touch_direction(99, setting_row, 0) == 0);
 
     lumen_ui_rect tab = lumen_layout_tab_rect(2);
