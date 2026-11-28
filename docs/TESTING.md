@@ -129,6 +129,12 @@ reported 471 checks with 0 failures and `make -j2` rebuilt both packages without
 warnings. This is a source/build verification of startup cleanup only; there is
 no host or console test that forces a partial SDL_image initialisation failure.
 
+Immediate timeout branch (`fix/immediate-timeout`), 2026-11-28: `make test`
+reported 471 checks with 0 failures and `make -j2` rebuilt both packages without
+warnings. The host suite does not link the Wolfram XRPC client, so this verifies
+the Lumen boundary compiles and that settings behaviour remains intact; it does
+not observe request deadlines on a console.
+
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
 ### CI status

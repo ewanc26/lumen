@@ -267,6 +267,8 @@ change_setting(lumen_app *app, int row, int direction)
          s->timeout_ms += direction * 5000;
          if (s->timeout_ms < 5000) s->timeout_ms = 5000;
          if (s->timeout_ms > 120000) s->timeout_ms = 120000;
+         lumen_api_set_timeout(app->api, s->timeout_ms);
+         lumen_app_message(app, "Network timeout updated for future requests");
          break;
       case 4:
          s->load_thumbnails = !s->load_thumbnails;

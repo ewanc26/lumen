@@ -99,6 +99,20 @@ lumen_api_shutdown(lumen_api *api)
    api->ready = false;
 }
 
+void
+lumen_api_set_timeout(lumen_api *api, long timeout_ms)
+{
+   if (!api || timeout_ms <= 0) {
+      return;
+   }
+   api->timeout_ms = timeout_ms;
+   if (api->client) {
+      /* Wolfram snapshots this value at the start of each request, so the
+       * change takes effect on the next XRPC call without reinitialising. */
+      wf_xrpc_client_set_total_timeout_ms(api->client, timeout_ms);
+   }
+}
+
 wf_status
 lumen_api_base_url(lumen_api *api, char *out, size_t out_size)
 {
