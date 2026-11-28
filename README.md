@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" alt="Lumen" width="128" height="128">
+  <img src="docs/logo.svg" alt="Lumen" width="200">
 </p>
 
 <p align="center">
