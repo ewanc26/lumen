@@ -400,6 +400,26 @@ test_ui_layout(void)
     CHECK(lumen_layout_row_at(317, 88, 2) == 1);
     CHECK(lumen_layout_row_at(318, 88, 2) == -1);
 
+    /* Shared search/header geometry must stay clear of the first result row. */
+    lumen_ui_rect tv_search = lumen_layout_search_rect(true);
+    CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);
+    CHECK(tv_search.y + tv_search.h <= lumen_layout_list_top(true, true));
+    CHECK(lumen_layout_list_top(true, false) == LUMEN_UI_TV_LIST_TOP);
+    CHECK(lumen_layout_list_top(true, true) == LUMEN_UI_TV_CREATOR_LIST_TOP);
+    CHECK(lumen_layout_visible_rows(LUMEN_UI_TV_HEIGHT,
+                                    lumen_layout_list_top(true, true),
+                                    LUMEN_UI_TV_FOOTER) >= 2);
+
+    lumen_ui_rect drc_search = lumen_layout_search_rect(false);
+    CHECK(drc_search.x == LUMEN_UI_DRC_SEARCH_X && drc_search.w == 814);
+    CHECK(drc_search.y + drc_search.h <= lumen_layout_list_top(false, true));
+    CHECK(LUMEN_UI_DRC_HEADER_Y + LUMEN_UI_DRC_HEADER_TITLE_H <=
+          lumen_layout_list_top(false, false));
+    CHECK(lumen_layout_list_top(false, true) == LUMEN_UI_DRC_LIST_TOP);
+    CHECK(lumen_layout_visible_rows(LUMEN_UI_DRC_HEIGHT,
+                                    lumen_layout_list_top(false, false),
+                                    LUMEN_UI_DRC_FOOTER) >= 2);
+
     int tx = -1;
     int ty = -1;
     /* input.c converts normalised SDL coordinates to pixels before calling. */

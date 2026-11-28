@@ -104,9 +104,7 @@ item_count(const lumen_app *app)
 static int
 list_top(const lumen_app *app, bool tv)
 {
-   if (tv) return LUMEN_UI_TV_LIST_TOP;
-   return app && app->tab == LUMEN_TAB_CREATORS ? LUMEN_UI_DRC_CREATOR_LIST_TOP
-                                                : LUMEN_UI_DRC_LIST_TOP;
+   return lumen_layout_list_top(tv, app && app->tab == LUMEN_TAB_CREATORS);
 }
 
 static int
@@ -610,7 +608,7 @@ draw_list_header(lumen_render *render, lumen_surface_id surface, const char *tit
 {
    const lumen_metrics *m = render->metrics;
    int x = surface == LUMEN_SURFACE_TV ? SIDEBAR_W + 42 : m->margin;
-   int y = surface == LUMEN_SURFACE_TV ? 28 : 66;
+   int y = surface == LUMEN_SURFACE_TV ? 28 : LUMEN_UI_DRC_HEADER_Y;
    lumen_draw_text(render, LUMEN_FONT_TITLE, title, x, y, LUMEN_TEXT);
    if (surface == LUMEN_SURFACE_TV && subtitle) {
       lumen_draw_text(render, LUMEN_FONT_CAPTION, subtitle, x, y + 68, LUMEN_MUTED);
@@ -726,12 +724,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
 static void
 draw_search(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 {
-   const lumen_metrics *m = render->metrics;
-   SDL_Rect field = surface == LUMEN_SURFACE_TV
-                        ? (SDL_Rect) {SIDEBAR_W + 42, 122, m->width - SIDEBAR_W - 84, 56}
-                        : (SDL_Rect) {LUMEN_UI_DRC_SEARCH_X, LUMEN_UI_DRC_SEARCH_Y,
-                                       m->width - LUMEN_UI_DRC_SEARCH_X * 2,
-                                       LUMEN_UI_DRC_SEARCH_H};
+   SDL_Rect field = to_sdl_rect(lumen_layout_search_rect(surface == LUMEN_SURFACE_TV));
    draw_panel(render, &field, (SDL_Color) {18, 24, 58, 245});
    char label[LUMEN_QUERY_MAX + 32];
    snprintf(label, sizeof(label), "Search creators: %s%s", app->query,
