@@ -45,6 +45,7 @@ semantic version tags.
 
 ### Fixed
 
+- Live segment dedupe now keys on the documented `seg` value, so a refreshed playlist with a new `sid` does not replay already fetched segments; VOD blob URLs keep full-URL identity.
 - The on-device log is capped at 256 KB with one rotated older copy, so repeated warnings cannot fill the SD card.
 - Items with an empty playback key are rejected immediately instead of opening a player that can only fail with a generic playlist error.
 - Short or overlong `206` byte-range responses are rejected instead of being passed to the media decoder as a complete fMP4 segment.

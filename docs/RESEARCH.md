@@ -129,7 +129,7 @@ Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty 
 
 ### Unknowns / do not claim
 
-- Exact `sid` lifetime and eviction; owner `sid` is bound to DID/network and never renewed.
+- Exact `sid` lifetime and eviction; owner `sid` is bound to DID/network and never renewed. Lumen uses the documented `seg` value as a best-effort live dedupe identity and falls back to the full URL when `seg` is absent; this does not infer `sid` renewal.
 - `ext=hls.m3u8` appears in the frontend but not in the Lexicon; treat as unknown.
 - Track IDs appear stream-specific; select by codec attributes, not fixed IDs.
 - `getPlaybackServer` semantics for self-hosted nodes are untested.

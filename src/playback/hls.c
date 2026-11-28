@@ -236,6 +236,24 @@ query_value(const char *url, const char *key, char *out, size_t out_size)
    return n > 0;
 }
 
+bool
+lumen_hls_segment_id(const char *url, char *out, size_t out_size)
+{
+   if (!out || out_size == 0) {
+      return false;
+   }
+   char value[LUMEN_HLS_URL_MAX];
+   if (!query_value(url, "seg", value, sizeof(value))) {
+      return false;
+   }
+   size_t len = strlen(value);
+   if (len == 0 || len >= out_size) {
+      return false;   /* Never return a truncated segment identity. */
+   }
+   memcpy(out, value, len + 1);
+   return true;
+}
+
 static int
 query_int(const char *url, const char *key)
 {

@@ -25,16 +25,16 @@ Explicitly unsupported and not advertised: Opus audio, HEVC/VP9/AV1, WHEP/WebRTC
 
 - `src/playback/hls.c`: bounded parser for the verified master/media playlist shapes. It resolves relative HTTPS URLs against the XRPC playlist document URL (root references use the configured origin), extracts `sid`, reads `EXT-X-MAP`, `EXT-X-BYTERANGE`, `EXTINF` and `EXT-X-MEDIA`, selects an AAC rendition by codec prefix, selects only H.264 variants by `CODECS`, and records the `track` for each variant. It also records whether a byte range carried an explicit `@offset`.
 - `src/api/client.c`: bounded playlist, binary and explicit `Range` fetches through Wolfram's verified HTTPS transport. FFmpeg is never given a URL or protocol.
-- `src/playback/player.c`: a single-worker playback engine. It fetches the master playlist, chooses an H.264 variant by width, fetches the media playlist, and feeds init/media bytes through a bounded **non-seekable** AVIO buffer into the `mov` demuxer. Video uses `h264_wiiu`; AAC-LC is decoded to interleaved S16 PCM. Frames are double-buffered and uploaded from the main thread to SDL textures; audio is consumed from a bounded ring through the SDL audio callback. Live playlists are refreshed with the latest `sid`; rotated init segments are refetched and previously fetched segments are skipped.
+- `src/playback/player.c`: a single-worker playback engine. It fetches the master playlist, chooses an H.264 variant by width, fetches the media playlist, and feeds init/media bytes through a bounded **non-seekable** AVIO buffer into the `mov` demuxer. Video uses `h264_wiiu`; AAC-LC is decoded to interleaved S16 PCM. Frames are double-buffered and uploaded from the main thread to SDL textures; audio is consumed from a bounded ring through the SDL audio callback. Live playlists are refreshed with the latest `sid`; rotated init segments are refetched and previously fetched segment identities are skipped.
 - Pinned FFmpeg-wiiu static libraries, built by `tools/setup-ffmpeg.sh` with networking, protocols, filters and programs disabled.
 - `tests/test_all.c`: host tests for the parser and selection logic using clearly labelled synthetic fixtures.
 
 ## Bounds and limitations
 
-- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment URLs. Playlist lines are bounded at 4 KB and stored URLs at 1 KB; longer lines are rejected rather than buffered.
+- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment identities (the `seg` value, falling back to the full URL). Playlist lines are bounded at 4 KB and stored URLs at 1 KB; longer lines are rejected rather than buffered.
 - One video decoder and one AVIO buffer per pipeline. Multiple players are not intended to run at once.
 - No seeking UI. The AVIO layer is non-seekable: consumed bytes are released and the MOV demuxer reads only the fragmented-MP4 stream it is fed.
-- Live playlist sliding is best effort: the player refetches with the current `sid`, refetches a rotated `EXT-X-MAP` init segment, skips already-fetched segment URLs and retries transient failures with a bounded count.
+- Live playlist sliding is best effort: the player refetches with the current `sid`, refetches a rotated `EXT-X-MAP` init segment, skips already-fetched segment identities and retries transient failures with a bounded count. `sid` renewal semantics remain unknown; only the documented `seg` value is used as a best-effort identity.
 - AAC is accepted only at 48 kHz; other rates continue silently as video-only. Opus is never selected.
 
 No emulator or real Wii U playback verification has been performed. A successful cross-build proves compilation and packaging, not that H.264 decoding, AAC output or SDL surfaces work on hardware.

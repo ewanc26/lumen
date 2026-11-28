@@ -76,6 +76,11 @@ void lumen_hls_playlist_init(lumen_hls_playlist *playlist);
 bool lumen_hls_resolve_url(const char *base_url, const char *ref,
                            char *out, size_t out_size);
 
+/* Copy the documented `seg` value (for example "init.m4s" or "7.m4s") from a
+ * live segment URL. Returns false for VOD blobs and for absent/empty values;
+ * callers then fall back to the full URL as a dedupe identity. */
+bool lumen_hls_segment_id(const char *url, char *out, size_t out_size);
+
 /* Parse a bounded playlist body. `base_url` is the absolute HTTPS URL the
  * playlist came from and is used to resolve relative URIs. Returns true only
  * for a well-formed #EXTM3U document with at least one usable entry. */
