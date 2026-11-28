@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- Repository guidelines now point to the implemented `src/api/` and `src/playback/` directories.
 - `make bundle` now reports that it created an entropy seed only when it actually does, instead of claiming to refresh an existing seed.
 - Research notes now point to the implemented `src/api/` client instead of the obsolete `src/streamplace/` path.
 - README now states that `make bundle` preserves an existing entropy seed instead of claiming it refreshes the seed on every run.
