@@ -1,5 +1,6 @@
 #include "ui/screens.h"
 #include "playback/player.h"
+#include "ui/duration.h"
 #include "ui/layout.h"
 #include "util/buildinfo.h"
 #include "util/log.h"
@@ -597,12 +598,6 @@ draw_thumb(lumen_app *app, lumen_render *render, lumen_surface_id surface,
    }
 }
 
-static void
-format_duration(uint64_t ms, char *out, size_t size)
-{
-   unsigned long total = (unsigned long) (ms / 1000u);
-   snprintf(out, size, "%lu:%02lu", total / 60u, total % 60u);
-}
 
 static void
 draw_card(lumen_app *app, lumen_render *render, lumen_surface_id surface,
@@ -714,7 +709,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
                                                                    : &app->videos;
          const lumen_video *v = &list->items[index];
          char duration[32];
-         format_duration(v->duration_ms, duration, sizeof(duration));
+         lumen_format_duration(v->duration_ms, duration, sizeof(duration));
          snprintf(meta, sizeof(meta), "%s  •  %d views", duration, v->views);
          sub = v->creator_handle[0] ? v->creator_handle : v->creator_did;
          draw_card(app, render, surface, &base, index,
@@ -737,7 +732,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          } else {
             const lumen_video *v = &app->videos.items[index - live_count];
             char duration[32];
-            format_duration(v->duration_ms, duration, sizeof(duration));
+            lumen_format_duration(v->duration_ms, duration, sizeof(duration));
             snprintf(meta, sizeof(meta), "%s  •  %d views", duration, v->views);
             sub = v->creator_handle[0] ? v->creator_handle : v->creator_did;
             draw_card(app, render, surface, &base, index,

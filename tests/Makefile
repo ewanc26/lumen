@@ -17,6 +17,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/net/image_retry.c \
            $(ROOT)/src/playback/hls.c \
            $(ROOT)/src/storage/settings.c \
+           $(ROOT)/src/ui/duration.c \
            $(ROOT)/src/ui/layout.c \
            $(CJSON_SRC)
 

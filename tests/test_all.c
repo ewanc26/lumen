@@ -12,6 +12,7 @@
 #include "net/image_retry.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
+#include "ui/duration.h"
 #include "ui/layout.h"
 
 #include <stdio.h>
@@ -753,6 +754,40 @@ test_search_backoff(void)
                           retry));
 }
 
+/* Synthetic millisecond values only; no wall-clock or media dependency. */
+static void
+test_duration_format(void)
+{
+   char out[32];
+
+   CHECK(lumen_format_duration(0, out, sizeof(out)));
+   CHECK_STR(out, "0:00");
+   CHECK(lumen_format_duration(999, out, sizeof(out)));
+   CHECK_STR(out, "0:00");
+   CHECK(lumen_format_duration(1000, out, sizeof(out)));
+   CHECK_STR(out, "0:01");
+   CHECK(lumen_format_duration(3599999, out, sizeof(out)));
+   CHECK_STR(out, "59:59");
+
+   CHECK(lumen_format_duration(3600000, out, sizeof(out)));
+   CHECK_STR(out, "1:00:00");
+   CHECK(lumen_format_duration(3600001, out, sizeof(out)));
+   CHECK_STR(out, "1:00:00");
+   CHECK(lumen_format_duration(3661000, out, sizeof(out)));
+   CHECK_STR(out, "1:01:01");
+   CHECK(lumen_format_duration(36000000, out, sizeof(out)));
+   CHECK_STR(out, "10:00:00");
+
+   /* The full uint64_t range still fits Lumen's 32-character card buffer. */
+   CHECK(lumen_format_duration(UINT64_MAX, out, sizeof(out)));
+   CHECK(out[0] != '\0');
+
+   char small[4];
+   CHECK(!lumen_format_duration(60000, small, sizeof(small)));
+   CHECK(!lumen_format_duration(0, NULL, 0));
+   CHECK(!lumen_format_duration(0, out, 0));
+}
+
 /* Synthetic clock values only; no network, SDL or wall-clock dependency. */
 static void
 test_image_retry(void)
@@ -1013,6 +1048,7 @@ main(void)
    test_refresh_backoff();
    test_request_match();
    test_search_backoff();
+   test_duration_format();
    test_image_retry();
    test_controller_state();
    test_input_reset();
