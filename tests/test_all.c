@@ -472,6 +472,43 @@ test_settings(void)
     CHECK(lumen_settings_load(path, &loaded));
     CHECK(!loaded.off_tv_playback);
 
+    CHECK(lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_valid(NULL));
+
+    lumen_quality original_quality = saved.quality;
+    saved.quality = (lumen_quality) 4;
+    CHECK(!lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_save(path, &saved));
+    CHECK(lumen_settings_load(path, &loaded));
+    CHECK(!loaded.off_tv_playback);
+    saved.quality = original_quality;
+
+    int original_volume = saved.volume;
+    saved.volume = 101;
+    CHECK(!lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_save(path, &saved));
+    saved.volume = original_volume;
+
+    int original_text_scale = saved.text_scale;
+    saved.text_scale = 2;
+    CHECK(!lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_save(path, &saved));
+    saved.text_scale = original_text_scale;
+
+    long original_timeout = saved.timeout_ms;
+    saved.timeout_ms = 4999;
+    CHECK(!lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_save(path, &saved));
+    saved.timeout_ms = original_timeout;
+
+    char original_base[192];
+    snprintf(original_base, sizeof(original_base), "%s", saved.api_base);
+    snprintf(saved.api_base, sizeof(saved.api_base), "%s", "https://user@stream.place");
+    CHECK(!lumen_settings_valid(&saved));
+    CHECK(!lumen_settings_save(path, &saved));
+    snprintf(saved.api_base, sizeof(saved.api_base), "%s", original_base);
+    CHECK(lumen_settings_save(path, &saved));
+
    FILE *f = fopen(path, "w");
    CHECK(f != NULL);
    if (f) {

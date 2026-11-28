@@ -59,6 +59,19 @@ lumen_settings_defaults(lumen_settings *s)
    snprintf(s->api_base, sizeof(s->api_base), "https://stream.place");
 }
 
+bool
+lumen_settings_valid(const lumen_settings *s)
+{
+    if (!s || (int) s->quality < LUMEN_QUALITY_AUTO ||
+        (int) s->quality >= LUMEN_QUALITY_COUNT || s->volume < 0 ||
+        s->volume > 100 || s->text_scale < 0 || s->text_scale > 1 ||
+        s->timeout_ms < 5000 || s->timeout_ms > 120000 ||
+        !lumen_api_base_url_is_safe(s->api_base, sizeof(s->api_base))) {
+        return false;
+    }
+    return true;
+}
+
 lumen_quality
 lumen_quality_step(lumen_quality quality, int direction)
 {
@@ -186,7 +199,7 @@ bool
 lumen_settings_save(const char *path, const lumen_settings *s)
 {
    char tmp[LUMEN_SETTINGS_LINE_MAX];
-   if (!path) {
+   if (!path || !lumen_settings_valid(s)) {
       return false;
    }
    if (snprintf(tmp, sizeof(tmp), "%s.tmp", path) < 0 || strlen(tmp) >= sizeof(tmp)) {

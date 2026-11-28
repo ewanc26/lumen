@@ -26,6 +26,8 @@ typedef struct {
 } lumen_settings;
 
 void lumen_settings_defaults(lumen_settings *settings);
+/* Same bounds as settings loading, applied before writing a settings file. */
+bool lumen_settings_valid(const lumen_settings *settings);
 /* Wrap one step through the contiguous quality enum. Invalid current values
  * return AUTO; zero direction keeps the value. */
 lumen_quality lumen_quality_step(lumen_quality quality, int direction);
