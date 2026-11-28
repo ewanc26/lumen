@@ -244,8 +244,11 @@ consume_loader(lumen_app *app)
             app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
          } else {
             uint32_t now = SDL_GetTicks();
-            app->tab_fetched_at[LUMEN_TAB_LIVE] = now;
-            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = now;
+            lumen_refresh_mark_failed(now, app->videos.count > 0,
+                                      &app->tab_ready[LUMEN_TAB_LIVE],
+                                      &app->tab_fetched_at[LUMEN_TAB_LIVE],
+                                      &app->tab_ready[LUMEN_TAB_DISCOVER],
+                                      &app->tab_fetched_at[LUMEN_TAB_DISCOVER]);
             lumen_app_message(app, "Live streams unavailable; retrying soon");
          }
          free(payload.live);
@@ -260,8 +263,11 @@ consume_loader(lumen_app *app)
             app->tab_fetched_at[LUMEN_TAB_DISCOVER] = SDL_GetTicks();
          } else {
             uint32_t now = SDL_GetTicks();
-            app->tab_fetched_at[LUMEN_TAB_VIDEOS] = now;
-            app->tab_fetched_at[LUMEN_TAB_DISCOVER] = now;
+            lumen_refresh_mark_failed(now, app->live.count > 0,
+                                      &app->tab_ready[LUMEN_TAB_VIDEOS],
+                                      &app->tab_fetched_at[LUMEN_TAB_VIDEOS],
+                                      &app->tab_ready[LUMEN_TAB_DISCOVER],
+                                      &app->tab_fetched_at[LUMEN_TAB_DISCOVER]);
             lumen_app_message(app, "Videos unavailable; retrying soon");
          }
          free(payload.videos);

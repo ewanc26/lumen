@@ -11,6 +11,25 @@ lumen_refresh_due(bool ready, uint32_t fetched_at, uint32_t now,
     return elapsed >= refresh_ms;
 }
 
+void
+lumen_refresh_mark_failed(uint32_t now, bool other_has_content, bool *ready,
+                          uint32_t *fetched_at, bool *discover_ready,
+                          uint32_t *discover_fetched_at)
+{
+    if (ready) {
+        *ready = false;
+    }
+    if (fetched_at) {
+        *fetched_at = now;
+    }
+    if (discover_ready) {
+        *discover_ready = other_has_content;
+    }
+    if (discover_fetched_at) {
+        *discover_fetched_at = now;
+    }
+}
+
 bool
 lumen_search_due(uint32_t now, uint32_t query_changed_at, bool retry_pending,
                   uint32_t failed_at, uint32_t debounce_ms, uint32_t retry_ms)

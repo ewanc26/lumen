@@ -749,6 +749,26 @@ test_refresh_backoff(void)
     /* Wraparound must not make a fresh failure look old. */
     CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50, refresh, retry) == false);
     CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50 + retry, refresh, retry));
+
+    /* A failed load switches to the retry path and mirrors Discover readiness
+     * from the other list, instead of waiting a full refresh interval. */
+    bool ready = true;
+    uint32_t fetched_at = 0;
+    bool discover_ready = true;
+    uint32_t discover_fetched_at = 0;
+    lumen_refresh_mark_failed(1000, true, &ready, &fetched_at, &discover_ready,
+                              &discover_fetched_at);
+    CHECK(!ready);
+    CHECK(fetched_at == 1000);
+    CHECK(discover_ready);
+    CHECK(discover_fetched_at == 1000);
+    CHECK(!lumen_refresh_due(ready, fetched_at, 1000 + retry - 1, refresh, retry));
+    CHECK(lumen_refresh_due(ready, fetched_at, 1000 + retry, refresh, retry));
+
+    lumen_refresh_mark_failed(2000, false, NULL, NULL, &discover_ready,
+                              &discover_fetched_at);
+    CHECK(!discover_ready);
+    CHECK(discover_fetched_at == 2000);
 }
 
 /* Synthetic clock values only; no network, SDL or wall-clock dependency. */

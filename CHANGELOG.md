@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Failed live and video refreshes now use the ten-second retry path instead of waiting a full refresh interval.
 - Deleting a creator query down to empty now removes the previous results instead of leaving them on screen.
 - Controller instance ID 0 is now tracked and removed correctly when a device disconnects.
 - TV sidebar hints no longer sit underneath the global hint bar.
