@@ -6,6 +6,9 @@
 
 #define LUMEN_MAX_STREAMS 40
 #define LUMEN_MAX_VIDEOS 40
+/* Page size for getVideoList. Must stay below LUMEN_MAX_VIDEOS, otherwise the
+ * first page fills the buffer and "Load more" can never appear. */
+#define LUMEN_VIDEO_PAGE_SIZE 20
 #define LUMEN_MAX_CREATORS 40
 #define LUMEN_TITLE_MAX 256
 #define LUMEN_ID_MAX 160

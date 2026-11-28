@@ -55,6 +55,9 @@ struct lumen_app {
    char selected_creator_did[160];
    char selected_creator_handle[160];
    bool showing_creator_videos;
+   /* True once "Load more" has extended app->videos. The periodic refresh is
+    * then suspended, because a full reload would discard the extra pages. */
+   bool videos_paged;
 
    /* Private: owned by app.c and the loader thread. */
    lumen_render *tv;

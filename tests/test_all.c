@@ -280,6 +280,9 @@ test_video_paging(void)
    static lumen_video_list dst;
    static lumen_video_list page;
 
+   /* The first page must leave room for at least one more page. */
+   CHECK(LUMEN_VIDEO_PAGE_SIZE < LUMEN_MAX_VIDEOS);
+
    lumen_video_list_clear(&dst);
    snprintf(dst.cursor, sizeof(dst.cursor), "%s", "synthetic-cursor-0");
    dst.count = LUMEN_MAX_VIDEOS - 2;
