@@ -859,10 +859,10 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    snprintf(buffer + 64, sizeof(buffer) - 64, "%ld ms", app->settings.timeout_ms);
    values[3] = buffer + 64;
    values[4] = app->settings.load_thumbnails ? "On" : "Off";
-   values[5] = "On";
+   values[5] = "Both screens";
    values[6] = app->api_ok ? "Connected" : app->api_status;
    values[7] = lumen_build_describe();
-   values[8] = "A / B";
+   values[8] = "Press A";
 
    for (int row = 0; row < rows && row < count; row++) {
       int index = app->scroll[LUMEN_TAB_SETTINGS] + row;
@@ -882,10 +882,19 @@ draw_player(lumen_app *app, lumen_render *render, lumen_surface_id surface)
       /* The player drew its own video frame. */
    } else {
       draw_panel(render, &area, (SDL_Color) {3, 6, 18, 255});
-      lumen_draw_text(render, LUMEN_FONT_HEADING, "Lumen playback", 40, 40, LUMEN_TEXT);
+      const char *title = app->now_playing_title[0] ? app->now_playing_title
+                                                    : "Lumen playback";
+      draw_clipped(render, LUMEN_FONT_HEADING, title, 40, 40, m->width - 80, LUMEN_TEXT);
+      int status_y = 96;
+      if (app->now_playing_context[0]) {
+         draw_clipped(render, LUMEN_FONT_CAPTION, app->now_playing_context, 40, 76,
+                      m->width - 80, LUMEN_VIOLET);
+         status_y = 112;
+      }
       const char *status = app->player ? lumen_player_status(app->player)
                                        : "No active playback";
-      draw_clipped(render, LUMEN_FONT_BODY, status, 40, 96, m->width - 80, LUMEN_MUTED);
+      draw_clipped(render, LUMEN_FONT_BODY, status, 40, status_y, m->width - 80,
+                   LUMEN_MUTED);
    }
 
    SDL_Rect bar = {0, area.h, m->width, m->height - area.h};

@@ -416,6 +416,10 @@ lumen_app_open_live(lumen_app *app, size_t index)
    }
    if (app->player) lumen_player_destroy(app->player);
    const lumen_stream *stream = &app->live.items[index];
+   snprintf(app->now_playing_title, sizeof(app->now_playing_title), "%s",
+            stream->title[0] ? stream->title : "Live stream");
+   snprintf(app->now_playing_context, sizeof(app->now_playing_context), "%s",
+            stream->creator_handle[0] ? stream->creator_handle : stream->creator_did);
    app->player = lumen_player_create(app->api, LUMEN_MEDIA_LIVE, stream->creator_did,
                                      stream->title, app->settings.volume,
                                      quality_max_width(app->settings.quality));
@@ -439,6 +443,10 @@ lumen_app_open_video(lumen_app *app, size_t index)
    const lumen_video *video = app->showing_creator_videos
                                   ? &app->creator_videos.items[index]
                                   : &app->videos.items[index];
+   snprintf(app->now_playing_title, sizeof(app->now_playing_title), "%s",
+            video->title[0] ? video->title : "Video");
+   snprintf(app->now_playing_context, sizeof(app->now_playing_context), "%s",
+            video->creator_handle[0] ? video->creator_handle : video->creator_did);
    if (app->player) lumen_player_destroy(app->player);
    app->player = lumen_player_create(app->api, LUMEN_MEDIA_VOD, video->uri,
                                      video->title, app->settings.volume,
@@ -463,8 +471,11 @@ lumen_app_open_creator(lumen_app *app, size_t index)
    snprintf(app->selected_creator_did, sizeof(app->selected_creator_did), "%s", creator->did);
    snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle), "%s",
             creator->handle);
-   loader_start(app, LOAD_CREATOR_VIDEOS, creator->did);
-   lumen_app_message(app, "Loading creator videos…");
+   if (loader_start(app, LOAD_CREATOR_VIDEOS, creator->did)) {
+      lumen_app_message(app, "Loading creator videos…");
+   } else {
+      lumen_app_message(app, "Another request is still running");
+   }
 }
 
 bool
