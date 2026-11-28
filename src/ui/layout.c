@@ -107,6 +107,15 @@ lumen_layout_row_at(int y, int top, int rows)
     return row;
 }
 
+int
+lumen_layout_nav_direction(bool negative, bool positive)
+{
+   if (negative == positive) {
+      return 0;
+   }
+   return negative ? -1 : 1;
+}
+
 void
 lumen_layout_clamp_focus(int *focus, int *scroll, int count, int rows)
 {

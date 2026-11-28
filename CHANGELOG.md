@@ -45,6 +45,7 @@ semantic version tags.
 
 ### Fixed
 
+- Conflicting navigation buttons now cancel instead of applying two moves in one frame; the on-screen keyboard also turns its page only once when R and Y are both held.
 - Profile-card URLs now reject unsafe configured bases with userinfo, query strings or fragments instead of producing malformed avatar URLs.
 - Health checks now join `/api/healthz` beneath a configured base URL without duplicating trailing slashes, and reject unsafe bases or paths before sending a request.
 - Live segment dedupe now keys on the documented `seg` value, so a refreshed playlist with a new `sid` does not replay already fetched segments; VOD blob URLs keep full-URL identity.
