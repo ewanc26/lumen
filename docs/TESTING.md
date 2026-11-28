@@ -13,7 +13,9 @@ Command: `make test`
 - The host test binary rebuilds when a Lumen or pinned cJSON header changes, not just when a `.c` file changes.
 - `make setup-host`, and `make setup` with no devkitPro variables, verify the pinned Wolfram and FFmpeg checkouts without building Wii U libraries. Normal builds still refuse an unconfigured toolchain.
 
-Verified locally on macOS, 2026-11-28: 637 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, TV hint row ordering and non-overlap with the global bar, status-pill clearance from TV sidebar hints and unchanged DRC placement, valid empty-result parsing, null/wrongly typed optional-field fixtures, mixed ranged/non-ranged playlist fixture, refresh/backoff and creator-search scheduling, DID-shaped request identity matching, full query-clear state transitions, and DID usability checks, SDL-free VOD duration formatting including the hour boundary and truncation rejection, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric and canonical boolean settings rejection, API base URL safety, focus input reset, and independent input source tracking).
+Final overnight-batch state on local `main` at `8ee17d1`, verified locally on macOS, 2026-11-28: `make test` reported 993 checks, 0 failures. That total includes the earlier 637-check suite plus new checks for HLS URL resolution without truncation, `seg`-based live dedupe identity, joined/revalidated API URLs, conflicting navigation buttons, bounded ellipsize measurements, quality-enum wrap, settings save validation, `Video on TV` visibility, both-screen keyboard hints, player footer clock strings, player status geometry inputs, UI content geometry and shared list-count constants.
+
+Earlier local verification on macOS, 2026-11-28: 637 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, profile-card URL construction/encoding checks, shared search/header/list geometry checks, TV hint row ordering and non-overlap with the global bar, status-pill clearance from TV sidebar hints and unchanged DRC placement, valid empty-result parsing, null/wrongly typed optional-field fixtures, mixed ranged/non-ranged playlist fixture, refresh/backoff and creator-search scheduling, DID-shaped request identity matching, full query-clear state transitions, and DID usability checks, SDL-free VOD duration formatting including the hour boundary and truncation rejection, thumbnail dimension-budget checks, bounded failed-image retry timing, bounded controller state bookkeeping, player section-switching rules, keyboard focus reset, header width bounds, strict numeric and canonical boolean settings rejection, API base URL safety, focus input reset, and independent input source tracking).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -174,8 +176,9 @@ console.
 Keyboard hint branch (`fix/keyboard-hints-visible`), 2026-11-28:
 `make test` reported 637 checks with 0 failures and `make -j2` rebuilt both
 packages without warnings. This verifies the SDL-free rule that keyboard hints
-own the DRC hint bar only while the keyboard is open; it does not render the
-hint bar on a console.
+owned the DRC hint bar only while the keyboard was open; the later
+`fix/keyboard-both-screens` branch changed this rule so the keyboard and its
+hints appear on both screens. Neither branch rendered the hint bar on a console.
 
 Bundle message branch (`fix/bundle-entropy-message`), 2026-11-28:
 `make -j2` rebuilt both packages without warnings. Running `make bundle` twice
@@ -235,6 +238,44 @@ Controller ID zero branch (`fix/controller-zero-id`), 2026-11-28:
 `make test` reported 532 checks with 0 failures and `make -j2` rebuilt both
 packages without warnings. This verifies that SDL instance ID 0 can be found,
 deduplicated and removed; it does not exercise a physical controller on a console.
+
+### Overnight hardening batch (2026-11-28)
+
+All entries below were verified on the host with `make test` and cross-built with
+`env DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC PATH=/opt/devkitpro/devkitPPC/bin:$PATH make -j2`.
+Every cross-build exited 0 and produced `lumen.rpx` and `lumen.wuhb`; each branch
+was committed locally and fast-forwarded into local `main`. Nothing was pushed,
+and `origin/main` remained at `8eed820`. The baseline before this batch was
+`983b71d` with 637 checks and 0 failures. Host fixtures remain synthetic and
+labelled; no live Stream.place response, emulator or Wii U hardware was used.
+
+- `fix/thumbnail-dimensions-snapshot` (`438c350`): 646 checks, 0 failures.
+- `fix/text-cache-victim` (`9998e84`): 652 checks, 0 failures.
+- `fix/focus-scroll-clamp` (`6662ecf`): 666 checks, 0 failures.
+- `fix/image-fit-policy` (`efb3456`): 690 checks, 0 failures.
+- `fix/rng-thread-safety` (`7a4c3c3`): 766 checks, 0 failures.
+- `fix/json-number-caps` (`81acb44`): 785 checks, 0 failures.
+- `fix/range-body-length` (`0e3e653`): 797 checks, 0 failures.
+- `fix/playback-key-usable` (`6462113`): 802 checks, 0 failures.
+- `fix/hls-line-limit` (`10343f6`): 807 checks, 0 failures.
+- `fix/log-rotation` (`dd32b7f`): 815 checks, 0 failures.
+- `fix/hls-url-resolution` (`c793524`): 848 checks, 0 failures.
+- `fix/live-segment-identity` (`e198e31`): 870 checks, 0 failures.
+- `fix/api-url-join` (`66ac266`): 893 checks, 0 failures.
+- `fix/profile-card-base-safety` (`5145f91`): 898 checks, 0 failures.
+- `fix/nav-direction-guard` (`03bcb23`): 902 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
+- `fix/ellipsize-speedup` (`7201e94`): 908 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
+- `fix/settings-enum-assumption` (`4cc2f5a`): 957 checks, 0 failures; `clang --analyze` on `src/storage/settings.c` clean.
+- `fix/off-tv-playback-setting` (`24545fb`): 965 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
+- `fix/keyboard-both-screens` (`846cd46`): 965 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
+- `fix/player-status-footer` (`b6bb802`): 973 checks, 0 failures; `clang --analyze` on `src/ui/duration.c` clean.
+- `fix/dead-ui-helpers` (`7840302`): 973 checks, 0 failures.
+- `fix/ui-geometry-constants` (`d2dc129`): 978 checks, 0 failures; `clang --analyze` on `src/ui/layout.c` clean.
+- `fix/settings-save-validation` (`8ee17d1`): 993 checks, 0 failures; `clang --analyze` on `src/storage/settings.c` clean.
+
+The host checks cover pure logic and synthetic fixtures only. The player status
+and elapsed-clock paths are verified by the pure duration formatter and the
+cross-build; the SDL drawing call itself was not exercised on a console.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
