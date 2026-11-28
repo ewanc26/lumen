@@ -3,12 +3,17 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#define LUMEN_QUALITY_COUNT 4
+
 typedef enum {
    LUMEN_QUALITY_AUTO = 0,
    LUMEN_QUALITY_480P,
    LUMEN_QUALITY_720P,
    LUMEN_QUALITY_SOURCE,
 } lumen_quality;
+
+_Static_assert(LUMEN_QUALITY_SOURCE == LUMEN_QUALITY_COUNT - 1,
+               "quality wrap assumes a contiguous enum");
 
 typedef struct {
    lumen_quality quality;
@@ -21,6 +26,9 @@ typedef struct {
 } lumen_settings;
 
 void lumen_settings_defaults(lumen_settings *settings);
+/* Wrap one step through the contiguous quality enum. Invalid current values
+ * return AUTO; zero direction keeps the value. */
+lumen_quality lumen_quality_step(lumen_quality quality, int direction);
 /* Settings files use the canonical 0/1 values written by lumen_settings_save.
  * Anything else is rejected rather than silently coerced to false. */
 bool lumen_settings_parse_bool(const char *text, bool *out);
