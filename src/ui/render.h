@@ -62,4 +62,3 @@ bool lumen_render_measure_text(lumen_render *render, lumen_font_id font,
                                const char *text, int *w, int *h);
 void lumen_draw_tile(lumen_render *render, const SDL_Rect *rect, bool focused);
 void lumen_draw_hints(lumen_render *render, const char *left, const char *right);
-SDL_Rect lumen_tap_rect(const lumen_metrics *metrics, int row);

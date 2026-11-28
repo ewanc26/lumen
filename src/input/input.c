@@ -170,12 +170,3 @@ lumen_input_handle_event(lumen_input *input, const SDL_Event *event)
    }
 }
 
-bool
-lumen_input_tapped(const lumen_input *input, const SDL_Rect *rect)
-{
-   if (!input || !rect || !input->touch_ended || input->touch_dragged) {
-      return false;
-   }
-   return input->touch_x >= rect->x && input->touch_x < rect->x + rect->w &&
-          input->touch_y >= rect->y && input->touch_y < rect->y + rect->h;
-}

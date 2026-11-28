@@ -1329,17 +1329,6 @@ lumen_player_elapsed_ms(const lumen_player *player)
     return elapsed;
 }
 
-bool
-lumen_player_has_video(const lumen_player *player)
-{
-    if (!player || !player->mutex) {
-        return false;
-    }
-    SDL_LockMutex(player->mutex);
-    bool ready = player->display_width > 0 && player->display_pixels != NULL;
-    SDL_UnlockMutex(player->mutex);
-    return ready;
-}
 
 bool
 lumen_player_finished(const lumen_player *player)

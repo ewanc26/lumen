@@ -377,10 +377,3 @@ lumen_draw_hints(lumen_render *r, const char *left, const char *right)
    }
 }
 
-SDL_Rect
-lumen_tap_rect(const lumen_metrics *metrics, int row)
-{
-   SDL_Rect r = {metrics->margin, metrics->margin + row * 132,
-                 metrics->width - metrics->margin * 2, 112};
-   return r;
-}
