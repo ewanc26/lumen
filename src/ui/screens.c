@@ -412,8 +412,11 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       }
       return;
    }
-   if (app->tab == LUMEN_TAB_SETTINGS && input->pressed[LUMEN_BTN_LEFT]) {
-      change_setting(app, app->focus[app->tab], -1);
+   if (app->tab == LUMEN_TAB_SETTINGS &&
+       (input->pressed[LUMEN_BTN_LEFT] || input->pressed[LUMEN_BTN_RIGHT]) &&
+       lumen_layout_settings_adjustable(app->focus[app->tab])) {
+      int direction = input->pressed[LUMEN_BTN_LEFT] ? -1 : 1;
+      change_setting(app, app->focus[app->tab], direction);
       return;
    }
    if (input->pressed[LUMEN_BTN_CONFIRM] && count > 0) {
@@ -935,6 +938,8 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
    if (app->tab != LUMEN_TAB_PLAYER) {
       draw_status(app, render, surface);
       const char *right = surface == LUMEN_SURFACE_TV ? "Lumen • unofficial viewer" : "A select";
-      lumen_draw_hints(render, "D-pad move  A open  B back", right);
+      const char *left = app->tab == LUMEN_TAB_SETTINGS ? "D-pad move  A change  B back"
+                                                        : "D-pad move  A open  B back";
+      lumen_draw_hints(render, left, right);
    }
 }

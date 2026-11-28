@@ -41,5 +41,10 @@ semantic version tags.
   longer cover its buttons.
 - Creator list taps on the GamePad line up with the drawn rows below the search field.
 - The player no longer advertises touch controls that are not implemented.
+- GamePad touch coordinates are clamped to the DRC screen before hit-testing, so an
+  out-of-range SDL finger coordinate cannot select a control.
+- Settings Left/Right adjust only value rows; Right now increases values, and action
+  rows such as Exit require A.
+- Short thumbnail-initials buffers can no longer be overrun by a two-letter label.
 - Leaving playback through Settings or a section switch stops and releases the player
   instead of leaving a paused session behind.
