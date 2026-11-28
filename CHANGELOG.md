@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Configured API base URLs with userinfo, queries or fragments are rejected, and the startup log no longer writes the full URL.
 - Malformed numeric settings values are rejected instead of being silently coerced to zero.
 - Long dynamic list headers, including selected creator handles, are clipped to the screen instead of running over the first card.
 - Reopening the creator keyboard now starts at the first character instead of the previous Close button, so the next A press inserts rather than closing it again.

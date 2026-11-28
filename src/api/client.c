@@ -51,7 +51,8 @@ fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
 wf_status
 lumen_api_init(lumen_api *api, const char *base_url, const char *ca_path, long timeout_ms)
 {
-   if (!api || !base_url || !ca_path) {
+   if (!api || !base_url || !ca_path ||
+       !lumen_api_base_url_is_safe(base_url, 512)) {
       return WF_ERR_INVALID_ARG;
    }
    memset(api, 0, sizeof(*api));
@@ -79,7 +80,9 @@ lumen_api_init(lumen_api *api, const char *base_url, const char *ca_path, long t
    }
 
    api->ready = true;
-   LUMEN_LOGI("Stream.place API client ready for %s", base_url);
+   /* Never write the configured URL to the log: a user could place
+    * credentials or a token in it, and logs are appended on-device. */
+   LUMEN_LOGI("Stream.place API client ready");
    return WF_OK;
 }
 

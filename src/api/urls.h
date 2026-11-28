@@ -8,6 +8,12 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* Validate a configured API base before it reaches the client or the log.
+ * Requires HTTPS, a non-empty authority, and no userinfo, query, fragment,
+ * whitespace or control characters. A path is allowed. `max_len` includes the
+ * terminating NUL. */
+bool lumen_api_base_url_is_safe(const char *url, size_t max_len);
+
 /* Build the documented anonymous getProfileCard URL for a handle or DID.
  * Refuses a non-HTTPS base, an empty id, or an output buffer that is too small.
  * The id is percent-encoded so it is safe as a query value. */

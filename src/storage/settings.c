@@ -1,4 +1,5 @@
 #include "storage/settings.h"
+#include "api/urls.h"
 
 #include <errno.h>
 #include <limits.h>
@@ -126,7 +127,7 @@ lumen_settings_load(const char *path, lumen_settings *s)
       } else if (strcmp(key, "off_tv_playback") == 0) {
          s->off_tv_playback = strcmp(val, "1") == 0;
       } else if (strcmp(key, "api_base") == 0) {
-         if (strncmp(val, "https://", 8) != 0 || strlen(val) >= sizeof(s->api_base)) {
+         if (!lumen_api_base_url_is_safe(val, sizeof(s->api_base))) {
             ok = false;
             break;
          }

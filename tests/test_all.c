@@ -283,6 +283,8 @@ test_settings(void)
       "version=1\ntext_scale=1x\n",
       "version=1\ntimeout_ms=30000junk\n",
       "version=1\nvolume=\n",
+      "version=1\napi_base=https://user:pass@stream.place\n",
+      "version=1\napi_base=https://stream.place?token=abc\n",
    };
    for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
       f = fopen(path, "w");
@@ -361,6 +363,28 @@ test_video_paging(void)
    CHECK(dst.cursor[0] == '\0');
    CHECK(lumen_video_list_append(NULL, &page) == 0);
    CHECK(lumen_video_list_append(&dst, NULL) == 0);
+}
+
+/* Synthetic URL fixtures only; no live endpoint is contacted. */
+static void
+test_api_base_url_safety(void)
+{
+    char buf[192];
+
+    CHECK(lumen_api_base_url_is_safe("https://stream.place", sizeof(buf)));
+    CHECK(lumen_api_base_url_is_safe("https://example.invalid/base/path", sizeof(buf)));
+    CHECK(lumen_api_base_url_is_safe("https://stream.place:8443", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("http://stream.place", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://user:pass@stream.place", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place?token=abc", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place/#token", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place/a b", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place/a\tb", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place\\evil", sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place", 8));
+    CHECK(!lumen_api_base_url_is_safe(NULL, sizeof(buf)));
+    CHECK(!lumen_api_base_url_is_safe("https://stream.place", 0));
 }
 
 /* Synthetic creator fixtures only; these URLs use example.invalid or the
@@ -650,6 +674,7 @@ main(void)
    test_video_paging();
    test_image_limits();
    test_refresh_backoff();
+   test_api_base_url_safety();
    test_profile_card_urls();
    test_ui_layout();
 

@@ -14,6 +14,35 @@ is_unreserved(unsigned char c)
 static const char HEX[] = "0123456789ABCDEF";
 
 bool
+lumen_api_base_url_is_safe(const char *url, size_t max_len)
+{
+    if (!url || max_len == 0) {
+        return false;
+    }
+    size_t len = strlen(url);
+    if (len < 9 || len >= max_len || strncmp(url, "https://", 8) != 0) {
+        return false;
+    }
+
+    const char *authority = url + 8;
+    const char *end = authority;
+    while (*end && *end != '/' && *end != '?' && *end != '#') {
+        end++;
+    }
+    if (end == authority || *end == '?' || *end == '#') {
+        return false;
+    }
+
+    for (const unsigned char *p = (const unsigned char *) url; *p; p++) {
+        unsigned char c = *p;
+        if (c <= 0x20 || c == 0x7f || c == '?' || c == '#' || c == '@' || c == '\\') {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool
 lumen_api_profile_card_url(const char *base_url, const char *id, char *out,
                            size_t out_size)
 {
