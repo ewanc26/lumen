@@ -2,8 +2,19 @@
 
 TOPDIR ?= $(CURDIR)
 
-HOST_ONLY_GOALS := test clean cacert buildinfo
+HOST_ONLY_GOALS := test clean cacert buildinfo setup setup-host
 REQUESTED_GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)
+
+# `make setup` prepares the pinned dependency checkouts on any host. With
+# devkitPro configured it also builds the Wii U libraries; without it, only the
+# source needed by `make test` is checked out and verified.
+ifeq ($(strip $(DEVKITPRO)),)
+SETUP_ARGS := --check-only
+else ifeq ($(strip $(DEVKITPPC)),)
+SETUP_ARGS := --check-only
+else
+SETUP_ARGS :=
+endif
 ifneq ($(filter-out $(HOST_ONLY_GOALS),$(REQUESTED_GOALS)),)
 ifeq ($(strip $(DEVKITPRO)),)
 $(error Please set DEVKITPRO (for example export DEVKITPRO=/opt/devkitpro))
@@ -134,7 +145,7 @@ export APP_NAME
 export APP_SHORTNAME := $(APP_SHORT_NAME)
 export APP_AUTHOR
 
-PHONY := all clean bundle buildinfo test run cacert setup
+PHONY := all clean bundle buildinfo test run cacert setup setup-host
 .PHONY: $(PHONY)
 all: $(BUILD)
 
@@ -166,8 +177,12 @@ cacert:
 	@./tools/update-cacert.sh
 
 setup:
-	@./tools/setup-wolfram.sh
-	@./tools/setup-ffmpeg.sh
+	@./tools/setup-wolfram.sh $(SETUP_ARGS)
+	@./tools/setup-ffmpeg.sh $(SETUP_ARGS)
+
+setup-host:
+	@./tools/setup-wolfram.sh --check-only
+	@./tools/setup-ffmpeg.sh --check-only
 
 bundle: all
 	@mkdir -p dist/wiiu/apps/$(TARGET)

@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- `make setup` now checks out and verifies pinned sources without devkitPro; `make setup-host` is available explicitly, and full Wii U library builds still run when the toolchain is configured.
 - Build now produces `lumen.rpx` and `lumen.wuhb` from pinned Wolfram and FFmpeg-wiiu
   checkouts and refuses a wrong or dirty dependency revision.
 - The GamePad playback setting now reports that video is shown on both screens.
