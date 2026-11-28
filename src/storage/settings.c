@@ -26,6 +26,23 @@ parse_number(const char *text, long min, long max, long *out)
    return true;
 }
 
+bool
+lumen_settings_parse_bool(const char *text, bool *out)
+{
+   if (!text || !out) {
+      return false;
+   }
+   if (strcmp(text, "0") == 0) {
+      *out = false;
+      return true;
+   }
+   if (strcmp(text, "1") == 0) {
+      *out = true;
+      return true;
+   }
+   return false;
+}
+
 void
 lumen_settings_defaults(lumen_settings *s)
 {
@@ -123,9 +140,19 @@ lumen_settings_load(const char *path, lumen_settings *s)
          }
          s->timeout_ms = number;
       } else if (strcmp(key, "load_thumbnails") == 0) {
-         s->load_thumbnails = strcmp(val, "1") == 0;
+         bool value = false;
+         if (!lumen_settings_parse_bool(val, &value)) {
+            ok = false;
+            break;
+         }
+         s->load_thumbnails = value;
       } else if (strcmp(key, "off_tv_playback") == 0) {
-         s->off_tv_playback = strcmp(val, "1") == 0;
+         bool value = false;
+         if (!lumen_settings_parse_bool(val, &value)) {
+            ok = false;
+            break;
+         }
+         s->off_tv_playback = value;
       } else if (strcmp(key, "api_base") == 0) {
          if (!lumen_api_base_url_is_safe(val, sizeof(s->api_base))) {
             ok = false;

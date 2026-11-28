@@ -344,6 +344,20 @@ test_media_playlist(void)
 static void
 test_settings(void)
 {
+   bool value = true;
+   CHECK(lumen_settings_parse_bool("0", &value) && !value);
+   CHECK(lumen_settings_parse_bool("1", &value) && value);
+   value = true;
+   CHECK(!lumen_settings_parse_bool("2", &value) && value);
+   CHECK(!lumen_settings_parse_bool("true", &value) && value);
+   CHECK(!lumen_settings_parse_bool("false", &value) && value);
+   CHECK(!lumen_settings_parse_bool("01", &value) && value);
+   CHECK(!lumen_settings_parse_bool("", &value) && value);
+   CHECK(!lumen_settings_parse_bool(" 1", &value) && value);
+   CHECK(!lumen_settings_parse_bool("1 ", &value) && value);
+   CHECK(!lumen_settings_parse_bool(NULL, &value) && value);
+   CHECK(!lumen_settings_parse_bool("1", NULL));
+
    char path[] = "/tmp/lumen-settings-test-XXXXXX";
    int fd = mkstemp(path);
    CHECK(fd >= 0);
@@ -358,6 +372,7 @@ test_settings(void)
    saved.volume = 42;
    saved.timeout_ms = 45000;
    saved.load_thumbnails = false;
+   saved.off_tv_playback = true;
    CHECK(lumen_settings_save(path, &saved));
 
    lumen_settings loaded;
@@ -366,6 +381,7 @@ test_settings(void)
    CHECK(loaded.volume == 42);
    CHECK(loaded.timeout_ms == 45000);
    CHECK(!loaded.load_thumbnails);
+   CHECK(loaded.off_tv_playback);
    CHECK_STR(loaded.api_base, "https://stream.place");
 
    FILE *f = fopen(path, "w");
@@ -385,6 +401,10 @@ test_settings(void)
       "version=1\ntext_scale=1x\n",
       "version=1\ntimeout_ms=30000junk\n",
       "version=1\nvolume=\n",
+      "version=1\nload_thumbnails=2\n",
+      "version=1\nload_thumbnails=true\n",
+      "version=1\noff_tv_playback=\n",
+      "version=1\noff_tv_playback=01\n",
       "version=1\napi_base=https://user:pass@stream.place\n",
       "version=1\napi_base=https://stream.place?token=abc\n",
    };
