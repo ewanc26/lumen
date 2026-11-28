@@ -8,6 +8,7 @@
 
 #include "app/app.h"
 #include "api/client.h"
+#include "input/controllers.h"
 #include "input/input.h"
 #include "storage/settings.h"
 #include "ui/render.h"
@@ -70,6 +71,7 @@ shutdown_all(lumen_context *ctx)
       ctx->ttf_up = false;
    }
    if (ctx->sdl_up) {
+      lumen_controllers_close_all();
       SDL_Quit();
       ctx->sdl_up = false;
    }
@@ -104,6 +106,7 @@ startup(lumen_context *ctx)
       return false;
    }
    ctx->sdl_up = true;
+   lumen_controllers_open_connected();
 
    if (TTF_Init() < 0) {
       LUMEN_LOGE("TTF_Init failed: %s", TTF_GetError());
@@ -164,6 +167,10 @@ pump_events(lumen_context *ctx)
 {
    SDL_Event event;
    while (SDL_PollEvent(&event)) {
+      if (lumen_controllers_handle_event(&event)) {
+         LUMEN_LOGI("controller removed — clearing held input");
+         lumen_input_reset(&ctx->input);
+      }
       switch (event.type) {
          case SDL_QUIT:
             LUMEN_LOGI("SDL_QUIT received — returning to the Wii U Menu");
