@@ -481,6 +481,31 @@ lumen_layout_initials(const char *label, char *out, size_t out_size)
     }
 }
 
+/* Labels are capped at 160 bytes by the renderer; 256 keeps the boundary list
+ * on the stack with headroom. Longer callers use the original bounded scan. */
+#define ELLIPSIZE_BOUNDARY_MAX 256
+
+static bool
+ellipsize_at(const char *text, size_t prefix_len, int max_width,
+             lumen_ui_measure_fn measure, void *ctx, char *out)
+{
+    memcpy(out, text, prefix_len);
+    memcpy(out + prefix_len, ELLIPSIS, sizeof(ELLIPSIS));
+    int width = 0;
+    return measure(ctx, out, &width) && width <= max_width;
+}
+
+static bool
+ellipsize_only(int max_width, lumen_ui_measure_fn measure, void *ctx, char *out)
+{
+    memcpy(out, ELLIPSIS, sizeof(ELLIPSIS));
+    int width = 0;
+    if (!measure(ctx, out, &width) || width > max_width) {
+        out[0] = '\0';
+    }
+    return true;
+}
+
 bool
 lumen_layout_ellipsize(const char *text, int max_width, lumen_ui_measure_fn measure,
                        void *measure_ctx, char *out, size_t out_size)
@@ -508,24 +533,64 @@ lumen_layout_ellipsize(const char *text, int max_width, lumen_ui_measure_fn meas
     if (len > room) {
         len = room;
     }
+
+    /* Collect every valid UTF-8 boundary once. Prefix widths are assumed
+     * monotonic; the final probe plus one backoff step contains the cost of a
+     * small measurement anomaly. */
+    size_t boundaries[ELLIPSIZE_BOUNDARY_MAX];
+    size_t count = 1;
+    size_t offset = 0;
+    boundaries[0] = 0;
+    bool too_many = false;
+    while (offset < len) {
+        if (count == ELLIPSIZE_BOUNDARY_MAX) {
+            too_many = true;
+            break;
+        }
+        size_t step = codepoint_at(text + offset, len - offset);
+        if (step == 0) {
+            break;
+        }
+        offset += step;
+        boundaries[count++] = offset;
+    }
+
+    if (!too_many) {
+        size_t lo = 0;
+        size_t hi = count - 1;
+        while (lo < hi) {
+            size_t mid = lo + (hi - lo + 1) / 2;
+            if (ellipsize_at(text, boundaries[mid], max_width, measure,
+                             measure_ctx, out)) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        if (!ellipsize_at(text, boundaries[lo], max_width, measure,
+                          measure_ctx, out)) {
+            if (lo > 0 &&
+                ellipsize_at(text, boundaries[lo - 1], max_width, measure,
+                             measure_ctx, out)) {
+                lo--;
+            } else {
+                return ellipsize_only(max_width, measure, measure_ctx, out);
+            }
+        }
+        memcpy(out, text, boundaries[lo]);
+        memcpy(out + boundaries[lo], ELLIPSIS, sizeof(ELLIPSIS));
+        return true;
+    }
+
     while (len > 0) {
         len = trim_utf8(text, len);
         if (len == 0) {
             break;
         }
-        memcpy(out, text, len);
-        memcpy(out + len, ELLIPSIS, sizeof(ELLIPSIS));
-        width = 0;
-        if (measure(measure_ctx, out, &width) && width <= max_width) {
+        if (ellipsize_at(text, len, max_width, measure, measure_ctx, out)) {
             return true;
         }
         len--;
     }
-
-    memcpy(out, ELLIPSIS, sizeof(ELLIPSIS));
-    width = 0;
-    if (!measure(measure_ctx, out, &width) || width > max_width) {
-        out[0] = '\0';
-    }
-    return true;
+    return ellipsize_only(max_width, measure, measure_ctx, out);
 }

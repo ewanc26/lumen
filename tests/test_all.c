@@ -866,6 +866,56 @@ measure_chars(void *ctx, const char *text, int *width)
     return true;
 }
 
+typedef struct {
+    int unit;
+    int calls;
+} counting_measure;
+
+static bool
+measure_counted(void *ctx, const char *text, int *width)
+{
+    counting_measure *state = ctx;
+    if (!state || !text || !width) return false;
+    state->calls++;
+    return measure_chars(&state->unit, text, width);
+}
+
+/* Deliberately non-monotonic: only a four-codepoint prefix + ellipsis fits. */
+static bool
+measure_spiky(void *ctx, const char *text, int *width)
+{
+    counting_measure *state = ctx;
+    if (!measure_counted(ctx, text, width)) return false;
+    int count = *width / state->unit;
+    *width = count == 4 ? state->unit : state->unit * 100;
+    return true;
+}
+
+static void
+test_ellipsize_measure_calls(void)
+{
+    char text[161];
+    char out[160];
+    char expected[160];
+    memset(text, 'a', sizeof(text) - 1);
+    text[sizeof(text) - 1] = '\0';
+    memset(expected, 'a', 79);
+    memcpy(expected + 79, "\xE2\x80\xA6", 3);
+    expected[82] = '\0';
+
+    counting_measure counted = {10, 0};
+    CHECK(lumen_layout_ellipsize(text, 805, measure_counted, &counted,
+                                 out, sizeof(out)));
+    CHECK_STR(out, expected);
+    CHECK(counted.calls <= 10);
+
+    counting_measure spiky = {10, 0};
+    CHECK(lumen_layout_ellipsize(text, 40, measure_spiky, &spiky,
+                                 out, sizeof(out)));
+    CHECK(out[0] == '\0');
+    CHECK(spiky.calls <= 10);
+}
+
 static void
 test_nav_direction(void)
 {
@@ -1792,6 +1842,7 @@ main(void)
    test_api_base_url_safety();
    test_api_url_join();
    test_profile_card_urls();
+   test_ellipsize_measure_calls();
    test_nav_direction();
    test_ui_layout();
    test_text_cache_policy();
