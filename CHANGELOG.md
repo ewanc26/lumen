@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Implicit `EXT-X-BYTERANGE` values are no longer recomputed during download, so a normal segment between ranges cannot redirect the next fetch to the wrong resource.
 - TV status messages no longer cover the sidebar hint lines.
 - Failed live and video refreshes now use the ten-second retry path instead of waiting a full refresh interval.
 - Deleting a creator query down to empty now removes the previous results instead of leaving them on screen.
