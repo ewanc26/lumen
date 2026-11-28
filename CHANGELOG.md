@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- Test records now mention canonical boolean settings validation in the host-check summary.
 - Repository guidelines now point to the implemented `src/api/` and `src/playback/` directories.
 - `make bundle` now reports that it created an entropy seed only when it actually does, instead of claiming to refresh an existing seed.
 - Research notes now point to the implemented `src/api/` client instead of the obsolete `src/streamplace/` path.
