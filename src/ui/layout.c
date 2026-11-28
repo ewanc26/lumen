@@ -282,6 +282,14 @@ lumen_layout_kb_action_at(int x, int y)
     return -1;
 }
 
+void
+lumen_layout_kb_reset(int *page, int *row, int *col)
+{
+    if (page) *page = 0;
+    if (row) *row = 0;
+    if (col) *col = 0;
+}
+
 static size_t
 next_initial(const char *label, size_t from, size_t len)
 {

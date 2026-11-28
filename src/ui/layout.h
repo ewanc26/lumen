@@ -97,6 +97,7 @@ lumen_ui_rect lumen_layout_kb_key_rect(int row, int col);
 int lumen_layout_kb_key_at(int x, int y, int *row, int *col);
 lumen_ui_rect lumen_layout_kb_action_rect(int index);
 int lumen_layout_kb_action_at(int x, int y);
+void lumen_layout_kb_reset(int *page, int *row, int *col);
 
 void lumen_layout_initials(const char *label, char *out, size_t out_size);
 bool lumen_layout_ellipsize(const char *text, int max_width,
