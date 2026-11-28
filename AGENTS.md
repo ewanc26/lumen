@@ -10,7 +10,7 @@ Lumen is an unofficial, community-developed Stream.place viewing client for the 
 - Prefer working functionality over mockups. Keep the app buildable at every step.
 - Use Wolfram through its public headers and pinned revision in `wolfram.ref`. Run `./tools/setup-wolfram.sh --check-only` before relying on it. Do not build against a dirty Wolfram checkout.
 - Do not duplicate Wolfram's HTTP/TLS, JSON, image, validation, retry or error-status functionality inside Lumen.
-- Stream.place-specific API logic belongs in `src/streamplace/`; playback in `src/media/`; UI, input and persistence remain separate.
+- Stream.place-specific API logic belongs in `src/api/`; playback in `src/playback/`; UI, input and persistence remain separate.
 - Cobalt is a reference for Wii U architecture and conventions, not a runtime dependency. Do not copy large blocks of its implementation.
 - Keep SDL2 owning ProcUI. Do not call `ProcUIInit`/`ProcUIProcessMessages`; do not double-initialise `nn::ac`.
 - HTTPS verification stays enabled. Never set `CURLOPT_SSL_VERIFYPEER=0` or equivalent. Bundle and refresh CA certificates.
