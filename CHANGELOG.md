@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Repeated thumbnail decode failures now grow the retry backoff; a successful fetch no longer clears the failure count before decoding finishes.
 - Full thumbnail caches now reuse the least recently used successful image, so later creator/VOD thumbnails no longer stay blank when every slot is occupied.
 - Implicit `EXT-X-BYTERANGE` values are no longer recomputed during download, so a normal segment between ranges cannot redirect the next fetch to the wrong resource.
 - TV status messages no longer cover the sidebar hint lines.
