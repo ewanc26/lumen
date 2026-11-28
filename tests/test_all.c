@@ -5,6 +5,7 @@
 #include "api/parse.h"
 #include "app/refresh.h"
 #include "api/urls.h"
+#include "input/input_state.h"
 #include "net/image_limits.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
@@ -659,6 +660,37 @@ test_refresh_backoff(void)
     CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50 + retry, refresh, retry));
 }
 
+/* Focus transitions are represented without SDL so the reset is host-testable. */
+static void
+test_input_reset(void)
+{
+   lumen_input input;
+
+   lumen_input_init(&input);
+   memset(&input, 0xA5, sizeof(input));
+   input.quit_requested = true;
+   lumen_input_reset(&input);
+
+   for (int i = 0; i < LUMEN_BTN_COUNT; i++) {
+      CHECK(!input.held[i]);
+      CHECK(!input.pressed[i]);
+      CHECK(input.next_repeat[i] == 0);
+   }
+   CHECK(!input.touch_down);
+   CHECK(!input.touch_ended);
+   CHECK(!input.touch_dragged);
+   CHECK(input.touch_x == 0);
+   CHECK(input.touch_y == 0);
+   CHECK(input.touch_start_x == 0);
+   CHECK(input.touch_start_y == 0);
+   CHECK(input.quit_requested);
+
+   lumen_input_init(&input);
+   CHECK(!input.quit_requested);
+
+   lumen_input_reset(NULL);
+}
+
 int
 main(void)
 {
@@ -674,6 +706,7 @@ main(void)
    test_video_paging();
    test_image_limits();
    test_refresh_backoff();
+   test_input_reset();
    test_api_base_url_safety();
    test_profile_card_urls();
    test_ui_layout();

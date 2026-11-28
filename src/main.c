@@ -171,10 +171,12 @@ pump_events(lumen_context *ctx)
             break;
          case SDL_APP_WILLENTERBACKGROUND:
             LUMEN_LOGI("entering background");
+            lumen_input_reset(&ctx->input);
             ctx->foreground = false;
             break;
          case SDL_APP_DIDENTERFOREGROUND:
             LUMEN_LOGI("returned to foreground");
+            lumen_input_reset(&ctx->input);
             ctx->foreground = true;
             if (ctx->app) lumen_app_flush_textures(ctx->app);
             break;

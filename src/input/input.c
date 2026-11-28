@@ -9,14 +9,6 @@
 #define TAP_SLOP 18
 
 void
-lumen_input_init(lumen_input *input)
-{
-   if (input) {
-      memset(input, 0, sizeof(*input));
-   }
-}
-
-void
 lumen_input_begin_frame(lumen_input *input, uint32_t now_ms)
 {
    if (!input) {
