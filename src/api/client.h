@@ -19,6 +19,10 @@ wf_status lumen_api_init(lumen_api *api, const char *base_url, const char *ca_pa
                          long timeout_ms);
 void lumen_api_shutdown(lumen_api *api);
 
+/* Apply a new overall request deadline to the live client. Takes effect on the
+ * next request; the Settings screen clamps the stored value before calling it. */
+void lumen_api_set_timeout(lumen_api *api, long timeout_ms);
+
 /* Copy of the configured HTTPS base URL, for resolving relative HLS URIs. */
 wf_status lumen_api_base_url(lumen_api *api, char *out, size_t out_size);
 
