@@ -1,5 +1,6 @@
 #include "api/parse.h"
 #include "api/number_limits.h"
+#include "api/urls.h"
 
 #include <cJSON.h>
 #include <stdio.h>
@@ -29,15 +30,16 @@ copy_author(const cJSON *obj, char *did, size_t did_size, char *handle, size_t h
 }
 
 static void
-copy_thumb(const cJSON *record, char *out, size_t out_size)
+copy_thumb(const cJSON *record, const char *did, char *out, size_t out_size)
 {
    const cJSON *thumb = record ? cJSON_GetObjectItemCaseSensitive(record, "thumb") : NULL;
    const cJSON *ref = thumb ? cJSON_GetObjectItemCaseSensitive(thumb, "ref") : NULL;
    const cJSON *link = ref ? cJSON_GetObjectItemCaseSensitive(ref, "$link") : NULL;
    const cJSON *cid = thumb ? cJSON_GetObjectItemCaseSensitive(thumb, "cid") : NULL;
    const cJSON *value = cJSON_IsString(link) ? link : cid;
-   if (value != NULL && cJSON_IsString(value) && value->valuestring) {
-      snprintf(out, out_size, "https://cdn.stream.place/thumb/%s", value->valuestring);
+   if (value == NULL || !cJSON_IsString(value) || !value->valuestring ||
+       !lumen_video_thumbnail_url(did, value->valuestring, out, out_size)) {
+      out[0] = '\0';
    }
 }
 
@@ -85,8 +87,8 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
       copy_str(record, "title", s->title, sizeof(s->title));
       if (cJSON_IsObject(record)) {
          copy_str(record, "createdAt", s->started_at, sizeof(s->started_at));
-         copy_thumb(record, s->thumbnail, sizeof(s->thumbnail));
       }
+      /* Live thumbnails come from the snapshot route, not the record blob. */
       const cJSON *vc = cJSON_GetObjectItemCaseSensitive(item, "viewerCount");
       s->viewer_count = (int) number_u64(vc, "count", LUMEN_JSON_COUNT_MAX);
       s->live = true;
@@ -132,7 +134,7 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
          copy_str(record, "createdAt", v->created_at, sizeof(v->created_at));
          v->duration_ms =
              number_u64(record, "durationMs", LUMEN_JSON_DURATION_MS_MAX);
-         copy_thumb(record, v->thumbnail, sizeof(v->thumbnail));
+         copy_thumb(record, v->creator_did, v->thumbnail, sizeof(v->thumbnail));
       }
       const cJSON *counts = cJSON_GetObjectItemCaseSensitive(item, "viewCounts");
       v->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
@@ -189,10 +191,12 @@ lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
       return 0;
    }
    const cJSON *record = cJSON_GetObjectItemCaseSensitive(root, "record");
+   const cJSON *author = cJSON_GetObjectItemCaseSensitive(root, "author");
+   copy_str(author, "did", out->creator_did, sizeof(out->creator_did));
    copy_str(record, "title", out->title, sizeof(out->title));
    copy_str(record, "createdAt", out->created_at, sizeof(out->created_at));
    out->duration_ms = number_u64(record, "durationMs", LUMEN_JSON_DURATION_MS_MAX);
-   copy_thumb(record, out->thumbnail, sizeof(out->thumbnail));
+   copy_thumb(record, out->creator_did, out->thumbnail, sizeof(out->thumbnail));
    cJSON_Delete(root);
    return out->title[0] != '\0';
 }

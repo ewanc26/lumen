@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define API_MAX_RESPONSE (2u * 1024u * 1024u)
 #define PLAYLIST_MAX_BYTES (256u * 1024u)
@@ -172,7 +173,20 @@ lumen_api_get_live(lumen_api *api, lumen_stream_list *out)
    }
    int ok = lumen_parse_live_users(body, len, out);
    free(body);
-   return ok ? WF_OK : WF_ERR_PARSE;
+   if (!ok) {
+      return WF_ERR_PARSE;
+   }
+
+   /* Upstream cards request the live snapshot through the API base and add a
+    * two-minute cache-busting bucket. The route is source-verified; whether the
+    * Wii U can fetch it is not asserted here. */
+   time_t now = time(NULL);
+   uint64_t bucket = now > 0 ? (uint64_t) now / 120 : 0;
+   char base[512];
+   if (lumen_api_base_url(api, base, sizeof(base)) == WF_OK) {
+      (void) lumen_api_use_live_thumbnails(out, base, bucket);
+   }
+   return WF_OK;
 }
 
 wf_status
@@ -235,9 +249,9 @@ lumen_api_search_creators(lumen_api *api, const char *query, lumen_creator_list 
       return WF_ERR_PARSE;
    }
 
-   /* Typeahead actors rarely carry a fetchable avatar URL, and the frontend's
-    * thumbnail host does not resolve. Use the documented profile-card endpoint
-    * for creator cards instead; video and live thumbnails remain unavailable. */
+   /* Typeahead actors rarely carry a fetchable avatar URL. Use the documented
+    * profile-card endpoint for creator cards; VOD and live cards use the image
+    * sources applied by the parsers and get_live(). */
    char base[512];
    if (lumen_api_base_url(api, base, sizeof(base)) == WF_OK) {
       (void) lumen_api_use_profile_cards(out, base);

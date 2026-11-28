@@ -51,6 +51,7 @@ semantic version tags.
 
 - "Load more" no longer suspends Videos refresh: a fresh first page is merged in with dedupe, keeping the extra pages and paging cursor instead of requiring a restart to see new uploads.
 - An expired-token `403` on a signed media URL now triggers a bounded playlist refetch and resumes from the same blob instead of failing playback; dedupe now ignores changing VOD tokens while keeping `cid`/`did` distinctions.
+- Thumbnails no longer point at the dead `cdn.stream.place` host: VOD cards use the upstream Bluesky image-CDN pattern with the author DID and blob link, and live cards use the upstream `/api/playback/<user>/stream.jpg` pattern with a two-minute cache-busting bucket. Both URL shapes are source-derived and still unverified on an emulator or console.
 - Player status and a bounded elapsed clock now stay visible in the footer once video frames are flowing; finished playback reports a message before returning to the previous tab.
 - The creator keyboard now appears on both screens, so a TV-opened keyboard is visible and keeps its own hints instead of hiding generic hints.
 - Conflicting navigation buttons now cancel instead of applying two moves in one frame; the on-screen keyboard also turns its page only once when R and Y are both held.
