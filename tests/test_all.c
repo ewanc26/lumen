@@ -273,6 +273,42 @@ test_bad_playlists(void)
                           &playlist));
 }
 
+/* Synthetic paging fixtures only: no live Stream.place data is used here. */
+static void
+test_video_paging(void)
+{
+   static lumen_video_list dst;
+   static lumen_video_list page;
+
+   lumen_video_list_clear(&dst);
+   snprintf(dst.cursor, sizeof(dst.cursor), "%s", "synthetic-cursor-0");
+   dst.count = LUMEN_MAX_VIDEOS - 2;
+
+   lumen_video_list_clear(&page);
+   page.count = 3;
+   snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-cursor-1");
+
+   /* A page larger than the remaining room is cut at LUMEN_MAX_VIDEOS. */
+   CHECK(lumen_video_list_append(&dst, &page) == 2);
+   CHECK(dst.count == LUMEN_MAX_VIDEOS);
+   CHECK_STR(dst.cursor, "synthetic-cursor-1");
+
+   /* With the list full, nothing is appended and paging stops. */
+   CHECK(lumen_video_list_append(&dst, &page) == 0);
+   CHECK(dst.count == LUMEN_MAX_VIDEOS);
+   CHECK(dst.cursor[0] == '\0');
+
+   /* An empty page ends paging instead of re-requesting the same cursor. */
+   lumen_video_list_clear(&dst);
+   snprintf(dst.cursor, sizeof(dst.cursor), "%s", "synthetic-cursor-0");
+   lumen_video_list_clear(&page);
+   snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-cursor-2");
+   CHECK(lumen_video_list_append(&dst, &page) == 0);
+   CHECK(dst.cursor[0] == '\0');
+   CHECK(lumen_video_list_append(NULL, &page) == 0);
+   CHECK(lumen_video_list_append(&dst, NULL) == 0);
+}
+
 int
 main(void)
 {
@@ -284,6 +320,7 @@ main(void)
    test_media_playlist();
    test_bad_playlists();
    test_settings();
+   test_video_paging();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

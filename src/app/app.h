@@ -82,5 +82,7 @@ void lumen_app_save_settings(lumen_app *app);
 void lumen_app_open_live(lumen_app *app, size_t index);
 void lumen_app_open_video(lumen_app *app, size_t index);
 void lumen_app_open_creator(lumen_app *app, size_t index);
+bool lumen_app_videos_more_available(const lumen_app *app);
+void lumen_app_load_more_videos(lumen_app *app);
 void lumen_app_refresh_health(lumen_app *app);
 const char *lumen_tab_label(lumen_tab tab);
