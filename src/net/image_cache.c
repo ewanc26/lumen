@@ -266,6 +266,10 @@ decode_bounded(lumen_image_cache *cache, const unsigned char *raw, size_t len,
     * source at WF_IMAGE_MAX_SOURCE_DIM. Decoding with SDL_image here would
     * allocate the full surface first, so a small hostile image could exhaust
     * the console's memory before the downscale ran. */
+   if (!out_w || !out_h) {
+      return NULL;
+   }
+
    wf_image_rgba image = {0};
    wf_status status = wf_image_decode_rgba(raw, len, cache->max_dimension, &image);
    if (status != WF_OK || !image.pixels || image.width <= 0 || image.height <= 0) {
@@ -281,11 +285,21 @@ decode_bounded(lumen_image_cache *cache, const unsigned char *raw, size_t len,
       SDL_DestroyTexture(texture);
       texture = NULL;
    }
+   /* wf_image_rgba_free clears the dimensions along with the pixels, so keep
+    * them before releasing the decoded buffer. */
+   int width = 0;
+   int height = 0;
+   bool have_dimensions =
+       lumen_image_snapshot_dimensions(image.width, image.height, &width, &height);
    wf_image_rgba_free(&image);
-   if (texture) {
-      *out_w = image.width;
-      *out_h = image.height;
+   if (!texture || !have_dimensions) {
+      if (texture) {
+         SDL_DestroyTexture(texture);
+      }
+      return NULL;
    }
+   *out_w = width;
+   *out_h = height;
    return texture;
 }
 

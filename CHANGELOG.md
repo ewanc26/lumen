@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- Decoded thumbnails keep their dimensions after Wolfram releases the pixel buffer, so cached images are no longer skipped as zero-sized and drawn blank.
 - GamePad creator-keyboard hints are no longer overwritten by the generic hint bar immediately after being drawn.
 - Settings files with malformed boolean values are rejected instead of silently treating every non-`1` value as false.
 - Repeated thumbnail decode failures now grow the retry backoff; a successful fetch no longer clears the failure count before decoding finishes.
