@@ -31,6 +31,15 @@
 #define LUMEN_UI_DRC_FOOTER 52
 #define LUMEN_UI_TAB_H 56
 #define LUMEN_UI_TAB_COUNT 5
+/* The global hint bar is drawn last on both screens. TV sidebar hints must end
+ * above it, with a caption-height gap so text is not overdrawn. */
+#define LUMEN_UI_HINT_BAR_H 44
+#define LUMEN_UI_HINT_TEXT_OFFSET 8
+#define LUMEN_UI_TV_SIDEBAR_HINT_ROWS 2
+#define LUMEN_UI_TV_SIDEBAR_HINT_ROW_H 24
+#define LUMEN_UI_TV_SIDEBAR_HINT_BOTTOM_GAP 8
+#define LUMEN_UI_TV_SIDEBAR_HINT_X 30
+#define LUMEN_UI_TV_SIDEBAR_HINT_W (LUMEN_UI_SIDEBAR_W - 60)
 /* Main-tab ids mirror lumen_tab in app.h. They live here so navigation can be
  * checked on the host without SDL. */
 #define LUMEN_NAV_DISCOVER 0
@@ -86,6 +95,8 @@ int lumen_layout_next_nav(int current, int previous, int direction);
 lumen_ui_rect lumen_layout_search_rect(bool tv);
 int lumen_layout_list_top(bool tv, bool creators);
 int lumen_layout_header_width(bool tv, int width);
+lumen_ui_rect lumen_layout_hint_bar(int width, int height);
+lumen_ui_rect lumen_layout_tv_sidebar_hint(int height, int row);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
 bool lumen_layout_settings_adjustable(int index);

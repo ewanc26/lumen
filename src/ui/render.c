@@ -1,4 +1,5 @@
 #include "ui/render.h"
+#include "ui/layout.h"
 #include "util/log.h"
 
 #include <stdio.h>
@@ -367,16 +368,18 @@ lumen_draw_hints(lumen_render *r, const char *left, const char *right)
       return;
    }
    const lumen_metrics *m = r->metrics;
-   SDL_Rect bar = {0, m->height - 44, m->width, 44};
+   lumen_ui_rect hint_bar = lumen_layout_hint_bar(m->width, m->height);
+   SDL_Rect bar = {hint_bar.x, hint_bar.y, hint_bar.w, hint_bar.h};
    lumen_fill_rect(r, &bar, (SDL_Color) {5, 8, 26, 220});
+   int text_y = hint_bar.y + LUMEN_UI_HINT_TEXT_OFFSET;
    if (left) {
-      lumen_draw_text(r, LUMEN_FONT_CAPTION, left, m->margin, m->height - 36, LUMEN_MUTED);
+      lumen_draw_text(r, LUMEN_FONT_CAPTION, left, m->margin, text_y, LUMEN_MUTED);
    }
    if (right) {
       int w = 0;
       lumen_measure_text(r, LUMEN_FONT_CAPTION, right, &w, NULL);
       lumen_draw_text(r, LUMEN_FONT_CAPTION, right, m->width - m->margin - w,
-                      m->height - 36, LUMEN_MUTED);
+                      text_y, LUMEN_MUTED);
    }
 }
 
