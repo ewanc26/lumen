@@ -2,39 +2,8 @@
 #include "ui/layout.h"
 
 #include <stdlib.h>
-#include <string.h>
 
-#define REPEAT_DELAY_MS 280
-#define REPEAT_RATE_MS 90
 #define TAP_SLOP 18
-
-void
-lumen_input_begin_frame(lumen_input *input, uint32_t now_ms)
-{
-   if (!input) {
-      return;
-   }
-   memset(input->pressed, 0, sizeof(input->pressed));
-   input->touch_ended = false;
-   (void) now_ms;
-}
-
-static void
-press(lumen_input *input, lumen_button button, uint32_t now_ms)
-{
-   if (!input->held[button]) {
-      input->pressed[button] = true;
-      input->next_repeat[button] = now_ms + REPEAT_DELAY_MS;
-   }
-   input->held[button] = true;
-}
-
-static void
-release(lumen_input *input, lumen_button button)
-{
-   input->held[button] = false;
-   input->next_repeat[button] = 0;
-}
 
 static lumen_button
 from_key(SDL_Keycode key)
@@ -84,6 +53,18 @@ from_controller(SDL_ControllerButtonEvent e)
    }
 }
 
+static uint8_t
+axis_source(const SDL_Event *event)
+{
+   switch (event->caxis.axis) {
+      case SDL_CONTROLLER_AXIS_LEFTX:
+      case SDL_CONTROLLER_AXIS_LEFTY: return LUMEN_INPUT_SRC_LEFT_AXIS;
+      case SDL_CONTROLLER_AXIS_RIGHTX:
+      case SDL_CONTROLLER_AXIS_RIGHTY: return LUMEN_INPUT_SRC_RIGHT_AXIS;
+      default: return 0;
+   }
+}
+
 void
 lumen_input_handle_event(lumen_input *input, const SDL_Event *event)
 {
@@ -99,56 +80,66 @@ lumen_input_handle_event(lumen_input *input, const SDL_Event *event)
       case SDL_KEYDOWN:
          button = from_key(event->key.keysym.sym);
          if (button < LUMEN_BTN_COUNT && !event->key.repeat) {
-            press(input, button, SDL_GetTicks());
+            lumen_input_set_source(input, button, LUMEN_INPUT_SRC_KEY, true,
+                                   SDL_GetTicks());
          }
          break;
       case SDL_KEYUP:
          button = from_key(event->key.keysym.sym);
          if (button < LUMEN_BTN_COUNT) {
-            release(input, button);
+            lumen_input_set_source(input, button, LUMEN_INPUT_SRC_KEY, false,
+                                   SDL_GetTicks());
          }
          break;
       case SDL_CONTROLLERBUTTONDOWN:
          button = from_controller(event->cbutton);
          if (button < LUMEN_BTN_COUNT) {
-            press(input, button, SDL_GetTicks());
+            lumen_input_set_source(input, button, LUMEN_INPUT_SRC_BUTTON, true,
+                                   SDL_GetTicks());
          }
          break;
       case SDL_CONTROLLERBUTTONUP:
          button = from_controller(event->cbutton);
          if (button < LUMEN_BTN_COUNT) {
-            release(input, button);
+            lumen_input_set_source(input, button, LUMEN_INPUT_SRC_BUTTON, false,
+                                   SDL_GetTicks());
          }
          break;
-      case SDL_CONTROLLERAXISMOTION:
-         /* Analog sticks feed the same directions as the D-pad with a dead
-          * zone; Wii U controller axes are 0..32767 in either direction. */
-         if (event->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX ||
-             event->caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
+      case SDL_CONTROLLERAXISMOTION: {
+         /* Axis values are signed; a dead zone prevents drift from holding a
+          * direction. Each stick is its own source, independent of the D-pad. */
+         uint8_t source = axis_source(event);
+         if (source == 0) {
+            break;
+         }
+         uint32_t now = SDL_GetTicks();
+         bool horizontal = event->caxis.axis == SDL_CONTROLLER_AXIS_LEFTX ||
+                           event->caxis.axis == SDL_CONTROLLER_AXIS_RIGHTX;
+         if (horizontal) {
             if (event->caxis.value < -12000) {
-               press(input, LUMEN_BTN_LEFT, SDL_GetTicks());
-               release(input, LUMEN_BTN_RIGHT);
+               lumen_input_set_source(input, LUMEN_BTN_LEFT, source, true, now);
+               lumen_input_set_source(input, LUMEN_BTN_RIGHT, source, false, now);
             } else if (event->caxis.value > 12000) {
-               press(input, LUMEN_BTN_RIGHT, SDL_GetTicks());
-               release(input, LUMEN_BTN_LEFT);
+               lumen_input_set_source(input, LUMEN_BTN_RIGHT, source, true, now);
+               lumen_input_set_source(input, LUMEN_BTN_LEFT, source, false, now);
             } else {
-               release(input, LUMEN_BTN_LEFT);
-               release(input, LUMEN_BTN_RIGHT);
+               lumen_input_set_source(input, LUMEN_BTN_LEFT, source, false, now);
+               lumen_input_set_source(input, LUMEN_BTN_RIGHT, source, false, now);
             }
-         } else if (event->caxis.axis == SDL_CONTROLLER_AXIS_LEFTY ||
-                    event->caxis.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
+         } else {
             if (event->caxis.value < -12000) {
-               press(input, LUMEN_BTN_UP, SDL_GetTicks());
-               release(input, LUMEN_BTN_DOWN);
+               lumen_input_set_source(input, LUMEN_BTN_UP, source, true, now);
+               lumen_input_set_source(input, LUMEN_BTN_DOWN, source, false, now);
             } else if (event->caxis.value > 12000) {
-               press(input, LUMEN_BTN_DOWN, SDL_GetTicks());
-               release(input, LUMEN_BTN_UP);
+               lumen_input_set_source(input, LUMEN_BTN_DOWN, source, true, now);
+               lumen_input_set_source(input, LUMEN_BTN_UP, source, false, now);
             } else {
-               release(input, LUMEN_BTN_UP);
-               release(input, LUMEN_BTN_DOWN);
+               lumen_input_set_source(input, LUMEN_BTN_UP, source, false, now);
+               lumen_input_set_source(input, LUMEN_BTN_DOWN, source, false, now);
             }
          }
          break;
+      }
       case SDL_FINGERDOWN:
          if (!finger_point(event, &input->touch_x, &input->touch_y)) {
             break;
@@ -176,23 +167,6 @@ lumen_input_handle_event(lumen_input *input, const SDL_Event *event)
          break;
       default:
          break;
-   }
-}
-
-void
-lumen_input_end_frame(lumen_input *input, uint32_t now_ms)
-{
-   int i;
-   if (!input) {
-      return;
-   }
-   for (i = 0; i < LUMEN_BTN_COUNT; i++) {
-      if (input->held[i] && now_ms >= input->next_repeat[i] &&
-          (i == LUMEN_BTN_UP || i == LUMEN_BTN_DOWN || i == LUMEN_BTN_LEFT ||
-           i == LUMEN_BTN_RIGHT)) {
-         input->pressed[i] = true;
-         input->next_repeat[i] = now_ms + REPEAT_RATE_MS;
-      }
    }
 }
 
