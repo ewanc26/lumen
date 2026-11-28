@@ -11,9 +11,9 @@ Command: `make test`
 - Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 
-Verified locally on macOS, 2026-11-28: 100 checks, 0 failures (includes Videos paging-append checks).
+Verified locally on macOS, 2026-11-28: 101 checks, 0 failures (includes Videos paging-append checks and the page-size invariant).
 
-Clean-clone check, 2026-11-28: the branch was cloned into an empty scratch directory, `./tools/setup-wolfram.sh` and `./tools/setup-ffmpeg.sh` both succeeded, then `make test` (100 checks, 0 failures) and `make` (producing `lumen.rpx` and `lumen.wuhb`) passed. This ran from a local clone of the branch, not from GitHub; the branch has not been pushed (see the CI section below).
+Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
 ## Cross-build checks
 
