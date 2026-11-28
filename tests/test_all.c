@@ -672,6 +672,7 @@ test_input_reset(void)
    lumen_input_reset(&input);
 
    for (int i = 0; i < LUMEN_BTN_COUNT; i++) {
+      CHECK(input.sources[i] == 0);
       CHECK(!input.held[i]);
       CHECK(!input.pressed[i]);
       CHECK(input.next_repeat[i] == 0);
@@ -691,6 +692,104 @@ test_input_reset(void)
    lumen_input_reset(NULL);
 }
 
+/* Synthetic input events only; no SDL device or window is involved. */
+static void
+test_input_sources(void)
+{
+   lumen_input input;
+   lumen_input_init(&input);
+   uint32_t now = 1000;
+
+   /* A controller button and a stick can hold the same direction at once. */
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_BUTTON, true,
+                          now);
+   CHECK(input.sources[LUMEN_BTN_LEFT] == LUMEN_INPUT_SRC_BUTTON);
+   CHECK(input.held[LUMEN_BTN_LEFT]);
+   CHECK(input.pressed[LUMEN_BTN_LEFT]);
+   uint32_t first_repeat = now + LUMEN_INPUT_REPEAT_DELAY_MS;
+   CHECK(input.next_repeat[LUMEN_BTN_LEFT] == first_repeat);
+
+   lumen_input_begin_frame(&input, now + 1);
+   CHECK(!input.pressed[LUMEN_BTN_LEFT]);
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          true, now + 2);
+   CHECK(input.sources[LUMEN_BTN_LEFT] ==
+         (LUMEN_INPUT_SRC_BUTTON | LUMEN_INPUT_SRC_LEFT_AXIS));
+   CHECK(input.held[LUMEN_BTN_LEFT]);
+   CHECK(!input.pressed[LUMEN_BTN_LEFT]);
+   CHECK(input.next_repeat[LUMEN_BTN_LEFT] == first_repeat);
+
+   /* Releasing one source must not cancel the other or restart the repeat. */
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_BUTTON, false,
+                          now + 3);
+   CHECK(input.sources[LUMEN_BTN_LEFT] == LUMEN_INPUT_SRC_LEFT_AXIS);
+   CHECK(input.held[LUMEN_BTN_LEFT]);
+   CHECK(!input.pressed[LUMEN_BTN_LEFT]);
+   lumen_input_end_frame(&input, first_repeat);
+   CHECK(input.pressed[LUMEN_BTN_LEFT]);
+   CHECK(input.next_repeat[LUMEN_BTN_LEFT] ==
+         first_repeat + LUMEN_INPUT_REPEAT_RATE_MS);
+
+   lumen_input_begin_frame(&input, first_repeat + 1);
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          false, first_repeat + 2);
+   CHECK(input.sources[LUMEN_BTN_LEFT] == 0);
+   CHECK(!input.held[LUMEN_BTN_LEFT]);
+   CHECK(input.next_repeat[LUMEN_BTN_LEFT] == 0);
+
+   /* Keyboard and controller buttons are separate sources too. */
+   lumen_input_set_source(&input, LUMEN_BTN_UP, LUMEN_INPUT_SRC_KEY, true, 2000);
+   lumen_input_set_source(&input, LUMEN_BTN_UP, LUMEN_INPUT_SRC_BUTTON, true,
+                          2001);
+   CHECK(input.sources[LUMEN_BTN_UP] ==
+         (LUMEN_INPUT_SRC_KEY | LUMEN_INPUT_SRC_BUTTON));
+   CHECK(input.pressed[LUMEN_BTN_UP]);
+   lumen_input_begin_frame(&input, 2002);
+   lumen_input_set_source(&input, LUMEN_BTN_UP, LUMEN_INPUT_SRC_KEY, false,
+                          2003);
+   CHECK(input.held[LUMEN_BTN_UP]);
+   CHECK(input.sources[LUMEN_BTN_UP] == LUMEN_INPUT_SRC_BUTTON);
+   CHECK(!input.pressed[LUMEN_BTN_UP]);
+   lumen_input_set_source(&input, LUMEN_BTN_UP, LUMEN_INPUT_SRC_BUTTON, false,
+                          2004);
+   CHECK(!input.held[LUMEN_BTN_UP]);
+
+   /* Reversing one stick clears only that stick's opposite direction. */
+   lumen_input_set_source(&input, LUMEN_BTN_RIGHT, LUMEN_INPUT_SRC_BUTTON, true,
+                          3000);
+   lumen_input_set_source(&input, LUMEN_BTN_RIGHT, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          true, 3001);
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          true, 3002);
+   lumen_input_set_source(&input, LUMEN_BTN_RIGHT, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          false, 3003);
+   CHECK(input.sources[LUMEN_BTN_RIGHT] == LUMEN_INPUT_SRC_BUTTON);
+   CHECK(input.held[LUMEN_BTN_RIGHT]);
+   CHECK(input.sources[LUMEN_BTN_LEFT] == LUMEN_INPUT_SRC_LEFT_AXIS);
+   CHECK(input.held[LUMEN_BTN_LEFT]);
+
+   /* The two sticks also stay independent from each other. */
+   lumen_input_set_source(&input, LUMEN_BTN_DOWN, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          true, 4000);
+   lumen_input_set_source(&input, LUMEN_BTN_DOWN, LUMEN_INPUT_SRC_RIGHT_AXIS,
+                          true, 4001);
+   lumen_input_set_source(&input, LUMEN_BTN_DOWN, LUMEN_INPUT_SRC_LEFT_AXIS,
+                          false, 4002);
+   CHECK(input.held[LUMEN_BTN_DOWN]);
+   CHECK(input.sources[LUMEN_BTN_DOWN] == LUMEN_INPUT_SRC_RIGHT_AXIS);
+   lumen_input_set_source(&input, LUMEN_BTN_DOWN, LUMEN_INPUT_SRC_RIGHT_AXIS,
+                          false, 4003);
+   CHECK(!input.held[LUMEN_BTN_DOWN]);
+
+   /* Invalid sources and buttons are ignored without changing state. */
+   lumen_input_set_source(NULL, LUMEN_BTN_LEFT, LUMEN_INPUT_SRC_KEY, true, 5000);
+   lumen_input_set_source(&input, LUMEN_BTN_COUNT, LUMEN_INPUT_SRC_KEY, true,
+                          5000);
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, 0, true, 5000);
+   lumen_input_set_source(&input, LUMEN_BTN_LEFT, 0x80, true, 5000);
+   CHECK(input.sources[LUMEN_BTN_LEFT] == LUMEN_INPUT_SRC_LEFT_AXIS);
+}
+
 int
 main(void)
 {
@@ -707,6 +806,7 @@ main(void)
    test_image_limits();
    test_refresh_backoff();
    test_input_reset();
+   test_input_sources();
    test_api_base_url_safety();
    test_profile_card_urls();
    test_ui_layout();
