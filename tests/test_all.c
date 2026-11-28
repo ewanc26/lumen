@@ -497,6 +497,30 @@ test_settings(void)
    CHECK(remove(path) == 0);
 }
 
+/* Synthetic long signed URI; this is not a captured Stream.place response. */
+static void
+test_long_hls_uri(void)
+{
+   char token[800];
+   memset(token, 't', sizeof(token) - 1);
+   token[sizeof(token) - 1] = '\0';
+
+   char body[2048];
+   int written = snprintf(body, sizeof(body),
+                          "#EXTM3U\n#EXT-X-MAP:URI=\"https://cdn.invalid/long?token=%s\"\n"
+                          "#EXTINF:4,\nseg.m4s\n", token);
+   CHECK(written > 0 && (size_t) written < sizeof(body));
+
+   char expected[LUMEN_HLS_URL_MAX];
+   snprintf(expected, sizeof(expected), "https://cdn.invalid/long?token=%s", token);
+
+   lumen_hls_playlist playlist;
+   CHECK(lumen_hls_parse(body, strlen(body), "https://example.invalid/base", &playlist));
+   CHECK(playlist.has_map);
+   CHECK_STR(playlist.map_url, expected);
+   CHECK(playlist.segment_count == 1);
+}
+
 static void
 test_bad_playlists(void)
 {
@@ -506,10 +530,10 @@ test_bad_playlists(void)
    const char *relative = "#EXTM3U\n#EXT-X-MAP:URI=\"init.m4s\"\n";
    const char *bad_range =
        "#EXTM3U\n#EXT-X-MAP:URI=\"init.m4s\",BYTERANGE=\"900abc@0\"\n";
-   char overlong[1200];
+   char overlong[5000];
    int prefix = snprintf(overlong, sizeof(overlong), "#EXTM3U\n");
-   memset(overlong + prefix, 'x', 1100);
-   overlong[prefix + 1100] = '\0';
+   memset(overlong + prefix, 'x', 4500);
+   overlong[prefix + 4500] = '\0';
 
    CHECK(!lumen_hls_parse(no_header, strlen(no_header), "https://example.invalid/a",
                           &playlist));
@@ -1536,6 +1560,7 @@ main(void)
    test_master_playlist();
    test_media_playlist();
    test_bad_playlists();
+   test_long_hls_uri();
    test_settings();
    test_video_paging();
    test_image_limits();

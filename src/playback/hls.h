@@ -8,7 +8,7 @@
  * HLS implementation: Stream.place's verified playlists use EXT-X-MAP plus
  * fMP4 segments/blobs, occasionally with EXT-X-BYTERANGE. */
 
-#define LUMEN_HLS_URL_MAX 768
+#define LUMEN_HLS_URL_MAX 1024
 #define LUMEN_HLS_CODECS_MAX 160
 #define LUMEN_HLS_NAME_MAX 96
 #define LUMEN_HLS_MAX_VARIANTS 8

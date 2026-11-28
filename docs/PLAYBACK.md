@@ -31,7 +31,7 @@ Explicitly unsupported and not advertised: Opus audio, HEVC/VP9/AV1, WHEP/WebRTC
 
 ## Bounds and limitations
 
-- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment URLs.
+- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment URLs. Playlist lines are bounded at 4 KB and stored URLs at 1 KB; longer lines are rejected rather than buffered.
 - One video decoder and one AVIO buffer per pipeline. Multiple players are not intended to run at once.
 - No seeking UI. The AVIO layer is non-seekable: consumed bytes are released and the MOV demuxer reads only the fragmented-MP4 stream it is fed.
 - Live playlist sliding is best effort: the player refetches with the current `sid`, refetches a rotated `EXT-X-MAP` init segment, skips already-fetched segment URLs and retries transient failures with a bounded count.

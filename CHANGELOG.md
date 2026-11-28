@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- HLS playlists now accept signed URLs up to 1 KB on 4 KB lines instead of rejecting the whole playlist when a token makes a line longer than 1 KB.
 - CI push triggers now include `ci/**` and `chore/**` branches.
 - CI now pins the devkitPro container by verified manifest digest and its actions by commit SHA instead of tracking floating tags.
 - Research notes now describe the actual pinned Wolfram clone setup instead of a planned submodule.
