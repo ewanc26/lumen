@@ -226,6 +226,12 @@ lumen_layout_clamp_touch(float x, float y, int width, int height,
 }
 
 bool
+lumen_layout_keyboard_hints_active(bool tv, bool keyboard_open)
+{
+    return keyboard_open && !tv;
+}
+
+bool
 lumen_layout_settings_adjustable(int index)
 {
     return index >= 0 && index < LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS &&
