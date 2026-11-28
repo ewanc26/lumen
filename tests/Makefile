@@ -21,6 +21,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/net/image_slots.c \
            $(ROOT)/src/playback/hls.c \
            $(ROOT)/src/playback/media_key.c \
+           $(ROOT)/src/playback/token_refresh.c \
            $(ROOT)/src/storage/settings.c \
            $(ROOT)/src/util/log_limits.c \
            $(ROOT)/src/util/rng_stream.c \

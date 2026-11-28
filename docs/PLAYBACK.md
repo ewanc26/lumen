@@ -8,6 +8,11 @@ Stream.place playback endpoints return HLS playlists whose segments are **fragme
 - Live media playlists with `EXT-X-MAP:URI="...init.m4s"` and numbered `.m4s` segments plus a server-generated `sid`.
 - VOD master playlists for `getVideoPlaylist` (observed `avc1.64002a`, High profile, 1920x1080 at 60 fps). Their media playlists point `EXT-X-MAP` and `EXT-X-BYTERANGE` segments at signed `https://cdn.streamplace.com/blobs/…mp4?token=…` URLs, **not** at `getVideoBlob`. The 2026-11-28 probe returned the init range as `206` with `Content-Range` and `video/mp4`. Signed URLs are never logged or recorded.
 
+Source review of `streamplace/streamplace` at pinned commit `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0` adds these token facts (not a claim about the deployment's flags):
+
+- VOD media playlists are signed at render time. Expiry is `now + 24h + 2 × full track duration`, with 24 h as a floor, and an expired token is reported as **403**, not 401 ([playlist handler](https://github.com/streamplace/streamplace/blob/dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0/pkg/spxrpc/place_stream_playback_getvideo.go#L531-L549), [Bunny signer test](https://github.com/streamplace/streamplace/blob/dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0/pkg/cdn/bunny/sign_test.go#L11-L14)).
+- Live CDN tokens use a separate `--live-cdn-token-ttl` setting with a 5-minute default. Upstream expects a VOD playlist to be fetched once, so playlist refetch is **not** a documented renewal API; Lumen's bounded 403 recovery is a local resilience measure only.
+
 Track numbers are stream-specific. Lumen must select renditions by advertised codec, not by a fixed `track` value.
 
 ## Supported subset
@@ -24,14 +29,14 @@ Explicitly unsupported and not advertised: Opus audio, HEVC/VP9/AV1, WHEP/WebRTC
 ## What exists today
 
 - `src/playback/hls.c`: bounded parser for the verified master/media playlist shapes. It resolves relative HTTPS URLs against the XRPC playlist document URL (root references use the configured origin), extracts `sid`, reads `EXT-X-MAP`, `EXT-X-BYTERANGE`, `EXTINF` and `EXT-X-MEDIA`, selects an AAC rendition by codec prefix, selects only H.264 variants by `CODECS`, and records the `track` for each variant. It also records whether a byte range carried an explicit `@offset`.
-- `src/api/client.c`: bounded playlist, binary and explicit `Range` fetches through Wolfram's verified HTTPS transport. FFmpeg is never given a URL or protocol.
-- `src/playback/player.c`: a single-worker playback engine. It fetches the master playlist, chooses an H.264 variant by width, fetches the media playlist, and feeds init/media bytes through a bounded **non-seekable** AVIO buffer into the `mov` demuxer. Video uses `h264_wiiu`; AAC-LC is decoded to interleaved S16 PCM. Frames are double-buffered and uploaded from the main thread to SDL textures; audio is consumed from a bounded ring through the SDL audio callback. Live playlists are refreshed with the latest `sid`; rotated init segments are refetched and previously fetched segment identities are skipped.
+- `src/api/client.c`: bounded playlist, binary and explicit `Range` fetches through Wolfram's verified HTTPS transport. Status-aware fetch variants let playback tell an expired-token 403 from a transport failure without logging the signed URL. FFmpeg is never given a URL or protocol.
+- `src/playback/player.c`: a single-worker playback engine. It fetches the master playlist, chooses an H.264 variant by width, fetches the media playlist, and feeds init/media bytes through a bounded **non-seekable** AVIO buffer into the `mov` demuxer. Video uses `h264_wiiu`; AAC-LC is decoded to interleaved S16 PCM. Frames are double-buffered and uploaded from the main thread to SDL textures; audio is consumed from a bounded ring through the SDL audio callback. Live playlists are refreshed with the latest `sid`; rotated init segments are refetched and previously fetched segment identities are skipped. A 403 from a signed init or segment URL refetches the playlist, finds the same blob under its new signature and resumes from that resource, at most eight times per media source.
 - Pinned FFmpeg-wiiu static libraries, built by `tools/setup-ffmpeg.sh` with networking, protocols, filters and programs disabled.
 - `tests/test_all.c`: host tests for the parser and selection logic using clearly labelled synthetic fixtures.
 
 ## Bounds and limitations
 
-- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment identities (the `seg` value, falling back to the full URL). Playlist lines are bounded at 4 KB and stored URLs at 1 KB; longer lines are rejected rather than buffered.
+- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered segment identities (the `seg` value, falling back to an HTTPS resource identity without `token`, `expires` or `sid` but with `cid`/`did` preserved). Playlist lines are bounded at 4 KB and stored URLs at 1 KB; longer lines are rejected rather than buffered.
 - One video decoder and one AVIO buffer per pipeline. Multiple players are not intended to run at once. The "Video on TV" setting suppresses only the TV video draw; playback, audio and GamePad video continue unchanged.
 - No seeking UI. The AVIO layer is non-seekable: consumed bytes are released and the MOV demuxer reads only the fragmented-MP4 stream it is fed.
 - Live playlist sliding is best effort: the player refetches with the current `sid`, refetches a rotated `EXT-X-MAP` init segment, skips already-fetched segment identities and retries transient failures with a bounded count. `sid` renewal semantics remain unknown; only the documented `seg` value is used as a best-effort identity.

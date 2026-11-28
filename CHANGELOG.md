@@ -50,12 +50,13 @@ semantic version tags.
 ### Fixed
 
 - "Load more" no longer suspends Videos refresh: a fresh first page is merged in with dedupe, keeping the extra pages and paging cursor instead of requiring a restart to see new uploads.
+- An expired-token `403` on a signed media URL now triggers a bounded playlist refetch and resumes from the same blob instead of failing playback; dedupe now ignores changing VOD tokens while keeping `cid`/`did` distinctions.
 - Player status and a bounded elapsed clock now stay visible in the footer once video frames are flowing; finished playback reports a message before returning to the previous tab.
 - The creator keyboard now appears on both screens, so a TV-opened keyboard is visible and keeps its own hints instead of hiding generic hints.
 - Conflicting navigation buttons now cancel instead of applying two moves in one frame; the on-screen keyboard also turns its page only once when R and Y are both held.
 - Profile-card URLs now reject unsafe configured bases with userinfo, query strings or fragments instead of producing malformed avatar URLs.
 - Health checks now join `/api/healthz` beneath a configured base URL without duplicating trailing slashes, and reject unsafe bases or paths before sending a request.
-- Live segment dedupe now keys on the documented `seg` value, so a refreshed playlist with a new `sid` does not replay already fetched segments; VOD blob URLs keep full-URL identity.
+- Live segment dedupe now keys on the documented `seg` value, so a refreshed playlist with a new `sid` does not replay already fetched segments; VOD blob URLs keep a token-free resource identity.
 - The on-device log is capped at 256 KB with one rotated older copy, so repeated warnings cannot fill the SD card.
 - Items with an empty playback key are rejected immediately instead of opening a player that can only fail with a generic playlist error.
 - Short or overlong `206` byte-range responses are rejected instead of being passed to the media decoder as a complete fMP4 segment.

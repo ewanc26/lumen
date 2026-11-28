@@ -2,6 +2,7 @@
 
 #include "playback/hls.h"
 #include "playback/media_key.h"
+#include "playback/token_refresh.h"
 #include "util/log.h"
 
 #include <libavcodec/avcodec.h>
@@ -51,6 +52,7 @@ typedef struct {
     bool init_fetched;
     bool live;
     int failures;
+    unsigned int token_renewals;
     seen_url seen[PLAYER_SEEN_MAX];
     size_t seen_count;
     size_t seen_next;
@@ -300,14 +302,19 @@ source_init(media_source *source, lumen_api *api, lumen_media_kind kind,
 }
 
 /* Live URLs carry a server-generated `sid`, so the full URL is not a stable
- * identity across refreshes. Prefer the documented `seg` value; VOD blobs have
- * no `seg` and keep their full-URL identity. */
+ * identity across refreshes. Prefer the documented `seg` value; VOD blob tokens
+ * are query values, so their token-free resource identity is stable instead. */
 static void
 source_identity(const char *url, char *out, size_t out_size)
 {
     char seg[LUMEN_HLS_URL_MAX];
     if (lumen_hls_segment_id(url, seg, sizeof(seg))) {
         snprintf(out, out_size, "seg:%s", seg);
+        return;
+    }
+    char resource[LUMEN_HLS_URL_MAX];
+    if (lumen_hls_resource_id(url, resource, sizeof(resource))) {
+        snprintf(out, out_size, "%s", resource);
         return;
     }
     snprintf(out, out_size, "%s", url ? url : "");
@@ -342,8 +349,11 @@ source_mark(media_source *source, const char *url)
 static wf_status
 source_fetch_bytes(lumen_player *player, const media_source *source, const char *url,
                    const lumen_hls_playlist *playlist, bool map,
-                   unsigned char **body, size_t *len)
+                   unsigned char **body, size_t *len, int *http_status)
 {
+    if (http_status) {
+       *http_status = 0;
+    }
     uint64_t start = 0;
     uint64_t length = 0;
     bool byterange = false;
@@ -364,9 +374,55 @@ source_fetch_bytes(lumen_player *player, const media_source *source, const char 
         if (length == 0 || length > PLAYER_FETCH_MAX) {
             return WF_ERR_VALIDATION;
         }
-        return lumen_api_fetch_range(player->api, url, start, length, body, len);
+        return lumen_api_fetch_range_status(player->api, url, start, length, body, len,
+                                            http_status);
     }
-    return lumen_api_fetch_public(player->api, url, PLAYER_FETCH_MAX, body, len);
+    return lumen_api_fetch_public_status(player->api, url, PLAYER_FETCH_MAX, body, len,
+                                         http_status);
+}
+
+/* A signed media URL can expire part-way through a VOD. Refetch the playlist
+ * and find the same blob under its fresh signature, keeping playback position
+ * rather than restarting the stream. */
+static wf_status
+source_renew(lumen_player *player, media_source *source, bool map,
+             const char *failed_url, unsigned char **body, size_t *len)
+{
+    lumen_hls_playlist fresh;
+    wf_status st = source_download(player->api, source->kind, source->key,
+                                   source->track[0] ? source->track : NULL,
+                                   source->sid[0] ? source->sid : NULL,
+                                   source->base, sizeof(source->base), &fresh);
+    if (st != WF_OK) {
+       return st;
+    }
+    source->token_renewals++;
+    if (fresh.sid[0]) {
+       snprintf(source->sid, sizeof(source->sid), "%s", fresh.sid);
+    }
+    source->playlist = fresh;
+
+    if (map) {
+       if (!fresh.has_map) {
+          return WF_ERR_VALIDATION;
+       }
+       snprintf(source->map_url, sizeof(source->map_url), "%s", fresh.map_url);
+       return source_fetch_bytes(player, source, fresh.map_url, &source->playlist, true,
+                                 body, len, NULL);
+    }
+
+    size_t index = 0;
+    if (!lumen_hls_playlist_find_resource(&source->playlist, failed_url, &index)) {
+       return WF_ERR_VALIDATION;
+    }
+    source->next_segment = index + 1;
+    const lumen_hls_segment *segment = &source->playlist.segments[index];
+    st = source_fetch_bytes(player, source, segment->url, &source->playlist, false,
+                            body, len, NULL);
+    if (st == WF_OK) {
+       source_mark(source, segment->url);
+    }
+    return st;
 }
 
 static wf_status
@@ -379,21 +435,36 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
     *wait_ms = 0;
 
     if (!source->init_fetched) {
-        source->init_fetched = true; /* one attempt; a failure is terminal */
+        source->init_fetched = true;
         if (source->playlist.has_map) {
             snprintf(source->map_url, sizeof(source->map_url), "%s",
                      source->playlist.map_url);
-            return source_fetch_bytes(player, source, source->playlist.map_url,
-                                      &source->playlist, true, body, len);
+            int http_status = 0;
+            wf_status fetch = source_fetch_bytes(player, source, source->playlist.map_url,
+                                                 &source->playlist, true, body, len,
+                                                 &http_status);
+            if (fetch != WF_OK &&
+                lumen_token_refresh_needed(http_status, source->token_renewals)) {
+                LUMEN_LOGD("init map expired; renewing playlist");
+                return source_renew(player, source, true, NULL, body, len);
+            }
+            return fetch;
         }
     }
 
     while (source->next_segment < source->playlist.segment_count) {
         const lumen_hls_segment *segment = &source->playlist.segments[source->next_segment++];
+        int http_status = 0;
         wf_status fetch = source_fetch_bytes(player, source, segment->url,
-                                             &source->playlist, false, body, len);
+                                             &source->playlist, false, body, len,
+                                             &http_status);
         if (fetch == WF_OK) {
             source_mark(source, segment->url);
+            return fetch;
+        }
+        if (lumen_token_refresh_needed(http_status, source->token_renewals)) {
+            LUMEN_LOGD("media URL expired; renewing playlist");
+            return source_renew(player, source, false, segment->url, body, len);
         }
         return fetch;
     }
@@ -419,10 +490,18 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
     }
     source->playlist = fresh;
     source->next_segment = fresh.segment_count;
-    if (fresh.has_map && strcmp(fresh.map_url, source->map_url) != 0) {
+    if (fresh.has_map && !lumen_hls_same_resource(fresh.map_url, source->map_url)) {
         snprintf(source->map_url, sizeof(source->map_url), "%s", fresh.map_url);
-        return source_fetch_bytes(player, source, fresh.map_url, &source->playlist, true,
-                                  body, len);
+        int http_status = 0;
+        wf_status fetch = source_fetch_bytes(player, source, fresh.map_url,
+                                             &source->playlist, true, body, len,
+                                             &http_status);
+        if (fetch != WF_OK &&
+            lumen_token_refresh_needed(http_status, source->token_renewals)) {
+            LUMEN_LOGD("live init map expired; renewing playlist");
+            return source_renew(player, source, true, NULL, body, len);
+        }
+        return fetch;
     }
     for (size_t i = 0; i < fresh.segment_count; i++) {
         if (!source_seen(source, fresh.segments[i].url)) {
@@ -435,10 +514,17 @@ source_next_chunk(lumen_player *player, media_source *source, unsigned char **bo
         return WF_OK;
     }
     const lumen_hls_segment *segment = &source->playlist.segments[source->next_segment++];
+    int http_status = 0;
     wf_status fetch = source_fetch_bytes(player, source, segment->url,
-                                         &source->playlist, false, body, len);
+                                         &source->playlist, false, body, len,
+                                         &http_status);
     if (fetch == WF_OK) {
         source_mark(source, segment->url);
+        return fetch;
+    }
+    if (lumen_token_refresh_needed(http_status, source->token_renewals)) {
+        LUMEN_LOGD("live segment URL expired; renewing playlist");
+        return source_renew(player, source, false, segment->url, body, len);
     }
     return fetch;
 }

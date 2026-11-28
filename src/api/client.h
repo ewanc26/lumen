@@ -47,6 +47,16 @@ wf_status lumen_api_fetch_public(lumen_api *api, const char *url,
                                  size_t max_bytes, unsigned char **out_body,
                                  size_t *out_len);
 
+/* Fetch variants that also report the HTTP status, or 0 when no response
+ * arrived. Playback uses this to distinguish expired signed media URLs from
+ * transport failures; callers must never log the signed URL itself. */
+wf_status lumen_api_fetch_public_status(lumen_api *api, const char *url,
+                                        size_t max_bytes, unsigned char **out_body,
+                                        size_t *out_len, int *out_status);
+wf_status lumen_api_fetch_range_status(lumen_api *api, const char *url, uint64_t start,
+                                       uint64_t length, unsigned char **out_body,
+                                       size_t *out_len, int *out_status);
+
 /* Generic HTTPS GET used for fMP4 segments. The URL is already absolute and
  * must remain HTTPS; Lumen never configures credentials on this client. */
 wf_status lumen_api_fetch_binary(lumen_api *api, const char *url,

@@ -6,6 +6,7 @@
 #include "util/redact.h"
 #include "util/rng.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -244,12 +245,22 @@ lumen_api_search_creators(lumen_api *api, const char *query, lumen_creator_list 
    return WF_OK;
 }
 
+static void
+set_http_status(int *out_status, long status)
+{
+   if (!out_status) {
+      return;
+   }
+   *out_status = status > 0 && status <= INT_MAX ? (int) status : 0;
+}
+
 static wf_status
 fetch_absolute(lumen_api *api, const char *url, size_t max_bytes, bool public_only,
-               unsigned char **out_body, size_t *out_len)
+               unsigned char **out_body, size_t *out_len, int *out_status)
 {
    *out_body = NULL;
    *out_len = 0;
+   set_http_status(out_status, 0);
    if (!api || !api->ready || !url || url[0] == '\0') {
       return WF_ERR_INVALID_ARG;
    }
@@ -262,6 +273,7 @@ fetch_absolute(lumen_api *api, const char *url, size_t max_bytes, bool public_on
    wf_status st = public_only
                       ? wf_http_get_public(api->client, url, max_bytes, &response)
                       : wf_http_get_limited(api->client, url, max_bytes, &response);
+   set_http_status(out_status, response.status);
    LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
               (int) response.status, response.body_len);
    if (st != WF_OK && st != WF_ERR_HTTP) {
@@ -293,22 +305,31 @@ wf_status
 lumen_api_fetch_public(lumen_api *api, const char *url, size_t max_bytes,
                        unsigned char **out_body, size_t *out_len)
 {
-   return fetch_absolute(api, url, max_bytes, true, out_body, out_len);
+   return fetch_absolute(api, url, max_bytes, true, out_body, out_len, NULL);
+}
+
+wf_status
+lumen_api_fetch_public_status(lumen_api *api, const char *url, size_t max_bytes,
+                              unsigned char **out_body, size_t *out_len,
+                              int *out_status)
+{
+   return fetch_absolute(api, url, max_bytes, true, out_body, out_len, out_status);
 }
 
 wf_status
 lumen_api_fetch_binary(lumen_api *api, const char *url, size_t max_bytes,
                        unsigned char **out_body, size_t *out_len)
 {
-   return fetch_absolute(api, url, max_bytes, false, out_body, out_len);
+   return fetch_absolute(api, url, max_bytes, false, out_body, out_len, NULL);
 }
 
-wf_status
-lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t length,
-                      unsigned char **out_body, size_t *out_len)
+static wf_status
+fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t length,
+            unsigned char **out_body, size_t *out_len, int *out_status)
 {
    *out_body = NULL;
    *out_len = 0;
+   set_http_status(out_status, 0);
    if (!api || !api->ready || !url || !url[0] ||
        !lumen_range_request_ok(start, length, API_MAX_RESPONSE)) {
       return WF_ERR_INVALID_ARG;
@@ -323,6 +344,7 @@ lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t 
    LUMEN_LOGD("GET %s (range %s)", shown, range);
    wf_response response = {0};
    wf_status st = wf_http_get_with_headers(api->client, url, headers, 1, &response);
+   set_http_status(out_status, response.status);
    LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
               (int) response.status, response.body_len);
    if (st != WF_OK && st != WF_ERR_HTTP) {
@@ -347,6 +369,21 @@ lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t 
    *out_len = response.body_len;
    wf_response_free(&response);
    return WF_OK;
+}
+
+wf_status
+lumen_api_fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t length,
+                      unsigned char **out_body, size_t *out_len)
+{
+   return fetch_range(api, url, start, length, out_body, out_len, NULL);
+}
+
+wf_status
+lumen_api_fetch_range_status(lumen_api *api, const char *url, uint64_t start,
+                             uint64_t length, unsigned char **out_body,
+                             size_t *out_len, int *out_status)
+{
+   return fetch_range(api, url, start, length, out_body, out_len, out_status);
 }
 
 wf_status
