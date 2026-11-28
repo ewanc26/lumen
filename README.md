@@ -55,7 +55,7 @@ Exact versions and dependency policy are in [`docs/DEPENDENCIES.md`](docs/DEPEND
 
 ## Install
 
-Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` generates it.
+Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` creates one only when absent and preserves an existing seed.
 
 No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 
@@ -69,7 +69,7 @@ export DEVKITPRO=/opt/devkitpro
 export DEVKITPPC=/opt/devkitpro/devkitPPC
 make setup                     # build the pinned Wolfram and playback libraries
 make                           # Wii U cross-build: lumen.rpx and lumen.wuhb
-make bundle                    # copy the WUHB and generate a fresh entropy seed
+make bundle                    # copy the WUHB and create an entropy seed if absent
 ```
 
 `make setup-host`, `make setup` without a configured toolchain and `make test` need no devkitPro; they verify the pinned checkouts without building Wii U libraries. `make` writes `lumen.rpx` and `lumen.wuhb` to the repository root. `make bundle` prepares `dist/wiiu/apps/lumen.wuhb` and `dist/wiiu/apps/lumen/entropy.bin`.

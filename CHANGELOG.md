@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- README now states that `make bundle` preserves an existing entropy seed instead of claiming it refreshes the seed on every run.
 - `make setup` now checks out and verifies pinned sources without devkitPro; `make setup-host` is available explicitly, and full Wii U library builds still run when the toolchain is configured.
 - Build now produces `lumen.rpx` and `lumen.wuhb` from pinned Wolfram and FFmpeg-wiiu
   checkouts and refuses a wrong or dirty dependency revision.
