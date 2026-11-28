@@ -16,6 +16,7 @@
 #include "net/image_slots.h"
 #include "playback/hls.h"
 #include "playback/media_key.h"
+#include "playback/token_refresh.h"
 #include "storage/settings.h"
 #include "util/log_limits.h"
 #include "util/rng_stream.h"
@@ -706,6 +707,70 @@ test_segment_identity(void)
    CHECK(lumen_hls_segment_id(playlist.segments[0].url, id, sizeof(id)));
    CHECK_STR(id, "7.m4s");
    CHECK_STR(playlist.sid, "s2");
+}
+
+/* Synthetic signed-looking URLs only; these are not captured tokens. */
+static void
+test_signed_url_renewal(void)
+{
+    const char *old_a = "https://cdn.invalid/blobs/a.mp4?token=OLD&expires=1";
+    const char *fresh_a = "https://cdn.invalid/blobs/a.mp4?token=NEW&expires=2";
+    const char *fresh_b = "https://cdn.invalid/blobs/b.mp4?token=NEW&expires=2";
+    const char *expected = "https://cdn.invalid/blobs/a.mp4";
+    char id[LUMEN_HLS_URL_MAX];
+
+    CHECK(lumen_hls_resource_id(old_a, id, sizeof(id)));
+    CHECK_STR(id, expected);
+    CHECK(lumen_hls_resource_id(fresh_a, id, sizeof(id)));
+    CHECK_STR(id, expected);
+    CHECK(lumen_hls_resource_id(
+        "https://cdn.invalid/blobs/a.mp4?token=NEW#fragment", id, sizeof(id)));
+    CHECK_STR(id, expected);
+
+    CHECK(lumen_hls_same_resource(old_a, fresh_a));
+    CHECK(!lumen_hls_same_resource(old_a, fresh_b));
+    CHECK(!lumen_hls_same_resource("http://cdn.invalid/blobs/a.mp4?token=NEW", fresh_a));
+    CHECK(!lumen_hls_same_resource("https://cdn.invalid/blobs/a.mp4", NULL));
+    CHECK(!lumen_hls_resource_id(old_a, NULL, sizeof(id)));
+    CHECK(!lumen_hls_resource_id(old_a, id, 8));
+
+    const char *self_hosted_old =
+        "https://example.invalid/xrpc/getVideoBlob?cid=one.m4s&token=OLD";
+    const char *self_hosted_new =
+        "https://example.invalid/xrpc/getVideoBlob?token=NEW&cid=one.m4s";
+    const char *self_hosted_other =
+        "https://example.invalid/xrpc/getVideoBlob?cid=two.m4s&token=NEW";
+    CHECK(lumen_hls_same_resource(self_hosted_old, self_hosted_new));
+    CHECK(!lumen_hls_same_resource(self_hosted_old, self_hosted_other));
+    CHECK(lumen_hls_resource_id(self_hosted_new, id, sizeof(id)));
+    CHECK_STR(id, "https://example.invalid/xrpc/getVideoBlob?cid=one.m4s");
+
+    const char *body =
+        "#EXTM3U\n"
+        "#EXT-X-MAP:URI=\"https://cdn.invalid/blobs/init.mp4?token=NEW&expires=2\"\n"
+        "#EXTINF:1,\n"
+        "https://cdn.invalid/blobs/b.mp4?token=NEW&expires=2\n"
+        "#EXTINF:1,\n"
+        "https://cdn.invalid/blobs/a.mp4?token=NEW&expires=2\n";
+    const char *base = "https://example.invalid/xrpc/getVideoPlaylist?uri=test";
+    lumen_hls_playlist playlist;
+    size_t index = 99;
+
+    CHECK(lumen_hls_parse(body, strlen(body), base, &playlist));
+    CHECK(lumen_hls_playlist_find_resource(&playlist, old_a, &index));
+    CHECK(index == 1);
+    CHECK(!lumen_hls_playlist_find_resource(
+        &playlist, "https://cdn.invalid/blobs/missing.mp4?token=NEW", &index));
+    CHECK(!lumen_hls_playlist_find_resource(&playlist, old_a, NULL));
+    CHECK(!lumen_hls_playlist_find_resource(NULL, old_a, &index));
+
+    CHECK(lumen_token_refresh_needed(403, 0));
+    CHECK(lumen_token_refresh_needed(403, LUMEN_TOKEN_REFRESH_MAX - 1));
+    CHECK(!lumen_token_refresh_needed(403, LUMEN_TOKEN_REFRESH_MAX));
+    CHECK(!lumen_token_refresh_needed(401, 0));
+    CHECK(!lumen_token_refresh_needed(404, 0));
+    CHECK(!lumen_token_refresh_needed(500, 0));
+    CHECK(!lumen_token_refresh_needed(0, 0));
 }
 
 static void
@@ -2080,6 +2145,7 @@ main(void)
    test_long_hls_uri();
    test_hls_url_resolution();
    test_segment_identity();
+   test_signed_url_renewal();
    test_settings();
    test_video_paging();
    test_video_refresh_merge();

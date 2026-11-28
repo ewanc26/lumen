@@ -78,8 +78,24 @@ bool lumen_hls_resolve_url(const char *base_url, const char *ref,
 
 /* Copy the documented `seg` value (for example "init.m4s" or "7.m4s") from a
  * live segment URL. Returns false for VOD blobs and for absent/empty values;
- * callers then fall back to the full URL as a dedupe identity. */
+ * callers then fall back to the resource identity. */
 bool lumen_hls_segment_id(const char *url, char *out, size_t out_size);
+
+/* Copy the token-free HTTPS resource identity: the scheme, host and path plus
+ * any `cid` or `did` query values that distinguish resources. Signing values
+ * (`token`, `expires`) and fragments are dropped, so the identity stays stable
+ * when a refreshed playlist signs the same blob again. Never truncates. */
+bool lumen_hls_resource_id(const char *url, char *out, size_t out_size);
+
+/* Compare two media URLs by `seg` first and then by token-free resource
+ * identity. Used to recognise the same blob or init map after playlist renewal. */
+bool lumen_hls_same_resource(const char *a, const char *b);
+
+/* Find the same media resource in a refreshed playlist, matching `seg` first
+ * and then the token-free resource identity. Returns false for absent or
+ * malformed URLs and when the resource is not in the playlist. */
+bool lumen_hls_playlist_find_resource(const lumen_hls_playlist *playlist,
+                                      const char *url, size_t *out_index);
 
 /* Parse a bounded playlist body. `base_url` is the absolute HTTPS URL the
  * playlist came from and is used to resolve relative URIs. Returns true only

@@ -254,6 +254,77 @@ lumen_hls_segment_id(const char *url, char *out, size_t out_size)
    return true;
 }
 
+bool
+lumen_hls_resource_id(const char *url, char *out, size_t out_size)
+{
+   if (!url || strncmp(url, "https://", 8) != 0 || !out || out_size == 0) {
+      return false;
+   }
+   const char *end = strpbrk(url, "?#");
+   size_t len = end ? (size_t) (end - url) : strlen(url);
+   if (len <= 8 || len >= out_size) {
+      return false;   /* Empty host/path or truncation must never become an identity. */
+   }
+   memcpy(out, url, len);
+   out[len] = '\0';
+
+   /* Self-hosted getVideoBlob URLs carry the blob cid in the query, while
+    * signed CDN URLs carry it in the path. Keep the identifying values but
+    * drop token=, expires= and sid=, which change between playlists. */
+   const char *keys[] = {"cid", "did"};
+   bool first = true;
+   for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+      char value[LUMEN_HLS_URL_MAX];
+      if (!query_value(url, keys[i], value, sizeof(value))) {
+         continue;
+      }
+      if (strlen(value) == sizeof(value) - 1) {
+         return false;
+      }
+      int written = snprintf(out + len, out_size - len, "%c%s=%s",
+                             first ? '?' : '&', keys[i], value);
+      if (written < 0 || (size_t) written >= out_size - len) {
+         return false;
+      }
+      len += (size_t) written;
+      first = false;
+   }
+   return true;
+}
+
+bool
+lumen_hls_same_resource(const char *a, const char *b)
+{
+   char a_seg[LUMEN_HLS_URL_MAX];
+   char b_seg[LUMEN_HLS_URL_MAX];
+   if (lumen_hls_segment_id(a, a_seg, sizeof(a_seg)) &&
+       lumen_hls_segment_id(b, b_seg, sizeof(b_seg)) &&
+       strcmp(a_seg, b_seg) == 0) {
+      return true;
+   }
+   char a_resource[LUMEN_HLS_URL_MAX];
+   char b_resource[LUMEN_HLS_URL_MAX];
+   return lumen_hls_resource_id(a, a_resource, sizeof(a_resource)) &&
+          lumen_hls_resource_id(b, b_resource, sizeof(b_resource)) &&
+          strcmp(a_resource, b_resource) == 0;
+}
+
+bool
+lumen_hls_playlist_find_resource(const lumen_hls_playlist *playlist,
+                                 const char *url, size_t *out_index)
+{
+   if (!playlist || !url || !out_index) {
+      return false;
+   }
+   for (size_t i = 0; i < playlist->segment_count && i < LUMEN_HLS_MAX_SEGMENTS; i++) {
+      if (lumen_hls_same_resource(playlist->segments[i].url, url)) {
+         *out_index = i;
+         return true;
+      }
+   }
+   return false;
+}
+
 static int
 query_int(const char *url, const char *key)
 {
