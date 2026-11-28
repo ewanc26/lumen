@@ -593,6 +593,63 @@ test_hls_url_resolution(void)
    CHECK(!lumen_hls_resolve_url(doc, too_long, out, sizeof(out)));
 }
 
+/* Synthetic live fixtures: sid changes while seg stays the same. */
+static void
+test_segment_identity(void)
+{
+   char id[64];
+   const char *s1 =
+       "https://example.invalid/xrpc/getLiveSegment?seg=7.m4s&sid=s1";
+   const char *s2 =
+       "https://example.invalid/xrpc/getLiveSegment?seg=7.m4s&sid=s2";
+
+   CHECK(lumen_hls_segment_id(s1, id, sizeof(id)));
+   CHECK_STR(id, "7.m4s");
+   CHECK(lumen_hls_segment_id(s2, id, sizeof(id)));
+   CHECK_STR(id, "7.m4s");
+
+   const char *init = "https://example.invalid/xrpc/getLiveSegment?seg=init.m4s&sid=s1";
+   CHECK(lumen_hls_segment_id(init, id, sizeof(id)));
+   CHECK_STR(id, "init.m4s");
+   CHECK(lumen_hls_segment_id(
+       "https://example.invalid/xrpc/getLiveSegment?seg=8.m4s&sid=s1",
+       id, sizeof(id)));
+   CHECK_STR(id, "8.m4s");
+
+   CHECK(!lumen_hls_segment_id("https://cdn.invalid/blobs/a.mp4?token=x",
+                               id, sizeof(id)));
+   CHECK(!lumen_hls_segment_id(s1, NULL, sizeof(id)));
+   CHECK(!lumen_hls_segment_id(s1, id, 0));
+   CHECK(!lumen_hls_segment_id(s1, id, 4));
+
+   const char *first =
+       "#EXTM3U\n"
+       "#EXT-X-MAP:URI=\"https://example.invalid/xrpc/getLiveSegment?"
+       "seg=init.m4s&sid=s1\"\n"
+       "#EXTINF:1,\n"
+       "https://example.invalid/xrpc/getLiveSegment?seg=7.m4s&sid=s1\n";
+   const char *second =
+       "#EXTM3U\n"
+       "#EXT-X-MAP:URI=\"https://example.invalid/xrpc/getLiveSegment?"
+       "seg=init.m4s&sid=s2\"\n"
+       "#EXTINF:1,\n"
+       "https://example.invalid/xrpc/getLiveSegment?seg=7.m4s&sid=s2\n";
+   const char *base = "https://example.invalid/xrpc/getLivePlaylist?streamer=test";
+   lumen_hls_playlist playlist;
+
+   CHECK(lumen_hls_parse(first, strlen(first), base, &playlist));
+   CHECK(playlist.segment_count == 1);
+   CHECK(lumen_hls_segment_id(playlist.segments[0].url, id, sizeof(id)));
+   CHECK_STR(id, "7.m4s");
+   CHECK_STR(playlist.sid, "s1");
+
+   CHECK(lumen_hls_parse(second, strlen(second), base, &playlist));
+   CHECK(playlist.segment_count == 1);
+   CHECK(lumen_hls_segment_id(playlist.segments[0].url, id, sizeof(id)));
+   CHECK_STR(id, "7.m4s");
+   CHECK_STR(playlist.sid, "s2");
+}
+
 static void
 test_bad_playlists(void)
 {
@@ -1649,6 +1706,7 @@ main(void)
    test_bad_playlists();
    test_long_hls_uri();
    test_hls_url_resolution();
+   test_segment_identity();
    test_settings();
    test_video_paging();
    test_image_limits();

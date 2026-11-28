@@ -295,11 +295,27 @@ source_init(media_source *source, lumen_api *api, lumen_media_kind kind,
     return true;
 }
 
+/* Live URLs carry a server-generated `sid`, so the full URL is not a stable
+ * identity across refreshes. Prefer the documented `seg` value; VOD blobs have
+ * no `seg` and keep their full-URL identity. */
+static void
+source_identity(const char *url, char *out, size_t out_size)
+{
+    char seg[LUMEN_HLS_URL_MAX];
+    if (lumen_hls_segment_id(url, seg, sizeof(seg))) {
+        snprintf(out, out_size, "seg:%s", seg);
+        return;
+    }
+    snprintf(out, out_size, "%s", url ? url : "");
+}
+
 static bool
 source_seen(const media_source *source, const char *url)
 {
+    char identity[LUMEN_HLS_URL_MAX];
+    source_identity(url, identity, sizeof(identity));
     for (size_t i = 0; i < source->seen_count && i < PLAYER_SEEN_MAX; i++) {
-        if (strcmp(source->seen[i].url, url) == 0) {
+        if (strcmp(source->seen[i].url, identity) == 0) {
             return true;
         }
     }
@@ -309,10 +325,10 @@ source_seen(const media_source *source, const char *url)
 static void
 source_mark(media_source *source, const char *url)
 {
-    char copy[LUMEN_HLS_URL_MAX];
-    snprintf(copy, sizeof(copy), "%s", url ? url : "");
+    char identity[LUMEN_HLS_URL_MAX];
+    source_identity(url, identity, sizeof(identity));
     size_t slot = source->seen_next;
-    snprintf(source->seen[slot].url, sizeof(source->seen[slot].url), "%s", copy);
+    snprintf(source->seen[slot].url, sizeof(source->seen[slot].url), "%s", identity);
     source->seen_next = (slot + 1) % PLAYER_SEEN_MAX;
     if (source->seen_count < PLAYER_SEEN_MAX) {
         source->seen_count++;
