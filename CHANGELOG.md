@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Clearing creator search now removes stale results, and late search responses are ignored when the query has changed.
 - Changing the network timeout setting now updates the active API client instead of waiting for a restart.
 - SDL_image startup now requires all requested codec flags and releases any partial initialisation immediately.
 - Optional JSON fields that are null or wrongly typed no longer produce uninitialized creator handles; parsing keeps the affected field empty.

@@ -7,6 +7,7 @@ CJSON_SRC := $(CJSON_DIR)/cJSON.c
 
 SOURCES := test_all.c \
            $(ROOT)/src/app/refresh.c \
+           $(ROOT)/src/app/request_match.c \
            $(ROOT)/src/api/models.c \
            $(ROOT)/src/api/parse.c \
            $(ROOT)/src/api/urls.c \

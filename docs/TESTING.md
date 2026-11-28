@@ -8,7 +8,7 @@ Command: `make test`
 
 - Runs `tests/test_all.c` with the host C compiler.
 - Uses synthetic JSON and HLS fixtures only. Fixtures are labelled in the source and are **not** live Stream.place responses, captures or signed URLs.
-- Covers live/video/actor/video-detail parsing, valid empty result arrays, null/missing/wrongly typed optional JSON fields, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection, settings load/save validation including strict numeric values and unsafe API base URLs, profile-card URL construction and creator thumbnail fallback selection, pure refresh/backoff scheduling including tick wraparound, the thumbnail dimension budget (not the Wolfram decode itself), bounded failed-image retry delays including tick wraparound, bounded controller-handle bookkeeping, player section switching from the watched tab, creator keyboard focus reset, dynamic header width bounds, and SDL-free input state reset and independent source tracking.
+- Covers live/video/actor/video-detail parsing, valid empty result arrays, null/missing/wrongly typed optional JSON fields, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection, settings load/save validation including strict numeric values and unsafe API base URLs, profile-card URL construction and creator thumbnail fallback selection, pure refresh/backoff scheduling including tick wraparound, request/response identity matching for late creator-search replies, the thumbnail dimension budget (not the Wolfram decode itself), bounded failed-image retry delays including tick wraparound, bounded controller-handle bookkeeping, player section switching from the watched tab, creator keyboard focus reset, dynamic header width bounds, and SDL-free input state reset and independent source tracking.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 - The host test binary rebuilds when a Lumen or pinned cJSON header changes, not just when a `.c` file changes.
 
@@ -134,6 +134,12 @@ reported 471 checks with 0 failures and `make -j2` rebuilt both packages without
 warnings. The host suite does not link the Wolfram XRPC client, so this verifies
 the Lumen boundary compiles and that settings behaviour remains intact; it does
 not observe request deadlines on a console.
+
+Creator query lifecycle branch (`fix/creator-query-lifecycle`), 2026-11-28:
+`make test` reported 479 checks with 0 failures and `make -j2` rebuilt both
+packages without warnings. This verifies the SDL-free request-identity guard and
+the build of the loader/clear-path changes; it does not exercise keyboard input
+or in-flight requests on a console.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
