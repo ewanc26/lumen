@@ -45,6 +45,7 @@ semantic version tags.
 
 ### Fixed
 
+- Profile-card URLs now reject unsafe configured bases with userinfo, query strings or fragments instead of producing malformed avatar URLs.
 - Health checks now join `/api/healthz` beneath a configured base URL without duplicating trailing slashes, and reject unsafe bases or paths before sending a request.
 - Live segment dedupe now keys on the documented `seg` value, so a refreshed playlist with a new `sid` does not replay already fetched segments; VOD blob URLs keep full-URL identity.
 - The on-device log is capped at 256 KB with one rotated older copy, so repeated warnings cannot fill the SD card.

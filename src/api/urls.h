@@ -22,8 +22,9 @@ bool lumen_api_join_url(const char *base_url, const char *path,
                         char *out, size_t out_size);
 
 /* Build the documented anonymous getProfileCard URL for a handle or DID.
- * Refuses a non-HTTPS base, an empty id, or an output buffer that is too small.
- * The id is percent-encoded so it is safe as a query value. */
+ * Refuses an unsafe base (using the same rule as lumen_api_init), an empty id,
+ * or an output buffer that is too small. The id is percent-encoded so it is
+ * safe as a query value. */
 bool lumen_api_profile_card_url(const char *base_url, const char *id, char *out,
                                 size_t out_size);
 

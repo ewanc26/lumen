@@ -810,6 +810,16 @@ test_profile_card_urls(void)
 
    CHECK(!lumen_api_profile_card_url("http://stream.place", "alice.test", url,
                                      sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://user:pass@stream.place", "alice.test",
+                                     url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place?token=abc", "alice.test",
+                                     url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place/#token", "alice.test",
+                                     url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place/a b", "alice.test",
+                                     url, sizeof(url)));
+   CHECK(!lumen_api_profile_card_url("https://stream.place\\evil", "alice.test",
+                                     url, sizeof(url)));
    CHECK(!lumen_api_profile_card_url("https://stream.place", "", url, sizeof(url)));
    CHECK(!lumen_api_profile_card_url("https://stream.place", "alice.test", url, 32));
    CHECK(!lumen_api_profile_card_url(NULL, "alice.test", url, sizeof(url)));
