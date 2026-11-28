@@ -125,7 +125,7 @@ Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty 
 - Live media playlist: same endpoint with `track` and server-generated `sid`; `TARGETDURATION=1`, sliding `MEDIA-SEQUENCE`, `EXT-X-MAP:URI="...seg=init.m4s"`, segments `...seg=<n>.m4s`. The probe note said relative URLs resolve against `https://stream.place`; Lumen implements document-URL resolution (root references use the configured origin, path references replace the XRPC document's last path segment, query-only references replace its query). Origin-relative path references have not been established by a live fixture.
 - VOD master: `.../getVideoPlaylist?uri=<encoded AT-URI>` → `EXT-X-VERSION:6`, observed `avc1.64002a`, 1920x1080/60, AAC default. The media playlist's `EXT-X-MAP` and `EXT-X-BYTERANGE` segments point at signed `https://cdn.streamplace.com/blobs/...` URLs, not `getVideoBlob` (corrected 2026-11-28; see section 5).
 - Segments/blobs are **fragmented MP4 (`video/mp4`)**, not MPEG-TS. Standard AES-128 encryption was not observed in the probes; do not assume DRM support.
-- Thumbnails: `https://cdn.stream.place/thumb/<thumb.ref.$link or thumb.cid>` from official frontend source — implementation evidence, not a documented contract. `getProfileCard` is a documented image endpoint.
+- Thumbnails: the older official dashboard used `https://cdn.stream.place/thumb/<thumb.ref.$link or thumb.cid>`, but that host did not resolve. Current official card helpers at pinned commit `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0` use `https://cdn.bsky.app/img/feed_thumbnail/plain/<author DID>/<thumb.ref.$link>@jpeg` for VODs and `/api/playback/<user>/stream.jpg?ts=<Date.now()/120000>` for live cards. Both are implementation evidence, not a documented contract. `getProfileCard` remains a documented image endpoint for creator/OG cards.
 
 ### Unknowns / do not claim
 
@@ -171,17 +171,19 @@ Probed from the developer's macOS host with plain `curl` (anonymous, no credenti
 | `GET https://cdn.stream.place/thumb/<thumb cid>` | not run | **DNS NXDOMAIN** from the local resolver and from public resolvers 1.1.1.1 and 8.8.8.8 (`dig`, 2026-11-28). The host does not resolve, so the thumbnail URLs Lumen builds cannot load. |
 | `GET /xrpc/place.stream.nosuch` (unknown method) | 401 | `{"message": "oauth session not found"}` (unknown routes do not return 404; do not rely on this) |
 
+Source-only follow-up at pinned commit `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0` (not host-fetched): current official VOD card helpers build `https://cdn.bsky.app/img/feed_thumbnail/plain/<author DID>/<thumb.ref.$link>@jpeg`; current official live cards build `/api/playback/<user>/stream.jpg?ts=<Date.now()/120000>`. The blob is documented as an `image/*` value max 1 MB, but the CDN URL pattern is implementation evidence only. The old `/api/playback/<user>/video/<tid>/thumb.jpg` route referenced in web routes has no matching Go handler at that commit and must not be used.
+
 ### What this changes in the research
 
 - The public host is `https://stream.place`. `api.stream.place` was not needed and was not probed further.
-- **Defect:** `src/api/parse.c` builds video and live thumbnails as `https://cdn.stream.place/thumb/<cid>`, and that host does not resolve on public DNS. Those thumbnails therefore fall back to initials. Nothing in this research shows a replacement video/live thumbnail endpoint. The only verified image endpoint is `getProfileCard`, which returns a JPEG; Lumen uses it only for creator cards, not as a claimed video/live thumbnail source.
+- **Resolved source defect, not a device-verified fix:** Lumen had built video and live thumbnails as `https://cdn.stream.place/thumb/<cid>`, and that host does not resolve on public DNS. Source review of `streamplace/streamplace@dcaae8f` found current VOD cards using the Bluesky image CDN with the author DID and blob link, and live cards using the `/api/playback/<user>/stream.jpg` route with a two-minute cache-busting bucket. Lumen now builds those URL shapes. No image request to either source was made in this pass, and no emulator or Wii U run has verified them. `getProfileCard` is the only image endpoint that was fetched successfully in the earlier host probe; it remains a creator/OG card source, not a claimed video/live thumbnail.
 - `getVideoList` with `limit=20` returned 9 items plus a cursor. Following the cursor returned 9 items and no cursor. The server can return fewer items than `limit`, so clients must end paging on an absent cursor or an empty page, not on a count.
 - Search is limited to creator handle prefix typeahead. No full-text video or stream search endpoint was observed in the Lexicon or in these probes. Lumen's Search must be described as creator search.
 - The observed live H.264 variant (`avc1.4d402a`) and VOD variant (`avc1.64002a`) are within the High/Main profile subset Lumen targets. Opus is advertised alongside AAC on the live master, so track selection must keep choosing AAC.
 
 ### Unknowns (not verified)
 
-- Thumbnail source for videos and live streams. The CDN host in the frontend source does not resolve, and `com.atproto.sync.getBlob` needs auth.
+- Whether the source-derived VOD (`cdn.bsky.app`) and live (`/api/playback/<user>/stream.jpg`) thumbnail URLs are reachable through the Wii U TLS stack, and whether live snapshots exist for the streams Lumen shows. Neither has been fetched from Lumen on a host target, emulator or console. `com.atproto.sync.getBlob` still needs auth.
 - `sid` lifetime, eviction and renewal behaviour under long live sessions.
 - Behaviour of unknown XRPC methods (401 observed; documented behaviour unknown).
 - Whether the signed `cdn.streamplace.com` URLs stay valid for the length of a VOD (token lifetime not documented), and whether Lumen's code path handles absolute CDN URLs. Not tested on any target.

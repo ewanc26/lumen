@@ -73,7 +73,7 @@ test_live_parser(void)
    CHECK(list.count == 1);
    CHECK_STR(list.items[0].creator_handle, "alice.test");
    CHECK_STR(list.items[0].title, "Morning stream");
-   CHECK_STR(list.items[0].thumbnail, "https://cdn.stream.place/thumb/bafy-thumb");
+   CHECK_STR(list.items[0].thumbnail, ""); /* filled by the live snapshot route */
    CHECK(list.items[0].viewer_count == 17);
    CHECK(list.items[0].live);
 }
@@ -98,7 +98,9 @@ test_video_parser(void)
    CHECK_STR(list.items[0].title, "A recording");
    CHECK(list.items[0].duration_ms == 372000);
    CHECK(list.items[0].views == 42);
-   CHECK_STR(list.items[0].thumbnail, "https://cdn.stream.place/thumb/bafy-cid-thumb");
+   CHECK_STR(list.items[0].thumbnail,
+             "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:bob/"
+             "bafy-cid-thumb@jpeg");
 }
 
 /* Pure media-key validation; no player or network is involved. */
@@ -212,13 +214,16 @@ test_video_detail_parser(void)
 {
    /* Fixture, not live data. */
    const char *json =
-       "{\"record\":{\"title\":\"Detail view\",\"createdAt\":\"2026-11-26T00:00:00Z\","
+       "{\"author\":{\"did\":\"did:plc:alice\"},"
+       "\"record\":{\"title\":\"Detail view\",\"createdAt\":\"2026-11-26T00:00:00Z\","
        "\"durationMs\":90000,\"thumb\":{\"ref\":{\"$link\":\"bafy-detail\"}}}}";
    lumen_video_detail detail;
    CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
    CHECK_STR(detail.title, "Detail view");
    CHECK(detail.duration_ms == 90000);
-   CHECK_STR(detail.thumbnail, "https://cdn.stream.place/thumb/bafy-detail");
+   CHECK_STR(detail.thumbnail,
+             "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:alice/"
+             "bafy-detail@jpeg");
 }
 
 /* Synthetic optional-field fixtures; none of these values are live data. */
@@ -1090,6 +1095,66 @@ test_profile_card_urls(void)
    CHECK(lumen_api_use_profile_cards(&list, "https://stream.place") == 0);
    CHECK(lumen_api_use_profile_cards(NULL, "https://stream.place") == 0);
    CHECK(lumen_api_use_profile_cards(&list, NULL) == 0);
+}
+
+/* Synthetic identifiers only. These check the source-derived URL shapes; no
+ * image was fetched, so no claim is made about a live host or target device. */
+static void
+test_thumbnail_sources(void)
+{
+   char url[LUMEN_URL_MAX];
+
+   CHECK(lumen_video_thumbnail_url("did:plc:alice", "bafy-thumb", url, sizeof(url)));
+   CHECK_STR(url, "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:alice/"
+                  "bafy-thumb@jpeg");
+
+   CHECK(lumen_video_thumbnail_url("did:plc:alice", "a b/c", url, sizeof(url)));
+   CHECK_STR(url, "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:alice/"
+                  "a%20b%2Fc@jpeg");
+
+   CHECK(!lumen_video_thumbnail_url("", "bafy-thumb", url, sizeof(url)));
+   CHECK(!lumen_video_thumbnail_url("did:plc:alice", "", url, sizeof(url)));
+   CHECK(!lumen_video_thumbnail_url("did:plc:alice", "bafy-thumb", NULL, sizeof(url)));
+   char tiny[16];
+   CHECK(!lumen_video_thumbnail_url("did:plc:alice", "bafy-thumb", tiny, sizeof(tiny)));
+
+   CHECK(lumen_live_thumbnail_url("https://stream.place/base/", "alice.test",
+                                  123456, url, sizeof(url)));
+   CHECK_STR(url, "https://stream.place/base/api/playback/alice.test/"
+                  "stream.jpg?ts=123456");
+   CHECK(lumen_live_thumbnail_url("https://stream.place", "did:plc:dave", 7,
+                                  url, sizeof(url)));
+   CHECK_STR(url, "https://stream.place/api/playback/did:plc:dave/stream.jpg?ts=7");
+   CHECK(!lumen_live_thumbnail_url("http://stream.place", "alice.test", 1,
+                                   url, sizeof(url)));
+   CHECK(!lumen_live_thumbnail_url("https://stream.place?x=1", "alice.test", 1,
+                                   url, sizeof(url)));
+   CHECK(!lumen_live_thumbnail_url("https://stream.place", "", 1,
+                                   url, sizeof(url)));
+   CHECK(!lumen_live_thumbnail_url("https://stream.place", "alice.test", 1,
+                                   url, 32));
+
+   lumen_stream_list streams;
+   lumen_stream_list_clear(&streams);
+   streams.count = 3;
+   snprintf(streams.items[0].creator_handle, sizeof(streams.items[0].creator_handle),
+            "%s", "alice.test");
+   snprintf(streams.items[0].thumbnail, sizeof(streams.items[0].thumbnail), "%s",
+            "https://cdn.stream.place/thumb/stale");
+   snprintf(streams.items[1].creator_did, sizeof(streams.items[1].creator_did), "%s",
+            "did:plc:dave");
+   snprintf(streams.items[2].creator_handle, sizeof(streams.items[2].creator_handle),
+            "%s", "carol.test");
+
+   CHECK(lumen_api_use_live_thumbnails(&streams, "https://stream.place", 99) == 3);
+   CHECK_STR(streams.items[0].thumbnail,
+             "https://stream.place/api/playback/alice.test/stream.jpg?ts=99");
+   CHECK_STR(streams.items[1].thumbnail,
+             "https://stream.place/api/playback/did:plc:dave/stream.jpg?ts=99");
+   CHECK_STR(streams.items[2].thumbnail,
+             "https://stream.place/api/playback/carol.test/stream.jpg?ts=99");
+   CHECK(lumen_api_use_live_thumbnails(NULL, "https://stream.place", 99) == 0);
+   CHECK(lumen_api_use_live_thumbnails(&streams, NULL, 99) == 0);
 }
 
 /* UI helpers are synthetic geometry checks, not claims about a rendered frame. */
@@ -2163,6 +2228,7 @@ main(void)
    test_api_base_url_safety();
    test_api_url_join();
    test_profile_card_urls();
+   test_thumbnail_sources();
    test_ellipsize_measure_calls();
    test_nav_direction();
    test_ui_layout();

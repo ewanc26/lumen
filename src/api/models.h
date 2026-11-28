@@ -68,6 +68,7 @@ typedef struct {
 typedef struct {
    char title[LUMEN_TITLE_MAX];
    char description[LUMEN_URL_MAX];
+   char creator_did[LUMEN_ID_MAX];
    char thumbnail[LUMEN_URL_MAX];
    uint64_t duration_ms;
    char created_at[LUMEN_TIME_MAX];
