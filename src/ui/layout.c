@@ -107,6 +107,41 @@ lumen_layout_row_at(int y, int top, int rows)
     return row;
 }
 
+void
+lumen_layout_clamp_focus(int *focus, int *scroll, int count, int rows)
+{
+    if (!focus || !scroll) {
+        return;
+    }
+    if (rows < 1) {
+        rows = 1;
+    }
+    if (count <= 0) {
+        *focus = 0;
+        *scroll = 0;
+        return;
+    }
+    if (*focus < 0) {
+        *focus = 0;
+    }
+    if (*focus >= count) {
+        *focus = count - 1;
+    }
+    if (*scroll < 0) {
+        *scroll = 0;
+    }
+    if (*focus < *scroll) {
+        *scroll = *focus;
+    }
+    if (*focus >= *scroll + rows) {
+        *scroll = *focus - rows + 1;
+    }
+    int max_scroll = count > rows ? count - rows : 0;
+    if (*scroll > max_scroll) {
+        *scroll = max_scroll;
+    }
+}
+
 int
 lumen_layout_next_nav(int current, int previous, int direction)
 {

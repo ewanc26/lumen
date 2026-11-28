@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- Navigation now keeps the focused row on screen and prevents scroll offsets from running past the end of a short list.
 - Text drawn after more than 160 strings in a single frame no longer disappears because the cache could not choose a replacement slot.
 - Decoded thumbnails keep their dimensions after Wolfram releases the pixel buffer, so cached images are no longer skipped as zero-sized and drawn blank.
 - GamePad creator-keyboard hints are no longer overwritten by the generic hint bar immediately after being drawn.
