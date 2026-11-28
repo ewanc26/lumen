@@ -20,6 +20,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/storage/settings.c \
            $(ROOT)/src/ui/duration.c \
            $(ROOT)/src/ui/layout.c \
+           $(ROOT)/src/ui/text_cache_policy.c \
            $(CJSON_SRC)
 
 HEADERS := $(sort $(wildcard $(ROOT)/src/*.h) $(wildcard $(ROOT)/src/*/*.h) \

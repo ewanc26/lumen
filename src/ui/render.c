@@ -1,5 +1,6 @@
 #include "ui/render.h"
 #include "ui/layout.h"
+#include "ui/text_cache_policy.h"
 #include "util/log.h"
 
 #include <stdio.h>
@@ -251,23 +252,16 @@ find_cached(lumen_render *r, lumen_font_id font, const char *text, SDL_Color col
 static lumen_text_entry *
 cache_text(lumen_render *r, lumen_font_id font, const char *text, SDL_Color colour)
 {
-   lumen_text_entry *slot = NULL;
-   uint32_t oldest = r->tick;
-
+   lumen_text_slot_view views[LUMEN_TEXT_CACHE_ENTRIES];
    for (int i = 0; i < LUMEN_TEXT_CACHE_ENTRIES; i++) {
-      lumen_text_entry *e = &r->text_cache[i];
-      if (!e->texture) {
-         slot = e;
-         break;
-      }
-      if (e->used < oldest) {
-         oldest = e->used;
-         slot = e;
-      }
+      views[i].occupied = r->text_cache[i].texture != NULL;
+      views[i].used_at = r->text_cache[i].used;
    }
-   if (!slot) {
+   int index = lumen_text_cache_victim(views, LUMEN_TEXT_CACHE_ENTRIES, r->tick);
+   if (index < 0) {
       return NULL;
    }
+   lumen_text_entry *slot = &r->text_cache[index];
 
    if (font < 0 || font >= LUMEN_FONT_COUNT || !r->fonts[font]) {
       return NULL;

@@ -43,6 +43,7 @@ semantic version tags.
 
 ### Fixed
 
+- Text drawn after more than 160 strings in a single frame no longer disappears because the cache could not choose a replacement slot.
 - Decoded thumbnails keep their dimensions after Wolfram releases the pixel buffer, so cached images are no longer skipped as zero-sized and drawn blank.
 - GamePad creator-keyboard hints are no longer overwritten by the generic hint bar immediately after being drawn.
 - Settings files with malformed boolean values are rejected instead of silently treating every non-`1` value as false.
