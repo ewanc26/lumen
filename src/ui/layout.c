@@ -18,6 +18,53 @@ upper(unsigned char c)
     return c >= 'a' && c <= 'z' ? (unsigned char) (c - 'a' + 'A') : c;
 }
 
+static bool
+is_continuation(unsigned char c)
+{
+    return (c & 0xC0) == 0x80;
+}
+
+/* Length of one well-formed UTF-8 codepoint at text, or 0 if it is malformed or
+ * incomplete. Keeps labels from emitting a bare lead byte as an "initial". */
+static size_t
+codepoint_at(const char *text, size_t available)
+{
+    if (available == 0) {
+        return 0;
+    }
+    unsigned char c = (unsigned char) text[0];
+    if (c < 0x80) {
+        return 1;
+    }
+    size_t len = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC2 ? 2 : 0;
+    if (len == 0 || len > available) {
+        return 0;
+    }
+    for (size_t i = 1; i < len; i++) {
+        if (!is_continuation((unsigned char) text[i])) {
+            return 0;
+        }
+    }
+    unsigned char second = (unsigned char) text[1];
+    if ((c == 0xE0 && second < 0xA0) || (c == 0xED && second > 0x9F) ||
+        (c == 0xF0 && second < 0x90) || (c == 0xF4 && second > 0x8F) ||
+        c > 0xF4) {
+        return 0;
+    }
+    return len;
+}
+
+static bool
+is_initial_cp(const char *text, size_t available, size_t *len)
+{
+    *len = codepoint_at(text, available);
+    if (*len == 0) {
+        return false;
+    }
+    unsigned char c = (unsigned char) text[0];
+    return is_word_char(c) || c >= 0x80;
+}
+
 /* Walk forward from a known boundary so a truncated label never ends in the
  * middle of a UTF-8 character. Input strings come from UTF-8 JSON responses. */
 static size_t
@@ -25,12 +72,11 @@ trim_utf8(const char *text, size_t len)
 {
     size_t i = 0;
     while (i < len) {
-        unsigned char c = (unsigned char) text[i];
-        int step = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC0 ? 2 : 1;
-        if (i + (size_t) step > len) {
+        size_t step = codepoint_at(text + i, len - i);
+        if (step == 0) {
             break;
         }
-        i += (size_t) step;
+        i += step;
     }
     return i;
 }
@@ -86,6 +132,15 @@ lumen_layout_settings_adjustable(int index)
            index < LUMEN_UI_SETTINGS_ROWS;
 }
 
+int
+lumen_layout_settings_touch_direction(int x, lumen_ui_rect row, int index)
+{
+    if (!lumen_layout_settings_adjustable(index) || x < row.x || x >= row.x + row.w) {
+        return 0;
+    }
+    return x < row.x + row.w / 2 ? -1 : 1;
+}
+
 lumen_ui_rect
 lumen_layout_tab_rect(int index)
 {
@@ -100,12 +155,10 @@ lumen_layout_tab_rect(int index)
 int
 lumen_layout_tab_at(int x, int y)
 {
-    if (y < 8 || y >= 8 + LUMEN_UI_TAB_H) {
-        return -1;
-    }
     for (int i = 0; i < LUMEN_UI_TAB_COUNT; i++) {
         lumen_ui_rect rect = lumen_layout_tab_rect(i);
-        if (x >= rect.x && x < rect.x + rect.w) {
+        if (x >= rect.x && x < rect.x + rect.w && y >= rect.y &&
+            y < rect.y + rect.h) {
             return i;
         }
     }
@@ -190,40 +243,84 @@ lumen_layout_kb_action_at(int x, int y)
     return -1;
 }
 
+static size_t
+next_initial(const char *label, size_t from, size_t len)
+{
+    for (size_t i = from; i < len;) {
+        size_t step = 0;
+        if (is_initial_cp(label + i, len - i, &step)) {
+            return i;
+        }
+        size_t cp = codepoint_at(label + i, len - i);
+        i += cp ? cp : 1;
+    }
+    return len;
+}
+
+static size_t
+skip_word(const char *label, size_t from, size_t len)
+{
+    size_t i = from;
+    while (i < len) {
+        size_t step = 0;
+        if (!is_initial_cp(label + i, len - i, &step)) {
+            break;
+        }
+        i += step;
+    }
+    return i;
+}
+
+static bool
+append_initial(const char *label, size_t at, size_t len, char *out, size_t out_size,
+               size_t *used)
+{
+    size_t step = 0;
+    if (!is_initial_cp(label + at, len - at, &step) || *used + step + 1 > out_size) {
+        return false;
+    }
+    unsigned char c = (unsigned char) label[at];
+    if (step == 1) {
+        out[(*used)++] = (char) upper(c);
+    } else {
+        memcpy(out + *used, label + at, step);
+        *used += step;
+    }
+    out[*used] = '\0';
+    return true;
+}
+
 void
 lumen_layout_initials(const char *label, char *out, size_t out_size)
 {
-    if (!out || out_size < 2) {
+    if (!out) {
         return;
     }
-    bool two_letters = out_size >= 3;
     out[0] = '\0';
-    if (!label) {
+    if (out_size < 2) {
+        return;
+    }
+
+    const char *text = label && label[0] ? label : "?";
+    size_t len = strlen(text);
+    size_t first = next_initial(text, 0, len);
+    if (first == len) {
         out[0] = '?';
         out[1] = '\0';
         return;
     }
 
-    size_t first = 0;
-    while (label[first] && !is_word_char((unsigned char) label[first])) {
-        first++;
-    }
-    if (!label[first]) {
+    size_t used = 0;
+    if (!append_initial(text, first, len, out, out_size, &used)) {
         out[0] = '?';
         out[1] = '\0';
         return;
     }
-    out[0] = (char) upper((unsigned char) label[first]);
-
-    size_t i = first + 1;
-    while (label[i] && is_word_char((unsigned char) label[i])) i++;
-    while (label[i] && !is_word_char((unsigned char) label[i])) i++;
-    if (label[i] && two_letters) {
-        out[1] = (char) upper((unsigned char) label[i]);
-        out[2] = '\0';
-        return;
+    size_t second = next_initial(text, skip_word(text, first, len), len);
+    if (second < len) {
+        /* A two-byte-per-character label may fit only the first initial. */
+        (void) append_initial(text, second, len, out, out_size, &used);
     }
-    out[1] = '\0';
 }
 
 bool
