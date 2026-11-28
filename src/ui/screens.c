@@ -96,9 +96,13 @@ item_count(const lumen_app *app)
          return (int) app->videos.count + (lumen_app_videos_more_available(app) ? 1 : 0);
       case LUMEN_TAB_CREATORS: return (int) app->creators.count;
       case LUMEN_TAB_DISCOVER:
-         return (int) (app->live.count > 8 ? 8 : app->live.count) +
-                (int) (app->videos.count > 8 ? 8 : app->videos.count);
-      case LUMEN_TAB_SETTINGS: return 9;
+         return (int) (app->live.count > LUMEN_UI_DISCOVER_MAX_PER_KIND
+                           ? LUMEN_UI_DISCOVER_MAX_PER_KIND
+                           : app->live.count) +
+                (int) (app->videos.count > LUMEN_UI_DISCOVER_MAX_PER_KIND
+                           ? LUMEN_UI_DISCOVER_MAX_PER_KIND
+                           : app->videos.count);
+      case LUMEN_TAB_SETTINGS: return LUMEN_UI_SETTINGS_ROWS;
       case LUMEN_TAB_PLAYER: return 1;
       default: return 0;
    }
@@ -662,8 +666,8 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
    int top = list_top(app, tv);
    int rows = visible_rows(m, tv, top);
    clamp_focus(app, count, rows);
-   int x = tv ? SIDEBAR_W + 42 : 20;
-   int w = m->width - x - (tv ? 42 : 20);
+   int x = lumen_layout_content_x(tv);
+   int w = lumen_layout_content_width(tv, m->width);
    int first_y = top;
 
    if (count == 0) {
@@ -867,8 +871,8 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    int top = list_top(app, tv);
    int rows = visible_rows(m, tv, top);
    clamp_focus(app, count, rows);
-   int x = tv ? SIDEBAR_W + 42 : 20;
-   int w = m->width - x - (tv ? 42 : 20);
+   int x = lumen_layout_content_x(tv);
+   int w = lumen_layout_content_width(tv, m->width);
    int first_y = top;
    char buffer[128];
 

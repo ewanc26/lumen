@@ -999,6 +999,15 @@ test_ui_layout(void)
           LUMEN_UI_DRC_WIDTH - LUMEN_UI_DRC_MARGIN * 2);
     CHECK(lumen_layout_header_width(true, 1) == 1);
 
+    /* Content cards use the same x/width on browse and settings screens. */
+    CHECK(lumen_layout_content_x(true) == LUMEN_UI_SIDEBAR_W + 42);
+    CHECK(lumen_layout_content_x(false) == 20);
+    CHECK(lumen_layout_content_width(true, LUMEN_UI_TV_WIDTH) ==
+          LUMEN_UI_TV_WIDTH - (LUMEN_UI_SIDEBAR_W + 42) - 42);
+    CHECK(lumen_layout_content_width(false, LUMEN_UI_DRC_WIDTH) ==
+          LUMEN_UI_DRC_WIDTH - 40);
+    CHECK(lumen_layout_content_width(true, 1) == 1);
+
     /* TV sidebar hints must finish above the global hint bar, in order. */
     lumen_ui_rect hint_bar = lumen_layout_hint_bar(LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT);
     CHECK(hint_bar.y == LUMEN_UI_TV_HEIGHT - LUMEN_UI_HINT_BAR_H);

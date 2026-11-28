@@ -198,6 +198,20 @@ lumen_layout_header_width(bool tv, int width)
     return width > left + right ? width - left - right : 1;
 }
 
+int
+lumen_layout_content_x(bool tv)
+{
+    return tv ? LUMEN_UI_SIDEBAR_W + 42 : 20;
+}
+
+int
+lumen_layout_content_width(bool tv, int width)
+{
+    int x = lumen_layout_content_x(tv);
+    int right = tv ? 42 : 20;
+    return width > x + right ? width - x - right : 1;
+}
+
 lumen_ui_rect
 lumen_layout_hint_bar(int width, int height)
 {

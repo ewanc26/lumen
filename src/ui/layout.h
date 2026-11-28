@@ -63,7 +63,9 @@
 #define LUMEN_UI_DRC_SEARCH_Y 64
 #define LUMEN_UI_DRC_SEARCH_H 42
 #define LUMEN_UI_SETTINGS_ROWS 9
+_Static_assert(LUMEN_UI_SETTINGS_ROWS == 9, "settings row count changed");
 #define LUMEN_UI_SETTINGS_ADJUSTABLE_ROWS 6
+#define LUMEN_UI_DISCOVER_MAX_PER_KIND 8
 
 #define LUMEN_UI_KB_PAGES 3
 #define LUMEN_UI_KB_ROWS 5
@@ -106,6 +108,8 @@ int lumen_layout_next_nav(int current, int previous, int direction);
 lumen_ui_rect lumen_layout_search_rect(bool tv);
 int lumen_layout_list_top(bool tv, bool creators);
 int lumen_layout_header_width(bool tv, int width);
+int lumen_layout_content_x(bool tv);
+int lumen_layout_content_width(bool tv, int width);
 lumen_ui_rect lumen_layout_hint_bar(int width, int height);
 lumen_ui_rect lumen_layout_tv_sidebar_hint(int height, int row);
 lumen_ui_rect lumen_layout_status_pill(bool tv, int width, int height,
