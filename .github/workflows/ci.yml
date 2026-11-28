@@ -9,12 +9,13 @@ jobs:
   build-and-test:
     name: host tests + Wii U cross-build
     runs-on: ubuntu-latest
-    container: devkitpro/devkitppc:latest
+    # Pinned from the Docker Hub tag digest verified on 2026-11-28.
+    container: devkitpro/devkitppc@sha256:04bab308c032848c1ca5a09c02b4aaa4d505efd7996aab05b9a4eb15231b2868
     env:
       DEVKITPRO: /opt/devkitpro
       DEVKITPPC: /opt/devkitpro/devkitPPC
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Prepare pinned Wolfram checkout
         run: ./tools/setup-wolfram.sh
@@ -29,7 +30,7 @@ jobs:
         run: make -j2
 
       - name: Upload build artefacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lumen-wiiu
           path: |

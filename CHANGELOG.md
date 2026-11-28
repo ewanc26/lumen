@@ -27,6 +27,7 @@ semantic version tags.
 
 ### Changed
 
+- CI now pins the devkitPro container by verified manifest digest and its actions by commit SHA instead of tracking floating tags.
 - Research notes now describe the actual pinned Wolfram clone setup instead of a planned submodule.
 - Test records now mention canonical boolean settings validation in the host-check summary.
 - Repository guidelines now point to the implemented `src/api/` and `src/playback/` directories.
