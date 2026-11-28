@@ -1,10 +1,11 @@
 #include "net/image_cache.h"
+#include "net/image_limits.h"
 #include "util/log.h"
 
-#include <SDL_image.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <wolfram/image.h>
 
 #define IMAGE_URL_MAX 512
 #define IMAGE_MAX_BYTES (256u * 1024u)
@@ -107,7 +108,7 @@ lumen_image_cache_create(lumen_render *render, lumen_api *api, int entries,
    cache->render = render;
    cache->api = api;
    cache->entry_count = entries > IMAGE_QUEUE_MAX ? IMAGE_QUEUE_MAX : entries;
-   cache->max_dimension = max_decode_dimension > 0 ? max_decode_dimension : 320;
+   cache->max_dimension = lumen_image_safe_dimension(max_decode_dimension);
    cache->slots = calloc((size_t) cache->entry_count, sizeof(*cache->slots));
    cache->mutex = SDL_CreateMutex();
    cache->wake = SDL_CreateCond();
@@ -211,50 +212,29 @@ static SDL_Texture *
 decode_bounded(lumen_image_cache *cache, const unsigned char *raw, size_t len,
                int *out_w, int *out_h)
 {
-   SDL_RWops *rw = SDL_RWFromMem((void *) raw, (int) len);
-   if (!rw) {
-      return NULL;
-   }
-   SDL_Surface *surface = IMG_Load_RW(rw, 1);
-   if (!surface) {
-      return NULL;
-   }
-
-   SDL_Surface *converted = SDL_ConvertSurfaceFormat(surface, SDL_PIXELFORMAT_ABGR8888, 0);
-   SDL_FreeSurface(surface);
-   if (!converted) {
+   /* Wolfram checks encoded dimensions before allocating pixels and caps the
+    * source at WF_IMAGE_MAX_SOURCE_DIM. Decoding with SDL_image here would
+    * allocate the full surface first, so a small hostile image could exhaust
+    * the console's memory before the downscale ran. */
+   wf_image_rgba image = {0};
+   wf_status status = wf_image_decode_rgba(raw, len, cache->max_dimension, &image);
+   if (status != WF_OK || !image.pixels || image.width <= 0 || image.height <= 0) {
+      wf_image_rgba_free(&image);
       return NULL;
    }
 
-   float scale = 1.0f;
-   if (converted->w > cache->max_dimension || converted->h > cache->max_dimension) {
-      scale = (float) cache->max_dimension /
-              (float) (converted->w > converted->h ? converted->w : converted->h);
+   SDL_Texture *texture =
+       SDL_CreateTexture(cache->render->renderer, SDL_PIXELFORMAT_RGBA8888,
+                         SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+   if (texture && SDL_UpdateTexture(texture, NULL, image.pixels,
+                                    (int) image.width * 4) != 0) {
+      SDL_DestroyTexture(texture);
+      texture = NULL;
    }
-   int target_w = converted->w;
-   int target_h = converted->h;
-   SDL_Surface *scaled = NULL;
-   if (scale < 1.0f) {
-      target_w = converted->w > 0 ? (int) (converted->w * scale) : 1;
-      target_h = converted->h > 0 ? (int) (converted->h * scale) : 1;
-      if (target_w < 1) target_w = 1;
-      if (target_h < 1) target_h = 1;
-      scaled = SDL_CreateRGBSurfaceWithFormat(0, target_w, target_h, 32,
-                                              SDL_PIXELFORMAT_ABGR8888);
-      if (!scaled) {
-         SDL_FreeSurface(converted);
-         return NULL;
-      }
-      SDL_SoftStretch(converted, NULL, scaled, NULL);
-   }
-
-   SDL_Texture *texture = SDL_CreateTextureFromSurface(cache->render->renderer,
-                                                       scaled ? scaled : converted);
-   SDL_FreeSurface(scaled);
-   SDL_FreeSurface(converted);
+   wf_image_rgba_free(&image);
    if (texture) {
-      *out_w = target_w;
-      *out_h = target_h;
+      *out_w = image.width;
+      *out_h = image.height;
    }
    return texture;
 }

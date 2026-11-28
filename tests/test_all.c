@@ -5,6 +5,7 @@
 #include "api/parse.h"
 #include "app/refresh.h"
 #include "api/urls.h"
+#include "net/image_limits.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
 #include "ui/layout.h"
@@ -552,6 +553,17 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Pure thumbnail budget checks; no image bytes or network are involved. */
+static void
+test_image_limits(void)
+{
+    CHECK(lumen_image_safe_dimension(360) == 360);
+    CHECK(lumen_image_safe_dimension(1) == 1);
+    CHECK(lumen_image_safe_dimension(0) == 1);
+    CHECK(lumen_image_safe_dimension(-20) == 1);
+    CHECK(lumen_image_safe_dimension(100000) == LUMEN_IMAGE_SOURCE_MAX);
+}
+
 /* Synthetic clock values only; no network or wall-clock dependency. */
 static void
 test_refresh_backoff(void)
@@ -583,6 +595,7 @@ main(void)
    test_bad_playlists();
    test_settings();
    test_video_paging();
+   test_image_limits();
    test_refresh_backoff();
    test_profile_card_urls();
    test_ui_layout();
