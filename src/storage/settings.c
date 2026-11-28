@@ -1,11 +1,29 @@
 #include "storage/settings.h"
 
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define FORMAT_VERSION 1
-#define LINE_MAX 320
+#define LUMEN_SETTINGS_LINE_MAX 320
+
+static bool
+parse_number(const char *text, long min, long max, long *out)
+{
+   if (!text || !*text || !out) {
+      return false;
+   }
+   errno = 0;
+   char *end = NULL;
+   long value = strtol(text, &end, 10);
+   if (errno == ERANGE || end == text || *end != '\0' || value < min || value > max) {
+      return false;
+   }
+   *out = value;
+   return true;
+}
 
 void
 lumen_settings_defaults(lumen_settings *s)
@@ -40,7 +58,7 @@ lumen_quality_label(lumen_quality quality)
 bool
 lumen_settings_load(const char *path, lumen_settings *s)
 {
-   char line[LINE_MAX];
+   char line[LUMEN_SETTINGS_LINE_MAX];
    int seen_version = -1;
    bool ok = true;
 
@@ -72,36 +90,37 @@ lumen_settings_load(const char *path, lumen_settings *s)
       const char *key = line;
       const char *val = eq + 1;
 
+      long number = 0;
       if (strcmp(key, "version") == 0) {
-         seen_version = atoi(val);
+         if (!parse_number(val, INT_MIN, INT_MAX, &number)) {
+            ok = false;
+            break;
+         }
+         seen_version = (int) number;
       } else if (strcmp(key, "quality") == 0) {
-         int q = atoi(val);
-         if (q < LUMEN_QUALITY_AUTO || q > LUMEN_QUALITY_SOURCE) {
+         if (!parse_number(val, LUMEN_QUALITY_AUTO, LUMEN_QUALITY_SOURCE, &number)) {
             ok = false;
             break;
          }
-         s->quality = (lumen_quality) q;
+         s->quality = (lumen_quality) number;
       } else if (strcmp(key, "volume") == 0) {
-         int v = atoi(val);
-         if (v < 0 || v > 100) {
+         if (!parse_number(val, 0, 100, &number)) {
             ok = false;
             break;
          }
-         s->volume = v;
+         s->volume = (int) number;
       } else if (strcmp(key, "text_scale") == 0) {
-         int v = atoi(val);
-         if (v < 0 || v > 1) {
+         if (!parse_number(val, 0, 1, &number)) {
             ok = false;
             break;
          }
-         s->text_scale = v;
+         s->text_scale = (int) number;
       } else if (strcmp(key, "timeout_ms") == 0) {
-         long v = strtol(val, NULL, 10);
-         if (v < 5000 || v > 120000) {
+         if (!parse_number(val, 5000, 120000, &number)) {
             ok = false;
             break;
          }
-         s->timeout_ms = v;
+         s->timeout_ms = number;
       } else if (strcmp(key, "load_thumbnails") == 0) {
          s->load_thumbnails = strcmp(val, "1") == 0;
       } else if (strcmp(key, "off_tv_playback") == 0) {
@@ -127,7 +146,7 @@ lumen_settings_load(const char *path, lumen_settings *s)
 bool
 lumen_settings_save(const char *path, const lumen_settings *s)
 {
-   char tmp[LINE_MAX];
+   char tmp[LUMEN_SETTINGS_LINE_MAX];
    if (!path) {
       return false;
    }
