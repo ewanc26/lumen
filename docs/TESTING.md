@@ -8,10 +8,10 @@ Command: `make test`
 
 - Runs `tests/test_all.c` with the host C compiler.
 - Uses synthetic JSON and HLS fixtures only. Fixtures are labelled in the source and are **not** live Stream.place responses, captures or signed URLs.
-- Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
+- Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection, settings load/save validation, profile-card URL construction and creator thumbnail fallback selection.
 - Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
 
-Verified locally on macOS, 2026-11-28: 180 checks, 0 failures (includes Videos paging-append checks, the page-size invariant and the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation).
+Verified locally on macOS, 2026-11-28: 199 checks, 0 failures (includes Videos paging-append checks, the page-size invariant, the SDL-free UI layout checks for rows, exact tab taps, keyboard buttons, clamped touch coordinates, settings tap directions, UTF-8 initials and ellipsis truncation, and profile-card URL construction/encoding checks).
 
 Clean-clone check, 2026-11-28, commit `e29da98460ffb09106894c6f091f1acb059ea44b`: the branch was cloned from the local repository into an empty scratch directory with a clean working tree. `./tools/setup-wolfram.sh`, `./tools/setup-wolfram.sh --check-only` and `./tools/setup-ffmpeg.sh` all exited 0. `make test` exited 0 with 101 checks and 0 failures. `make -j8` exited 0 with 0 compiler warnings and produced `lumen.rpx` (3,495,846 bytes) and `lumen.wuhb` (8,994,496 bytes). This was not run from GitHub, because the branch has not been pushed (see CI status below).
 
@@ -43,6 +43,12 @@ exited 0, `make test` reported 180 checks with 0 failures, and `make -j2` rebuil
 layout module, keyboard changes, creator/tab dispatch, touch clamping, settings input,
 navigation cleanup and live text-scale switch compile and package; it does not verify
 rendered output, touch input or playback on hardware.
+
+Creator thumbnails branch (`feat/creator-profile-thumbnails`), 2026-11-28: both
+pinned-checkout scripts exited 0, `make test` reported 199 checks with 0 failures, and
+`make -j2` rebuilt `lumen.rpx` and `lumen.wuhb`. This verifies that the URL helper and
+its use in creator search compile and package; it does not verify that `getProfileCard`
+responds from the Wii U TLS stack or that the returned image renders on hardware.
 
 A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
 
