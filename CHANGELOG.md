@@ -109,3 +109,7 @@ semantic version tags.
 - Settings now labels GamePad playback as "Both screens" and Exit as "Press A".
 - Leaving playback through Settings or a section switch stops and releases the player
   instead of leaving a paused session behind.
+
+### Security
+
+- Concurrent TLS handshakes now claim unique DRBG counter blocks, so the shared RNG callback cannot reuse randomness across the loader, thumbnail and playback threads.

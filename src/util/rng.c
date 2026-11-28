@@ -1,6 +1,7 @@
 #include "util/rng.h"
 #include "util/log.h"
 #include "util/paths.h"
+#include "util/rng_stream.h"
 
 #include <mbedtls/sha256.h>
 #include <stdio.h>
@@ -13,7 +14,7 @@
 #define SEED_SIZE 64
 
 static unsigned char s_key[32];
-static unsigned int s_counter;
+static lumen_rng_stream s_stream;
 static bool s_ready;
 
 static void
@@ -40,7 +41,7 @@ lumen_rng_random(void *userdata, unsigned char *output, size_t len)
 
    while (len > 0) {
       size_t take = len < sizeof(block) ? len : sizeof(block);
-      hash_block(s_counter++, block);
+      hash_block(lumen_rng_stream_next(&s_stream), block);
       memcpy(output, block, take);
       output += take;
       len -= take;
@@ -109,7 +110,7 @@ lumen_rng_init(const char *seed_path)
    mbedtls_sha256_update(&ctx, (const unsigned char *) label, sizeof(label) - 1);
    mbedtls_sha256_finish_ret(&ctx, s_key);
    mbedtls_sha256_free(&ctx);
-   s_counter = 0;
+   lumen_rng_stream_reset(&s_stream, 0);
    s_ready = true;
 
 #ifdef LUMEN_HAS_WOLFRAM
@@ -147,7 +148,7 @@ void
 lumen_rng_shutdown(void)
 {
    memset(s_key, 0, sizeof(s_key));
-   s_counter = 0;
+   lumen_rng_stream_reset(&s_stream, 0);
    s_ready = false;
 }
 
