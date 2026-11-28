@@ -140,9 +140,9 @@ lumen_api_health(lumen_api *api)
    if (!base) {
       return WF_ERR_ALLOC;
    }
-   int n = snprintf(url, sizeof(url), "%s/api/healthz", base);
+   bool joined = lumen_api_join_url(base, "/api/healthz", url, sizeof(url));
    free(base);
-   if (n < 0 || (size_t) n >= sizeof(url)) {
+   if (!joined) {
       return WF_ERR_INVALID_ARG;
    }
 

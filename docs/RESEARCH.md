@@ -117,7 +117,7 @@ Playback endpoints (all anonymous; `sid` propagated from playlists):
 
 Authenticated/broadcast endpoints exist but are explicitly **out of scope**: `getPlaybackSession`, WHEP, clips, uploads, publish/update/delete, webhooks. Do not implement them in Lumen.
 
-Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty body** (parse status only). Public `/healthz` is the web app shell, not a health endpoint.
+Connectivity: `GET /api/healthz` is public and returns HTTP 200 with an **empty body** (parse status only). Public `/healthz` is the web app shell, not a health endpoint. Lumen joins this rooted path beneath the configured service base URL; only the public `https://stream.place/api/healthz` form was verified, not a path-prefixed self-hosted health URL.
 
 ### HLS and media facts [verified]
 
