@@ -172,7 +172,9 @@ lumen_api_get_live(lumen_api *api, lumen_stream_list *out)
 {
    char *body = NULL;
    size_t len = 0;
-   wf_xrpc_param params[] = {{"limit", "40"}};
+   char limit[8];
+   snprintf(limit, sizeof(limit), "%d", LUMEN_MAX_STREAMS);
+   wf_xrpc_param params[] = {{"limit", limit}};
    wf_status st = fetch_json(api, "place.stream.live.getLiveUsers", params, 1, &body, &len,
                               NULL);
    if (st != WF_OK) {

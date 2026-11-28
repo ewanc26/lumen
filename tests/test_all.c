@@ -79,6 +79,33 @@ test_live_parser(void)
    CHECK(list.items[0].live);
 }
 
+/* Synthetic bounded-page fixture, not live data. Upstream's documented live
+ * default and official web hook both use 50; there is no response cursor. */
+static void
+test_live_page_cap(void)
+{
+   char json[16384];
+   size_t used = 0;
+   used += (size_t) snprintf(json + used, sizeof(json) - used, "{\"streams\":[");
+   for (size_t i = 0; i < LUMEN_MAX_STREAMS + 1; i++) {
+      if (i) {
+         used += (size_t) snprintf(json + used, sizeof(json) - used, ",");
+      }
+      used += (size_t) snprintf(json + used, sizeof(json) - used,
+                               "{\"uri\":\"at://did:plc:u%zu/place.stream.live/x\","
+                               "\"author\":{\"did\":\"did:plc:u%zu\"},"
+                               "\"record\":{\"title\":\"t\"},"
+                               "\"viewerCount\":{\"count\":1}}", i, i);
+   }
+   used += (size_t) snprintf(json + used, sizeof(json) - used, "]}");
+   CHECK(used < sizeof(json));
+
+   lumen_stream_list list;
+   CHECK(lumen_parse_live_users(json, used, &list));
+   CHECK(LUMEN_MAX_STREAMS == 50);
+   CHECK(list.count == LUMEN_MAX_STREAMS);
+}
+
 static void
 test_video_parser(void)
 {
@@ -2228,6 +2255,7 @@ int
 main(void)
 {
    test_live_parser();
+   test_live_page_cap();
    test_video_parser();
    test_number_limits();
    test_range_limits();

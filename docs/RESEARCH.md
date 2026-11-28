@@ -106,6 +106,8 @@ All XRPC paths are anonymous reads unless noted; parameters are URL query parame
 | `GET /xrpc/place.stream.media.getVideo` | `uri` (AT-URI) | `uri`, `cid`, `author`, `record`, `likeCount`, `viewCounts`, `tracks` |
 | `GET /xrpc/place.stream.game.search` | `q`, `limit`, `cursor`, `types` | game/entity search proxied from the games catalog |
 
+`getLiveUsers` has no response cursor. Lumen requests `limit=50`, matching the Lexicon default and the official web hook at pinned commit `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0` ([hook](https://github.com/streamplace/streamplace/blob/dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0/js/web/src/hooks/use-live-users.ts#L18-L32)); the `before` parameter is Lexicon-documented but implementation-only with `sort=latest`, so Lumen does not claim live pagination.
+
 Playback endpoints (all anonymous; `sid` propagated from playlists):
 
 | Endpoint | Parameters | Body |
