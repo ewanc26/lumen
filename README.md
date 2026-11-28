@@ -62,16 +62,17 @@ No release has been published yet. When one is, its `.wuhb` will be attached to 
 ## Build and test
 
 ```sh
+make setup-host                # host-only: checkout and verify pinned sources
+make test                      # host-only parsing, settings, layout, scheduling and input-state tests
+
 export DEVKITPRO=/opt/devkitpro
 export DEVKITPPC=/opt/devkitpro/devkitPPC
-./tools/setup-wolfram.sh       # checkout and verify the pinned Wolfram dependency
-./tools/setup-ffmpeg.sh        # checkout and build the pinned playback libraries
-make test                      # host-only parsing, settings, layout, scheduling and input-state tests
+make setup                     # build the pinned Wolfram and playback libraries
 make                           # Wii U cross-build: lumen.rpx and lumen.wuhb
 make bundle                    # copy the WUHB and generate a fresh entropy seed
 ```
 
-`make test` needs no devkitPro. `make` writes `lumen.rpx` and `lumen.wuhb` to the repository root. `make bundle` prepares `dist/wiiu/apps/lumen.wuhb` and `dist/wiiu/apps/lumen/entropy.bin`.
+`make setup-host`, `make setup` without a configured toolchain and `make test` need no devkitPro; they verify the pinned checkouts without building Wii U libraries. `make` writes `lumen.rpx` and `lumen.wuhb` to the repository root. `make bundle` prepares `dist/wiiu/apps/lumen.wuhb` and `dist/wiiu/apps/lumen/entropy.bin`.
 
 A successful cross-build proves that Lumen, Wolfram and the minimal FFmpeg-wiiu libraries compile and package together. It does not prove that anything runs on an emulator or console.
 
