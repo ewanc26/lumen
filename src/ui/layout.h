@@ -40,6 +40,13 @@
 #define LUMEN_UI_TV_SIDEBAR_HINT_BOTTOM_GAP 8
 #define LUMEN_UI_TV_SIDEBAR_HINT_X 30
 #define LUMEN_UI_TV_SIDEBAR_HINT_W (LUMEN_UI_SIDEBAR_W - 60)
+/* Status pills sit above the footer. On TV they start after the sidebar so they
+ * cannot cover its hint lines; on DRC the keyboard keeps its dedicated row. */
+#define LUMEN_UI_STATUS_Y_OFFSET 92
+#define LUMEN_UI_STATUS_H 34
+#define LUMEN_UI_STATUS_DRC_H 30
+#define LUMEN_UI_TV_STATUS_X (LUMEN_UI_SIDEBAR_W + 42)
+#define LUMEN_UI_TV_STATUS_RIGHT 42
 /* Main-tab ids mirror lumen_tab in app.h. They live here so navigation can be
  * checked on the host without SDL. */
 #define LUMEN_NAV_DISCOVER 0
@@ -97,6 +104,8 @@ int lumen_layout_list_top(bool tv, bool creators);
 int lumen_layout_header_width(bool tv, int width);
 lumen_ui_rect lumen_layout_hint_bar(int width, int height);
 lumen_ui_rect lumen_layout_tv_sidebar_hint(int height, int row);
+lumen_ui_rect lumen_layout_status_pill(bool tv, int width, int height,
+                                       bool keyboard_open);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
 bool lumen_layout_settings_adjustable(int index);
