@@ -762,7 +762,7 @@ draw_search(lumen_app *app, lumen_render *render, lumen_surface_id surface)
             app->keyboard_open ? "_" : "");
    draw_clipped(render, LUMEN_FONT_BODY, label, field.x + 14, field.y + 12,
                 field.w - 28, LUMEN_TEXT);
-   if (surface == LUMEN_SURFACE_TV) {
+   if (surface == LUMEN_SURFACE_TV && !app->keyboard_open) {
       lumen_draw_text(render, LUMEN_FONT_CAPTION,
                       "Y opens the keyboard. Prefix search only, as provided by Stream.place.",
                       SIDEBAR_W + 42, 76, LUMEN_MUTED);
@@ -951,7 +951,7 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
       case LUMEN_TAB_CREATORS:
          draw_search(app, render, surface);
          draw_browse(app, render, surface, "Creators", "Find a creator by handle prefix");
-         if (app->keyboard_open && surface == LUMEN_SURFACE_DRC) {
+         if (app->keyboard_open) {
             draw_keyboard(app, render);
          }
          break;

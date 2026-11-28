@@ -117,7 +117,7 @@ bool lumen_layout_clamp_touch(float x, float y, int width, int height,
 bool lumen_layout_video_visible(bool tv, bool off_tv_playback);
 bool lumen_layout_settings_adjustable(int index);
 int lumen_layout_settings_touch_direction(int x, lumen_ui_rect row, int index);
-/* The on-screen keyboard is drawn only on the DRC and supplies its own hint
+/* The on-screen keyboard is drawn on both screens and supplies its own hint
  * bar while open. */
 bool lumen_layout_keyboard_hints_active(bool tv, bool keyboard_open);
 

@@ -47,6 +47,7 @@ semantic version tags.
 
 ### Fixed
 
+- The creator keyboard now appears on both screens, so a TV-opened keyboard is visible and keeps its own hints instead of hiding generic hints.
 - Conflicting navigation buttons now cancel instead of applying two moves in one frame; the on-screen keyboard also turns its page only once when R and Y are both held.
 - Profile-card URLs now reject unsafe configured bases with userinfo, query strings or fragments instead of producing malformed avatar URLs.
 - Health checks now join `/api/healthz` beneath a configured base URL without duplicating trailing slashes, and reject unsafe bases or paths before sending a request.
