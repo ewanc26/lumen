@@ -1,0 +1,28 @@
+# Build outputs
+build/
+dist/
+*.elf
+*.rpx
+*.wuhb
+*.map
+*.dSYM/
+
+# devkitPro / Wolfram build products
+build-wiiu/
+build-3ds/
+external/wolfram/
+external/ffmpeg/
+external/ffmpeg-build/
+
+# Editor / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Generated sources and host test binaries
+src/util/buildinfo_gen.h
+tests/test_all
+
+# Local diagnostics
+*.log

@@ -1,0 +1,191 @@
+#include "api/parse.h"
+
+#include <cJSON.h>
+#include <stdio.h>
+#include <string.h>
+
+static void
+copy_str(const cJSON *obj, const char *key, char *out, size_t out_size)
+{
+   const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
+   if (cJSON_IsString(v) && v->valuestring) {
+      snprintf(out, out_size, "%s", v->valuestring);
+   }
+}
+
+static void
+copy_author(const cJSON *obj, char *did, size_t did_size, char *handle, size_t handle_size,
+            char *name, size_t name_size, char *avatar, size_t avatar_size)
+{
+   const cJSON *a = obj ? cJSON_GetObjectItemCaseSensitive(obj, "author") : NULL;
+   if (!cJSON_IsObject(a)) {
+      return;
+   }
+   copy_str(a, "did", did, did_size);
+   copy_str(a, "handle", handle, handle_size);
+   copy_str(a, "displayName", name, name_size);
+   copy_str(a, "avatar", avatar, avatar_size);
+}
+
+static void
+copy_thumb(const cJSON *record, char *out, size_t out_size)
+{
+   const cJSON *thumb = record ? cJSON_GetObjectItemCaseSensitive(record, "thumb") : NULL;
+   const cJSON *ref = thumb ? cJSON_GetObjectItemCaseSensitive(thumb, "ref") : NULL;
+   const cJSON *link = ref ? cJSON_GetObjectItemCaseSensitive(ref, "$link") : NULL;
+   const cJSON *cid = thumb ? cJSON_GetObjectItemCaseSensitive(thumb, "cid") : NULL;
+   const cJSON *value = cJSON_IsString(link) ? link : cid;
+   if (cJSON_IsString(value) && value->valuestring) {
+      snprintf(out, out_size, "https://cdn.stream.place/thumb/%s", value->valuestring);
+   }
+}
+
+static uint64_t
+number_u64(const cJSON *obj, const char *key)
+{
+   const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
+   if (cJSON_IsNumber(v) && v->valuedouble > 0) {
+      return (uint64_t) v->valuedouble;
+   }
+   return 0;
+}
+
+int
+lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
+{
+   if (!json || !out) {
+      return 0;
+   }
+   memset(out, 0, sizeof(*out));
+   cJSON *root = cJSON_ParseWithLength(json, len);
+   if (!root) {
+      return 0;
+   }
+   const cJSON *streams = cJSON_GetObjectItemCaseSensitive(root, "streams");
+   if (!cJSON_IsArray(streams)) {
+      cJSON_Delete(root);
+      return 0;
+   }
+
+   const cJSON *item = NULL;
+   cJSON_ArrayForEach(item, streams) {
+      if (out->count >= LUMEN_MAX_STREAMS || !cJSON_IsObject(item)) {
+         break;
+      }
+      lumen_stream *s = &out->items[out->count++];
+      const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
+      copy_str(item, "uri", s->uri, sizeof(s->uri));
+      copy_str(item, "cid", s->cid, sizeof(s->cid));
+      copy_str(item, "indexedAt", s->started_at, sizeof(s->started_at));
+      copy_author(item, s->creator_did, sizeof(s->creator_did),
+                  s->creator_handle, sizeof(s->creator_handle),
+                  s->title, 1, /* discard display name here */
+                  s->thumbnail, 0);
+      copy_str(record, "title", s->title, sizeof(s->title));
+      if (cJSON_IsObject(record)) {
+         copy_str(record, "createdAt", s->started_at, sizeof(s->started_at));
+         copy_thumb(record, s->thumbnail, sizeof(s->thumbnail));
+      }
+      const cJSON *vc = cJSON_GetObjectItemCaseSensitive(item, "viewerCount");
+      s->viewer_count = (int) number_u64(vc, "count");
+      s->live = true;
+   }
+   cJSON_Delete(root);
+   return out->count > 0;
+}
+
+int
+lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
+{
+   if (!json || !out) {
+      return 0;
+   }
+   memset(out, 0, sizeof(*out));
+   cJSON *root = cJSON_ParseWithLength(json, len);
+   if (!root) {
+      return 0;
+   }
+   copy_str(root, "cursor", out->cursor, sizeof(out->cursor));
+   const cJSON *videos = cJSON_GetObjectItemCaseSensitive(root, "videos");
+   if (!cJSON_IsArray(videos)) {
+      cJSON_Delete(root);
+      return 0;
+   }
+
+   const cJSON *item = NULL;
+   cJSON_ArrayForEach(item, videos) {
+      if (out->count >= LUMEN_MAX_VIDEOS || !cJSON_IsObject(item)) {
+         break;
+      }
+      lumen_video *v = &out->items[out->count++];
+      const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
+      copy_str(item, "uri", v->uri, sizeof(v->uri));
+      copy_str(item, "cid", v->cid, sizeof(v->cid));
+      copy_author(item, v->creator_did, sizeof(v->creator_did),
+                  v->creator_handle, sizeof(v->creator_handle),
+                  v->title, 1, v->thumbnail, 0);
+      if (cJSON_IsObject(record)) {
+         copy_str(record, "title", v->title, sizeof(v->title));
+         copy_str(record, "createdAt", v->created_at, sizeof(v->created_at));
+         v->duration_ms = number_u64(record, "durationMs");
+         copy_thumb(record, v->thumbnail, sizeof(v->thumbnail));
+      }
+      const cJSON *counts = cJSON_GetObjectItemCaseSensitive(item, "viewCounts");
+      v->views = (int) number_u64(counts, "count");
+   }
+   cJSON_Delete(root);
+   return out->count > 0;
+}
+
+int
+lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
+{
+   if (!json || !out) {
+      return 0;
+   }
+   memset(out, 0, sizeof(*out));
+   cJSON *root = cJSON_ParseWithLength(json, len);
+   if (!root) {
+      return 0;
+   }
+   const cJSON *actors = cJSON_GetObjectItemCaseSensitive(root, "actors");
+   if (!cJSON_IsArray(actors)) {
+      cJSON_Delete(root);
+      return 0;
+   }
+
+   const cJSON *item = NULL;
+   cJSON_ArrayForEach(item, actors) {
+      if (out->count >= LUMEN_MAX_CREATORS || !cJSON_IsObject(item)) {
+         break;
+      }
+      char handle[LUMEN_ID_MAX];
+      lumen_creator *c = &out->items[out->count++];
+      copy_str(item, "did", c->did, sizeof(c->did));
+      copy_str(item, "handle", handle, sizeof(handle));
+      snprintf(c->handle, sizeof(c->handle), "%s", handle);
+      snprintf(c->display_name, sizeof(c->display_name), "@%s", handle);
+   }
+   cJSON_Delete(root);
+   return out->count > 0;
+}
+
+int
+lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
+{
+   if (!json || !out) {
+      return 0;
+   }
+   memset(out, 0, sizeof(*out));
+   cJSON *root = cJSON_ParseWithLength(json, len);
+   if (!root) {
+      return 0;
+   }
+   const cJSON *record = cJSON_GetObjectItemCaseSensitive(root, "record");
+   copy_str(record, "title", out->title, sizeof(out->title));
+   copy_str(record, "createdAt", out->created_at, sizeof(out->created_at));
+   out->duration_ms = number_u64(record, "durationMs");
+   copy_thumb(record, out->thumbnail, sizeof(out->thumbnail));
+   cJSON_Delete(root);
+   return out->title[0] != '\0';
+}

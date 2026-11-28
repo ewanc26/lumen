@@ -1,0 +1,55 @@
+# Lumen testing and verification status
+
+This file records **where** each class of check ran. Host, emulator and real hardware are deliberately kept separate. No emulator or real Wii U run has been performed at the time of writing.
+
+## Host checks
+
+Command: `make test`
+
+- Runs `tests/test_all.c` with the host C compiler.
+- Uses synthetic JSON and HLS fixtures only. Fixtures are labelled in the source and are **not** live Stream.place responses, captures or signed URLs.
+- Covers live/video/actor/video-detail parsing, master/media playlist parsing, relative HTTPS URL resolution, `sid` extraction, AAC-vs-Opus audio track selection, H.264-only variant selection, explicit/relative `EXT-X-BYTERANGE` flags, malformed-input rejection and settings load/save validation.
+- Does not require devkitPro. It does use the cJSON source from the pinned Wolfram checkout, so run `./tools/setup-wolfram.sh` first if that checkout is absent.
+
+Verified locally on macOS, 2026-11-28: 90 checks, 0 failures.
+
+## Cross-build checks
+
+Commands:
+
+```sh
+export DEVKITPRO=/opt/devkitpro
+export DEVKITPPC=/opt/devkitpro/devkitPPC
+export PATH=/opt/devkitpro/devkitPPC/bin:$PATH
+./tools/setup-wolfram.sh --check-only
+./tools/setup-ffmpeg.sh --check-only
+make
+```
+
+Verified locally on macOS, 2026-11-28 with devkitPPC r50-1 / GCC 16.1.0 and wut 1.9.1:
+
+- Wolfram checkout verified clean at `5fad3c526b79a7c53402bbe207b6d423f773c096`.
+- FFmpeg-wiiu checkout verified clean at `24997bdb3e5a3bc666f05e1497b0c102390f9ae0`; static `libavformat`/`libavcodec`/`libavutil` installed under `external/ffmpeg-build/install`.
+- All Lumen C sources compile without warnings under the cross toolchain flags currently in `Makefile`.
+- `lumen.elf`, `lumen.rpx` and `lumen.wuhb` are produced.
+- The WUHB includes the bundled font, CA and licence files from `romfs/`.
+- `make bundle` produces `dist/wiiu/apps/lumen.wuhb` and a 64-byte `dist/wiiu/apps/lumen/entropy.bin`.
+
+A cross-build proves compilation and packaging only. It does **not** prove that SDL windows render, HTTPS works, thumbnails decode, or media plays on a console. The same commands are declared in `.github/workflows/ci.yml`, but that workflow has not been observed running on GitHub at the time of writing.
+
+## Emulator
+
+Not tested. Do not report emulator compatibility until a specific emulator and version are named here.
+
+## Real Wii U hardware
+
+Not tested. In particular, the following remain unverified on hardware:
+
+- SDL2 TV/GamePad window creation and foreground/background transitions.
+- Wolfram TLS through the bundled CA bundle and per-installation entropy seed.
+- XRPC reads, thumbnail fetch/decode and settings persistence.
+- Any audio or video playback path: HLS fetches, the AVIO buffer, `h264_wiiu` decoding, AAC/PCM output, SDL textures and A/V synchronisation.
+
+## Logs and privacy
+
+Runtime logs are written under `sd:/wiiu/apps/lumen/lumen.log` when the SD card is available. Lumen never logs bearer tokens, credentials or full signed URLs. Redact logs before sharing them in an issue.

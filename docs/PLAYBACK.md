@@ -1,0 +1,40 @@
+# Lumen playback scope and status
+
+## Verified source facts
+
+Stream.place playback endpoints return HLS playlists whose segments are **fragmented MP4**, not MPEG-TS. The host-side probes recorded in `docs/RESEARCH.md` observed:
+
+- Live master playlists with audio renditions for Opus and AAC-LC (`mp4a.40.2`), and H.264 High video.
+- Live media playlists with `EXT-X-MAP:URI="...init.m4s"` and numbered `.m4s` segments plus a server-generated `sid`.
+- VOD media playlists using `getVideoBlob` URLs with `EXT-X-BYTERANGE`.
+
+Track numbers are stream-specific. Lumen must select renditions by advertised codec, not by a fixed `track` value.
+
+## Supported subset
+
+Lumen implements only:
+
+- HTTPS XRPC playlist and segment/blob reads through Wolfram.
+- fragmented MP4 init segments plus `moof`/`mdat` media segments, including explicit `EXT-X-BYTERANGE`.
+- H.264 High/Profile-compatible video at a conservative resolution selected from the master playlist.
+- AAC-LC audio decoded to PCM.
+
+Explicitly unsupported and not advertised: Opus audio, HEVC/VP9/AV1, WHEP/WebRTC, SAMPLE-AES, DRM and generic HLS/MPEG-TS playback. If a stream only offers unsupported renditions, Lumen reports that clearly instead of pretending to play it.
+
+## What exists today
+
+- `src/playback/hls.c`: bounded parser for the verified master/media playlist shapes. It resolves relative HTTPS URLs, extracts `sid`, reads `EXT-X-MAP`, `EXT-X-BYTERANGE`, `EXTINF` and `EXT-X-MEDIA`, selects an AAC rendition by codec prefix, selects only H.264 variants by `CODECS`, and records the `track` for each variant. It also records whether a byte range carried an explicit `@offset`.
+- `src/api/client.c`: bounded playlist, binary and explicit `Range` fetches through Wolfram's verified HTTPS transport. FFmpeg is never given a URL or protocol.
+- `src/playback/player.c`: a single-worker playback engine. It fetches the master playlist, chooses an H.264 variant by width, fetches the media playlist, and feeds init/media bytes through a bounded **non-seekable** AVIO buffer into the `mov` demuxer. Video uses `h264_wiiu`; AAC-LC is decoded to interleaved S16 PCM. Frames are double-buffered and uploaded from the main thread to SDL textures; audio is consumed from a bounded ring through the SDL audio callback. Live playlists are refreshed with the latest `sid`; rotated init segments are refetched and previously fetched segments are skipped.
+- Pinned FFmpeg-wiiu static libraries, built by `tools/setup-ffmpeg.sh` with networking, protocols, filters and programs disabled.
+- `tests/test_all.c`: host tests for the parser and selection logic using clearly labelled synthetic fixtures.
+
+## Bounds and limitations
+
+- At most 24 MB of buffered fMP4 bytes per pipeline, 2 MB per network fetch, 256 KB of PCM audio, 96 playlist segments and 160 remembered live segment URLs.
+- One video decoder and one AVIO buffer per pipeline. Multiple players are not intended to run at once.
+- No seeking UI. The AVIO layer is non-seekable: consumed bytes are released and the MOV demuxer reads only the fragmented-MP4 stream it is fed.
+- Live playlist sliding is best effort: the player refetches with the current `sid`, refetches a rotated `EXT-X-MAP` init segment, skips already-fetched segment URLs and retries transient failures with a bounded count.
+- AAC is accepted only at 48 kHz; other rates continue silently as video-only. Opus is never selected.
+
+No emulator or real Wii U playback verification has been performed. A successful cross-build proves compilation and packaging, not that H.264 decoding, AAC output or SDL surfaces work on hardware.
