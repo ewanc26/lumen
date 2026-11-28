@@ -25,20 +25,18 @@ static const lumen_tab NAV_TABS[] = {
 };
 #define NAV_TAB_COUNT ((int) (sizeof(NAV_TABS) / sizeof(NAV_TABS[0])))
 
+_Static_assert(LUMEN_TAB_DISCOVER == LUMEN_NAV_DISCOVER, "nav id mismatch");
+_Static_assert(LUMEN_TAB_LIVE == LUMEN_NAV_LIVE, "nav id mismatch");
+_Static_assert(LUMEN_TAB_VIDEOS == LUMEN_NAV_VIDEOS, "nav id mismatch");
+_Static_assert(LUMEN_TAB_CREATORS == LUMEN_NAV_CREATORS, "nav id mismatch");
+_Static_assert(LUMEN_TAB_SETTINGS == LUMEN_NAV_SETTINGS, "nav id mismatch");
+_Static_assert(LUMEN_TAB_PLAYER == LUMEN_NAV_PLAYER, "nav id mismatch");
+
 static const char *const KEYBOARD_PAGES[3][KEYBOARD_ROWS] = {
    {"1234567890", "qwertyuiop", "asdfghjkl ", "zxcvbnm   ", "  <-  []  "},
    {"!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL ", "ZXCVBNM   ", "  <-  []  "},
    {"[]{}<>?/\\|", "+-=_:;\"'~`", "0123456789", ",.!       ", "  <-  []  "},
 };
-
-static int
-main_tab_index(lumen_tab tab)
-{
-   for (int i = 0; i < NAV_TAB_COUNT; i++) {
-      if (NAV_TABS[i] == tab) return i;
-   }
-   return 0;
-}
 
 static void
 leave_player(lumen_app *app)
@@ -75,8 +73,7 @@ select_tab(lumen_app *app, lumen_tab tab)
 static void
 switch_tab(lumen_app *app, int direction)
 {
-   int index = main_tab_index(app->tab);
-   index = (index + direction + NAV_TAB_COUNT) % NAV_TAB_COUNT;
+   int index = lumen_layout_next_nav((int) app->tab, (int) app->previous_tab, direction);
    select_tab(app, NAV_TABS[index]);
 }
 

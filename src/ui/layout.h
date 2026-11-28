@@ -29,6 +29,15 @@
 #define LUMEN_UI_DRC_FOOTER 52
 #define LUMEN_UI_TAB_H 56
 #define LUMEN_UI_TAB_COUNT 5
+/* Main-tab ids mirror lumen_tab in app.h. They live here so navigation can be
+ * checked on the host without SDL. */
+#define LUMEN_NAV_DISCOVER 0
+#define LUMEN_NAV_LIVE 1
+#define LUMEN_NAV_VIDEOS 2
+#define LUMEN_NAV_CREATORS 3
+#define LUMEN_NAV_SETTINGS 4
+#define LUMEN_NAV_PLAYER 5
+#define LUMEN_NAV_COUNT 5
 #define LUMEN_UI_TAB_X 18
 #define LUMEN_UI_TAB_STEP 160
 #define LUMEN_UI_TAB_W 150
@@ -71,6 +80,7 @@ typedef bool (*lumen_ui_measure_fn)(void *ctx, const char *text, int *width);
 
 int lumen_layout_visible_rows(int height, int top, int footer);
 int lumen_layout_row_at(int y, int top, int rows);
+int lumen_layout_next_nav(int current, int previous, int direction);
 lumen_ui_rect lumen_layout_search_rect(bool tv);
 int lumen_layout_list_top(bool tv, bool creators);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
