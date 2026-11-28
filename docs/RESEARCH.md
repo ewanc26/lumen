@@ -75,7 +75,7 @@ Inspected actual headers in `/Volumes/Storage/Mac/projects/Developer/Git/wolfram
 - `wiiu.h` — mandatory Wii U entropy provisioning (`wf_wiiu_set_entropy_seed`, `wf_wiiu_rotate_entropy_seed`, `wf_wiiu_commit_entropy_rotation`, `wf_wiiu_entropy_ready`, `wf_wiiu_apply_tls_rng`); signing/key generation and TLS RNG fail closed without a real per-installation seed.
 - `retry.h`, `rate_limit.h`, `cdn.h`, `embed.h` may be useful; `video_typed.h` is ATProto-specific and must not be assumed to cover Stream.place.
 
-No Stream.place client exists in Wolfram. Lumen will build `src/streamplace/` on top of the public XRPC/HTTP/cJSON APIs and will not duplicate transport, TLS, JSON parsing utilities, image decoding or retry/rate-limit logic already provided by Wolfram. Any genuinely needed gap will be documented before extending Wolfram.
+No Stream.place client exists in Wolfram. Lumen implements its Stream.place client in `src/api/` on top of the public XRPC/HTTP/cJSON APIs and does not duplicate transport, TLS, JSON parsing utilities, image decoding or retry/rate-limit logic already provided by Wolfram. Any genuinely needed gap is documented before extending Wolfram.
 
 ### Dependency integrity [decision]
 
