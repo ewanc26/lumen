@@ -44,6 +44,7 @@ semantic version tags.
 
 ### Fixed
 
+- The on-device log is capped at 256 KB with one rotated older copy, so repeated warnings cannot fill the SD card.
 - Items with an empty playback key are rejected immediately instead of opening a player that can only fail with a generic playlist error.
 - Short or overlong `206` byte-range responses are rejected instead of being passed to the media decoder as a complete fMP4 segment.
 - JSON numbers that are non-finite, fractional, negative or larger than a bounded count/duration cap are rejected instead of being cast into impossible viewer counts or durations.

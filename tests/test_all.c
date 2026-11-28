@@ -17,6 +17,7 @@
 #include "playback/hls.h"
 #include "playback/media_key.h"
 #include "storage/settings.h"
+#include "util/log_limits.h"
 #include "util/rng_stream.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
@@ -903,6 +904,21 @@ test_ui_layout(void)
     CHECK(!lumen_layout_ellipsize("abcd", 40, measure_chars, &unit, NULL, 0));
 }
 
+/* Pure log rotation policy; no files are opened. */
+static void
+test_log_limits(void)
+{
+    const size_t cap = LUMEN_LOG_MAX_BYTES;
+    CHECK(!lumen_log_rotation_needed(0, 0, cap));
+    CHECK(!lumen_log_rotation_needed(cap - 1, 0, cap));
+    CHECK(lumen_log_rotation_needed(cap, 0, cap));
+    CHECK(lumen_log_rotation_needed(cap - 1, 1, cap));
+    CHECK(!lumen_log_rotation_needed(cap - 2, 1, cap));
+    CHECK(lumen_log_rotation_needed(0, cap, cap));
+    CHECK(lumen_log_rotation_needed(SIZE_MAX, 1, cap));
+    CHECK(lumen_log_rotation_needed(0, 0, 0));
+}
+
 /* Counter sequencing used by the shared TLS RNG callback. */
 static void
 test_rng_stream(void)
@@ -1581,6 +1597,7 @@ main(void)
    test_focus_clamp();
    test_image_fit();
    test_rng_stream();
+   test_log_limits();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
