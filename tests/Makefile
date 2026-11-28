@@ -12,6 +12,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/api/urls.c \
            $(ROOT)/src/input/input_state.c \
            $(ROOT)/src/net/image_limits.c \
+           $(ROOT)/src/net/image_retry.c \
            $(ROOT)/src/playback/hls.c \
            $(ROOT)/src/storage/settings.c \
            $(ROOT)/src/ui/layout.c \

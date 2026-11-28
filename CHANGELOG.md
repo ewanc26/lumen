@@ -34,6 +34,7 @@ semantic version tags.
 
 ### Fixed
 
+- Failed thumbnails are retried on a bounded backoff instead of never retrying or being fetched every frame.
 - D-pad, keyboard and analog-stick directions are tracked as separate sources, so releasing a stick or key no longer cancels a direction still held elsewhere.
 - Focus transitions now clear held and pressed input, so returning from the Wii U Home Menu cannot leave a stuck direction repeat.
 - Configured API base URLs with userinfo, queries or fragments are rejected, and the startup log no longer writes the full URL.

@@ -7,6 +7,7 @@
 #include "api/urls.h"
 #include "input/input_state.h"
 #include "net/image_limits.h"
+#include "net/image_retry.h"
 #include "playback/hls.h"
 #include "storage/settings.h"
 #include "ui/layout.h"
@@ -660,6 +661,58 @@ test_refresh_backoff(void)
     CHECK(lumen_refresh_due(false, UINT32_MAX - 100, 50 + retry, refresh, retry));
 }
 
+/* Synthetic clock values only; no network, SDL or wall-clock dependency. */
+static void
+test_image_retry(void)
+{
+   const uint8_t max_failures = 5;
+   const uint32_t base_ms = 10000;
+   const uint32_t max_ms = 60000;
+
+   CHECK(lumen_image_retry_delay(0, max_failures, base_ms, max_ms) == 0);
+   CHECK(lumen_image_retry_delay(1, max_failures, base_ms, max_ms) == 10000);
+   CHECK(lumen_image_retry_delay(2, max_failures, base_ms, max_ms) == 20000);
+   CHECK(lumen_image_retry_delay(3, max_failures, base_ms, max_ms) == 40000);
+   CHECK(lumen_image_retry_delay(4, max_failures, base_ms, max_ms) == 60000);
+   CHECK(lumen_image_retry_delay(5, max_failures, base_ms, max_ms) == 0);
+   CHECK(lumen_image_retry_delay(6, max_failures, base_ms, max_ms) == 0);
+   CHECK(lumen_image_retry_delay(1, 0, base_ms, max_ms) == 0);
+   CHECK(lumen_image_retry_delay(1, max_failures, 0, max_ms) == 0);
+   CHECK(lumen_image_retry_delay(1, max_failures, base_ms, 0) == 0);
+   CHECK(lumen_image_retry_delay(1, max_failures, 70000, 60000) == 60000);
+   CHECK(lumen_image_retry_delay(3, max_failures, 70000, 60000) == 60000);
+
+   CHECK(lumen_image_retry_due(0, 1000, 100000, max_failures, base_ms,
+                               max_ms) == false);
+   CHECK(lumen_image_retry_due(1, 1000, 10999, max_failures, base_ms,
+                               max_ms) == false);
+   CHECK(lumen_image_retry_due(1, 1000, 11000, max_failures, base_ms,
+                               max_ms));
+   CHECK(lumen_image_retry_due(2, 1000, 20999, max_failures, base_ms,
+                               max_ms) == false);
+   CHECK(lumen_image_retry_due(2, 1000, 21000, max_failures, base_ms,
+                               max_ms));
+   CHECK(lumen_image_retry_due(4, 1000, 60999, max_failures, base_ms,
+                               max_ms) == false);
+   CHECK(lumen_image_retry_due(4, 1000, 61000, max_failures, base_ms,
+                               max_ms));
+   CHECK(lumen_image_retry_due(5, 1000, 1000000, max_failures, base_ms,
+                               max_ms) == false);
+
+   /* Wraparound must not make a fresh failure look old. */
+   uint32_t failed_at = UINT32_MAX - 100;
+   uint32_t first_due = failed_at + 10000;
+   CHECK(lumen_image_retry_due(1, failed_at, failed_at + 9999, max_failures,
+                               base_ms, max_ms) == false);
+   CHECK(lumen_image_retry_due(1, failed_at, first_due, max_failures, base_ms,
+                               max_ms));
+   uint32_t capped_due = failed_at + 60000;
+   CHECK(lumen_image_retry_due(4, failed_at, capped_due - 1, max_failures,
+                               base_ms, max_ms) == false);
+   CHECK(lumen_image_retry_due(4, failed_at, capped_due, max_failures, base_ms,
+                               max_ms));
+}
+
 /* Focus transitions are represented without SDL so the reset is host-testable. */
 static void
 test_input_reset(void)
@@ -805,6 +858,7 @@ main(void)
    test_video_paging();
    test_image_limits();
    test_refresh_backoff();
+   test_image_retry();
    test_input_reset();
    test_input_sources();
    test_api_base_url_safety();
