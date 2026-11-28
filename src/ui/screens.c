@@ -138,20 +138,6 @@ static void
 insert_key(lumen_app *app, char key)
 {
    if (key == '\0') return;
-   if (key == '<') {
-      size_t len = strlen(app->query);
-      if (len > 0) app->query[len - 1] = '\0';
-      app->query_changed_at = SDL_GetTicks();
-      return;
-   }
-   if (key == '[') {
-      app->kb_page = (app->kb_page + 1) % LUMEN_UI_KB_PAGES;
-      return;
-   }
-   if (key == ']') {
-      app->kb_page = (app->kb_page + 2) % LUMEN_UI_KB_PAGES;
-      return;
-   }
    size_t len = strlen(app->query);
    if (len + 1 >= sizeof(app->query)) return;
    app->query[len] = key;
@@ -388,11 +374,10 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
    if (input->pressed[LUMEN_BTN_BACK]) {
       if (app->tab == LUMEN_TAB_VIDEOS && app->showing_creator_videos) {
-         app->showing_creator_videos = false;
-         app->tab = LUMEN_TAB_CREATORS;
-         return;
+         select_tab(app, LUMEN_TAB_CREATORS);
+      } else {
+         select_tab(app, LUMEN_TAB_DISCOVER);
       }
-      app->tab = LUMEN_TAB_DISCOVER;
       return;
    }
    if (input->pressed[LUMEN_BTN_Y] && app->tab == LUMEN_TAB_CREATORS) {
@@ -420,11 +405,12 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       return;
    }
    if (input->pressed[LUMEN_BTN_CONFIRM] && count > 0) {
-      if (app->tab == LUMEN_TAB_CREATORS) {
-         app->keyboard_open = true;
-      } else {
-         activate_item(app, app->focus[app->tab]);
-      }
+      activate_item(app, app->focus[app->tab]);
+      return;
+   }
+   /* With no results, A is a convenient way to open the creator keyboard. */
+   if (input->pressed[LUMEN_BTN_CONFIRM] && app->tab == LUMEN_TAB_CREATORS) {
+      app->keyboard_open = true;
       return;
    }
 
@@ -449,7 +435,22 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
          int index = app->scroll[app->tab] + row;
          if (index < count) {
             app->focus[app->tab] = index;
-            activate_item(app, index);
+            if (app->tab == LUMEN_TAB_SETTINGS) {
+               lumen_ui_rect row_rect = {
+                  LUMEN_UI_DRC_SEARCH_X,
+                  list_top(app, false) + row * (CARD_H + CARD_GAP),
+                  m->width - LUMEN_UI_DRC_SEARCH_X * 2,
+                  CARD_H,
+               };
+               int direction = lumen_layout_settings_touch_direction(x, row_rect, index);
+               if (direction != 0) {
+                  change_setting(app, index, direction);
+               } else {
+                  activate_item(app, index);
+               }
+            } else {
+               activate_item(app, index);
+            }
          }
       }
    }
@@ -509,12 +510,6 @@ draw_status(lumen_app *app, lumen_render *render, lumen_surface_id surface)
       draw_clipped(render, LUMEN_FONT_CAPTION, app->message, pill.x + 12,
                    pill.y + 5, pill.w - 24, LUMEN_CYAN);
    }
-   if (app->loading) {
-      int w = 0;
-      lumen_measure_text(render, LUMEN_FONT_CAPTION, "Loading…", &w, NULL);
-      lumen_draw_text(render, LUMEN_FONT_CAPTION, "Loading…", m->width - m->margin - w,
-                      m->height - 40, LUMEN_MUTED);
-   }
 }
 
 static void
@@ -567,7 +562,7 @@ draw_thumb(lumen_app *app, lumen_render *render, lumen_surface_id surface,
       return;
    }
    draw_panel(render, rect, (SDL_Color) {35, 27, 78, 255});
-   char initials[3] = {0};
+   char initials[9] = {0};
    lumen_layout_initials(label && label[0] ? label : "L", initials, sizeof(initials));
    if (initials[0]) {
       int w = 0;
@@ -810,7 +805,7 @@ draw_keyboard(lumen_app *app, lumen_render *render)
       lumen_draw_text(render, LUMEN_FONT_CAPTION, actions[i], b.x + (b.w - w) / 2,
                       b.y + 7, focused ? LUMEN_FOCUS : LUMEN_MUTED);
    }
-   lumen_draw_hints(render, "D-pad move  A insert  Y/L/R page", "X close");
+   lumen_draw_hints(render, "D-pad move  A insert  Y/L/R page", "B delete  X close");
 }
 
 static void
@@ -937,9 +932,17 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
    }
    if (app->tab != LUMEN_TAB_PLAYER) {
       draw_status(app, render, surface);
-      const char *right = surface == LUMEN_SURFACE_TV ? "Lumen • unofficial viewer" : "A select";
-      const char *left = app->tab == LUMEN_TAB_SETTINGS ? "D-pad move  A change  B back"
-                                                        : "D-pad move  A open  B back";
+      const char *base_right = surface == LUMEN_SURFACE_TV ? "Lumen • unofficial viewer"
+                                                           : "A select";
+      char right[160];
+      if (app->loading) {
+         snprintf(right, sizeof(right), "Loading…  %s", base_right);
+      } else {
+         snprintf(right, sizeof(right), "%s", base_right);
+      }
+      const char *left = app->tab == LUMEN_TAB_SETTINGS
+                            ? "D-pad/tap sides adjust  A action  B back"
+                            : "D-pad move  A open  B back";
       lumen_draw_hints(render, left, right);
    }
 }

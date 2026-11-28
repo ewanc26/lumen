@@ -257,8 +257,10 @@ consume_loader(lumen_app *app)
          break;
       case LOAD_VIDEOS_MORE:
          if (status == WF_OK && payload.videos) {
-            app->videos_paged = true;
-            if (lumen_video_list_append(&app->videos, payload.videos) == 0) {
+            size_t appended = lumen_video_list_append(&app->videos, payload.videos);
+            if (appended > 0) {
+               app->videos_paged = true;
+            } else {
                lumen_app_message(app, "No more videos");
             }
          } else {
@@ -279,10 +281,14 @@ consume_loader(lumen_app *app)
       case LOAD_CREATOR_VIDEOS:
          if (status == WF_OK && payload.videos) {
             app->creator_videos = *payload.videos;
-            app->previous_tab = LUMEN_TAB_CREATORS;
-            app->showing_creator_videos = true;
-            app->tab = LUMEN_TAB_VIDEOS;
-            app->focus[LUMEN_TAB_VIDEOS] = 0;
+            /* The user may have navigated away while the request was in flight.
+             * Keep the result, but do not pull them back to Videos. */
+            if (app->tab == LUMEN_TAB_CREATORS) {
+               app->previous_tab = LUMEN_TAB_CREATORS;
+               app->showing_creator_videos = true;
+               app->tab = LUMEN_TAB_VIDEOS;
+               app->focus[LUMEN_TAB_VIDEOS] = 0;
+            }
          } else {
             lumen_app_message(app, "Creator videos unavailable");
          }

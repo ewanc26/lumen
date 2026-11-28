@@ -368,12 +368,22 @@ test_ui_layout(void)
     CHECK(!lumen_layout_settings_adjustable(-1));
     CHECK(!lumen_layout_settings_adjustable(LUMEN_UI_SETTINGS_ROWS));
 
+    lumen_ui_rect setting_row = {100, 200, 600, LUMEN_UI_CARD_H};
+    CHECK(lumen_layout_settings_touch_direction(100, setting_row, 0) == -1);
+    CHECK(lumen_layout_settings_touch_direction(399, setting_row, 0) == -1);
+    CHECK(lumen_layout_settings_touch_direction(400, setting_row, 0) == 1);
+    CHECK(lumen_layout_settings_touch_direction(699, setting_row, 0) == 1);
+    CHECK(lumen_layout_settings_touch_direction(700, setting_row, 0) == 0);
+    CHECK(lumen_layout_settings_touch_direction(150, setting_row, 5) == 0);
+    CHECK(lumen_layout_settings_touch_direction(99, setting_row, 0) == 0);
+
     lumen_ui_rect tab = lumen_layout_tab_rect(2);
     CHECK(tab.x == 338 && tab.y == 8 && tab.w == 150);
     CHECK(lumen_layout_tab_at(tab.x + tab.w / 2, tab.y + tab.h / 2) == 2);
     CHECK(lumen_layout_tab_at(tab.x - 5, tab.y + 4) == -1);
     CHECK(lumen_layout_tab_at(tab.x + 4, 4) == -1);
     CHECK(lumen_layout_tab_at(tab.x + 4, 8 + LUMEN_UI_TAB_H) == -1);
+    CHECK(lumen_layout_tab_at(tab.x + 4, tab.y + tab.h) == -1);
     CHECK(lumen_layout_tab_at(807, 20) == 4);
     CHECK(lumen_layout_tab_at(808, 20) == -1);
 
@@ -409,6 +419,17 @@ test_ui_layout(void)
     char short_initials[2] = {'x', 'x'};
     lumen_layout_initials("@alice.test", short_initials, sizeof(short_initials));
     CHECK_STR(short_initials, "A");
+    char unicode_initials[9] = {0};
+    lumen_layout_initials("éclair", unicode_initials, sizeof(unicode_initials));
+    CHECK_STR(unicode_initials, "é");
+    lumen_layout_initials("Émile", unicode_initials, sizeof(unicode_initials));
+    CHECK_STR(unicode_initials, "É");
+    lumen_layout_initials("日本 語", unicode_initials, sizeof(unicode_initials));
+    CHECK_STR(unicode_initials, "日語");
+    lumen_layout_initials("éclair", short_initials, sizeof(short_initials));
+    CHECK_STR(short_initials, "?");
+    lumen_layout_initials("\xC3", unicode_initials, sizeof(unicode_initials));
+    CHECK_STR(unicode_initials, "?");
 
     int unit = 10;
     char out[160];

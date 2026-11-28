@@ -65,6 +65,7 @@ int lumen_layout_row_at(int y, int top, int rows);
 bool lumen_layout_clamp_touch(float x, float y, int width, int height,
                               int *out_x, int *out_y);
 bool lumen_layout_settings_adjustable(int index);
+int lumen_layout_settings_touch_direction(int x, lumen_ui_rect row, int index);
 
 lumen_ui_rect lumen_layout_tab_rect(int index);
 int lumen_layout_tab_at(int x, int y);

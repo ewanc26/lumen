@@ -46,5 +46,17 @@ semantic version tags.
 - Settings Left/Right adjust only value rows; Right now increases values, and action
   rows such as Exit require A.
 - Short thumbnail-initials buffers can no longer be overrun by a two-letter label.
+- A opens the selected creator when search results are present; Y still opens the keyboard,
+  and A opens the keyboard when the result list is empty.
+- The keyboard's `[`, `]` and `<` keys now insert those symbols; deletion and page changes
+  use B/L/R/Y and the visible action buttons.
+- Tapping the left or right half of a Settings value row decreases or increases it; action
+  rows still require A.
+- A creator-video request that finishes after the user navigated away no longer changes
+  the active tab, and B clears stale creator-video context.
+- GamePad tab taps now match the drawn tab rows exactly.
+- An empty "Load more" page no longer suspends periodic video refresh.
+- Thumbnail initials preserve complete UTF-8 codepoints instead of emitting bare lead bytes.
+- The loading indicator now appears in the hint bar instead of being hidden beneath it.
 - Leaving playback through Settings or a section switch stops and releases the player
   instead of leaving a paused session behind.
