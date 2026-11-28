@@ -119,3 +119,14 @@ lumen_log_error(const char *fmt, ...)
    write_line("ERROR", fmt, ap);
    va_end(ap);
 }
+
+#ifdef LUMEN_DEBUG_LOG
+void
+lumen_log_debug(const char *fmt, ...)
+{
+   va_list ap;
+   va_start(ap, fmt);
+   write_line("DEBUG", fmt, ap);
+   va_end(ap);
+}
+#endif

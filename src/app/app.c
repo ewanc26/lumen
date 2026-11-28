@@ -126,6 +126,22 @@ loader_thread(void *userdata)
    return 0;
 }
 
+#ifdef LUMEN_DEBUG_LOG
+static const char *LUMEN_UNUSED
+task_name(load_task task)
+{
+   switch (task) {
+      case LOAD_HEALTH: return "health";
+      case LOAD_LIVE: return "live";
+      case LOAD_VIDEOS: return "videos";
+      case LOAD_VIDEOS_MORE: return "videos (more)";
+      case LOAD_CREATORS: return "creators";
+      case LOAD_CREATOR_VIDEOS: return "creator videos";
+      default: return "none";
+   }
+}
+#endif
+
 static bool
 loader_start(lumen_app *app, load_task task, const char *query)
 {
@@ -156,6 +172,8 @@ loader_start(lumen_app *app, load_task task, const char *query)
       return false;
    }
    app->loading = true;
+   LUMEN_LOGD("loader start: %s (query %s)", task_name(task),
+              query && query[0] ? "given" : "none");
    return true;
 }
 
@@ -230,6 +248,7 @@ consume_loader(lumen_app *app)
 
    char text[128];
    status_text(status, text, sizeof(text));
+   LUMEN_LOGD("loader finish: %s -> %s", task_name(task), text);
 
    switch (task) {
       case LOAD_HEALTH:

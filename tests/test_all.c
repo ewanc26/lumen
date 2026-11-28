@@ -19,6 +19,7 @@
 #include "storage/settings.h"
 #include "util/log_limits.h"
 #include "util/rng_stream.h"
+#include "util/redact.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
 #include "ui/text_cache_policy.h"
@@ -730,6 +731,24 @@ test_bad_playlists(void)
                           &playlist));
    CHECK(!lumen_hls_parse(overlong, strlen(overlong), "https://example.invalid/a",
                           &playlist));
+}
+
+/* Synthetic URLs only. The signed-looking values are obviously fake. */
+static void
+test_url_redaction(void)
+{
+   char out[256];
+   lumen_redact_url("https://cdn.example.invalid/blobs/a.mp4?token=SYNTHETIC&x=1", out, sizeof(out));
+   CHECK_STR(out, "https://cdn.example.invalid/blobs/a.mp4[query]");
+   lumen_redact_url("https://user:SYNTHETIC@example.invalid/xrpc/x?sid=SYNTHETIC#frag", out, sizeof(out));
+   CHECK_STR(out, "https://example.invalid/xrpc/x[query]");
+   lumen_redact_url("https://example.invalid", out, sizeof(out));
+   CHECK_STR(out, "https://example.invalid");
+   lumen_redact_url(NULL, out, sizeof(out));
+   CHECK_STR(out, "(null)");
+   lumen_redact_url("https://example.invalid/a/very/long/path", out, 12);
+   CHECK(strlen(out) < 12);
+   CHECK(lumen_redact_url("x", NULL, 0) == 0);
 }
 
 /* Synthetic paging fixtures only: no live Stream.place data is used here. */
@@ -1987,6 +2006,7 @@ main(void)
    test_image_fit();
    test_rng_stream();
    test_log_limits();
+   test_url_redaction();
 
    printf("lumen tests: %d checks, %d failures\n", checks, failures);
    return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;

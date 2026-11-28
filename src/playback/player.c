@@ -32,9 +32,11 @@
 #define PLAYER_AUDIO_MAX_FRAME_SAMPLES 8192
 #define PLAYER_SEEN_MAX 160
 #define PLAYER_LIVE_RETRIES 12
+/* A live identity is "seg:" plus a full URL-sized segment id. */
+#define LUMEN_PLAYER_ID_MAX (LUMEN_HLS_URL_MAX + 4)
 
 typedef struct {
-    char url[LUMEN_HLS_URL_MAX];
+    char url[LUMEN_PLAYER_ID_MAX];
 } seen_url;
 
 typedef struct {
@@ -287,6 +289,8 @@ source_init(media_source *source, lumen_api *api, lumen_media_kind kind,
         LUMEN_LOGE("playlist request failed (%d)", (int) st);
         return false;
     }
+    const char *LUMEN_UNUSED session_note = parsed.sid[0] ? "present" : "absent";
+    LUMEN_LOGD("playlist parsed: live=%d, session %s", (int) source->live, session_note);
     source->playlist = parsed;
     if (parsed.sid[0]) {
         snprintf(source->sid, sizeof(source->sid), "%s", parsed.sid);
@@ -312,7 +316,7 @@ source_identity(const char *url, char *out, size_t out_size)
 static bool
 source_seen(const media_source *source, const char *url)
 {
-    char identity[LUMEN_HLS_URL_MAX];
+    char identity[LUMEN_PLAYER_ID_MAX];
     source_identity(url, identity, sizeof(identity));
     for (size_t i = 0; i < source->seen_count && i < PLAYER_SEEN_MAX; i++) {
         if (strcmp(source->seen[i].url, identity) == 0) {
@@ -325,7 +329,7 @@ source_seen(const media_source *source, const char *url)
 static void
 source_mark(media_source *source, const char *url)
 {
-    char identity[LUMEN_HLS_URL_MAX];
+    char identity[LUMEN_PLAYER_ID_MAX];
     source_identity(url, identity, sizeof(identity));
     size_t slot = source->seen_next;
     snprintf(source->seen[slot].url, sizeof(source->seen[slot].url), "%s", identity);
@@ -531,6 +535,8 @@ io_read(void *opaque, uint8_t *buffer, int buffer_size)
             pipeline_report(player, pipe->required, "Media fetch failed");
             return AVERROR(EIO);
         }
+        LUMEN_LOGD("media chunk: %zu bytes, end of stream=%d, wait %u ms", len,
+                   no_more ? 1 : 0, (unsigned) wait_ms);
         if (wait_ms) {
             pipe->source.failures = 0;
             SDL_Delay(wait_ms);
