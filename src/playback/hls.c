@@ -141,18 +141,27 @@ attr_value(const char *attrs, const char *key, char *out, size_t out_size)
             value++;
          }
          size_t n = 0;
+         bool truncated = false;
          if (*value == '"') {
             value++;
-            while (*value && *value != '"' && n + 1 < out_size) {
+            while (*value && *value != '"') {
+               if (n + 1 >= out_size) {
+                  truncated = true;
+                  break;
+               }
                out[n++] = *value++;
             }
          } else {
-            while (*value && *value != ',' && n + 1 < out_size) {
+            while (*value && *value != ',') {
+               if (n + 1 >= out_size) {
+                  truncated = true;
+                  break;
+               }
                out[n++] = *value++;
             }
          }
          out[n] = '\0';
-         return true;
+         return !truncated;
       }
       while (*p && *p != ',') {
          p++;
@@ -239,40 +248,73 @@ query_int(const char *url, const char *key)
    return end && *end == '\0' ? (int) parsed : 0;
 }
 
-static bool
-resolve_url(const char *base, const char *ref, char *out, size_t out_size)
+bool
+lumen_hls_resolve_url(const char *base, const char *ref, char *out, size_t out_size)
 {
    if (!base || !ref || !out || out_size == 0 || !ref[0]) {
       return false;
    }
    if (strncmp(ref, "https://", 8) == 0) {
-      set_string(out, out_size, ref);
+      size_t len = strlen(ref);
+      if (len >= out_size) {
+         return false;   /* Never silently truncate a signed URL. */
+      }
+      memcpy(out, ref, len + 1);
       return true;
    }
    if (strncmp(ref, "http://", 7) == 0 || strncmp(base, "https://", 8) != 0) {
       return false;
    }
+   if (ref[0] == '/' && ref[1] == '/') {
+      int n = snprintf(out, out_size, "https:%s", ref);
+      return n >= 0 && (size_t) n < out_size;
+   }
 
    const char *path = strchr(base + 8, '/');
    const char *authority_end = path ? path : base + strlen(base);
+   if (authority_end == base + 8) {
+      return false;   /* Empty authority. */
+   }
    size_t prefix = (size_t) (authority_end - base);
 
    if (ref[0] == '/') {
-      if (snprintf(out, out_size, "%.*s%s", (int) prefix, base, ref) >= (int) out_size) {
-         return false;
-      }
-      return true;
+      int n = snprintf(out, out_size, "%.*s%s", (int) prefix, base, ref);
+      return n >= 0 && (size_t) n < out_size;
    }
 
-   const char *last_slash = strrchr(base, '/');
-   if (!last_slash || last_slash < authority_end) {
-      last_slash = authority_end;
+   /* A query-only reference replaces the playlist URL's query, not its last
+    * path segment. Fragments are treated the same way. */
+   const char *query = strpbrk(base, "?#");
+   const char *doc_end = query ? query : base + strlen(base);
+   if (doc_end < authority_end) {
+      doc_end = authority_end;
    }
-   size_t dir_len = (size_t) (last_slash - base) + 1;
-   if (snprintf(out, out_size, "%.*s%s", (int) dir_len, base, ref) >= (int) out_size) {
-      return false;
+   if (ref[0] == '?') {
+      int n;
+      if (doc_end == authority_end) {
+         n = snprintf(out, out_size, "%.*s/%s", (int) prefix, base, ref);
+      } else {
+         n = snprintf(out, out_size, "%.*s%s", (int) (doc_end - base), base, ref);
+      }
+      return n >= 0 && (size_t) n < out_size;
    }
-   return true;
+
+   /* Path-relative references replace the document's last path segment. A
+    * base with no path needs an explicit separator before the reference. */
+   const char *last_slash = NULL;
+   for (const char *p = authority_end; p < doc_end; p++) {
+      if (*p == '/') {
+         last_slash = p;
+      }
+   }
+   int n;
+   if (last_slash) {
+      n = snprintf(out, out_size, "%.*s%s",
+                   (int) (last_slash - base) + 1, base, ref);
+   } else {
+      n = snprintf(out, out_size, "%.*s/%s", (int) prefix, base, ref);
+   }
+   return n >= 0 && (size_t) n < out_size;
 }
 
 void
@@ -299,7 +341,7 @@ add_variant(lumen_hls_playlist *playlist, const char *attrs, const char *uri,
       return;
    }
    lumen_hls_variant *v = &playlist->variants[playlist->variant_count];
-   if (!resolve_url(base_url, uri, v->url, sizeof(v->url))) {
+   if (!lumen_hls_resolve_url(base_url, uri, v->url, sizeof(v->url))) {
       return;
    }
    attr_value(attrs, "CODECS", v->codecs, sizeof(v->codecs));
@@ -334,7 +376,7 @@ add_audio(lumen_hls_playlist *playlist, const char *attrs, const char *base_url)
       return;
    }
    lumen_hls_audio_track *track = &playlist->audio[playlist->audio_count];
-   if (!resolve_url(base_url, uri, track->url, sizeof(track->url))) {
+   if (!lumen_hls_resolve_url(base_url, uri, track->url, sizeof(track->url))) {
       return;
    }
    attr_value(attrs, "CODECS", track->codecs, sizeof(track->codecs));
@@ -357,7 +399,7 @@ add_segment(lumen_hls_playlist *playlist, const char *uri, const char *base_url,
       return;
    }
    lumen_hls_segment *segment = &playlist->segments[playlist->segment_count];
-   if (!resolve_url(base_url, uri, segment->url, sizeof(segment->url))) {
+   if (!lumen_hls_resolve_url(base_url, uri, segment->url, sizeof(segment->url))) {
       return;
    }
    segment->duration = duration;
@@ -458,7 +500,7 @@ lumen_hls_parse(const char *body, size_t len, const char *base_url,
          const char *attrs = after_colon(line);
          char uri[LUMEN_HLS_URL_MAX];
          if (attr_value(attrs, "URI", uri, sizeof(uri)) &&
-             resolve_url(base_url, uri, out->map_url, sizeof(out->map_url))) {
+             lumen_hls_resolve_url(base_url, uri, out->map_url, sizeof(out->map_url))) {
             out->has_map = true;
             capture_sid(out, out->map_url);
             char range[HLS_ATTR_MAX];

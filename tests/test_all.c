@@ -520,6 +520,77 @@ test_long_hls_uri(void)
    CHECK(playlist.has_map);
    CHECK_STR(playlist.map_url, expected);
    CHECK(playlist.segment_count == 1);
+
+   char oversized[LUMEN_HLS_URL_MAX + 32];
+   snprintf(oversized, sizeof(oversized), "https://cdn.invalid/%0*d",
+            LUMEN_HLS_URL_MAX, 0);
+   char too_long_body[2048];
+   int too_long_written =
+       snprintf(too_long_body, sizeof(too_long_body),
+                "#EXTM3U\n#EXT-X-MAP:URI=\"%s\"\n", oversized);
+   CHECK(too_long_written > 0 && (size_t) too_long_written < sizeof(too_long_body));
+   CHECK(!lumen_hls_parse(too_long_body, strlen(too_long_body),
+                          "https://example.invalid/base", &playlist));
+   CHECK(!playlist.has_map);
+}
+
+/* Synthetic URL fixtures only; no live Stream.place response is used. */
+static void
+test_hls_url_resolution(void)
+{
+   char out[LUMEN_HLS_URL_MAX];
+   const char *origin = "https://stream.place";
+   const char *doc =
+       "https://stream.place/xrpc/place.stream.playback.getLivePlaylist?streamer=test";
+
+   CHECK(lumen_hls_resolve_url(origin, "https://cdn.invalid/a/7.m4s?token=x",
+                               out, sizeof(out)));
+   CHECK_STR(out, "https://cdn.invalid/a/7.m4s?token=x");
+   CHECK(lumen_hls_resolve_url(
+       origin, "/xrpc/place.stream.playback.getLiveSegment?seg=7.m4s&sid=s2",
+       out, sizeof(out)));
+   CHECK_STR(out,
+             "https://stream.place/xrpc/place.stream.playback.getLiveSegment?"
+             "seg=7.m4s&sid=s2");
+   CHECK(lumen_hls_resolve_url(origin, "seg/7.m4s?sid=s2", out, sizeof(out)));
+   CHECK_STR(out, "https://stream.place/seg/7.m4s?sid=s2");
+   CHECK(lumen_hls_resolve_url(origin, "?sid=s2", out, sizeof(out)));
+   CHECK_STR(out, "https://stream.place/?sid=s2");
+   CHECK(lumen_hls_resolve_url(origin, "//cdn.invalid/a.m4s", out, sizeof(out)));
+   CHECK_STR(out, "https://cdn.invalid/a.m4s");
+
+   CHECK(lumen_hls_resolve_url(doc, "https://cdn.invalid/a/7.m4s?token=x",
+                               out, sizeof(out)));
+   CHECK_STR(out, "https://cdn.invalid/a/7.m4s?token=x");
+   CHECK(lumen_hls_resolve_url(
+       doc, "/xrpc/place.stream.playback.getLiveSegment?seg=7.m4s&sid=s2",
+       out, sizeof(out)));
+   CHECK_STR(out,
+             "https://stream.place/xrpc/place.stream.playback.getLiveSegment?"
+             "seg=7.m4s&sid=s2");
+   CHECK(lumen_hls_resolve_url(doc, "seg/7.m4s?sid=s2", out, sizeof(out)));
+   CHECK_STR(out, "https://stream.place/xrpc/seg/7.m4s?sid=s2");
+   CHECK(lumen_hls_resolve_url(doc, "?sid=s2", out, sizeof(out)));
+   CHECK_STR(out,
+             "https://stream.place/xrpc/place.stream.playback.getLivePlaylist?"
+             "sid=s2");
+   CHECK(lumen_hls_resolve_url(doc, "//cdn.invalid/a.m4s", out, sizeof(out)));
+   CHECK_STR(out, "https://cdn.invalid/a.m4s");
+
+   CHECK(!lumen_hls_resolve_url(doc, "http://cdn.invalid/a.m4s", out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url("http://stream.place", "seg.m4s", out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url("https://", "seg.m4s", out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url(doc, "", out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url(doc, "seg.m4s", out, 8));
+   CHECK(!lumen_hls_resolve_url(NULL, "seg.m4s", out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url(doc, NULL, out, sizeof(out)));
+   CHECK(!lumen_hls_resolve_url(doc, "seg.m4s", NULL, sizeof(out)));
+
+   char too_long[LUMEN_HLS_URL_MAX + 32];
+   snprintf(too_long, sizeof(too_long), "https://cdn.invalid/%0*d",
+            LUMEN_HLS_URL_MAX, 0);
+   CHECK(strlen(too_long) >= LUMEN_HLS_URL_MAX);
+   CHECK(!lumen_hls_resolve_url(doc, too_long, out, sizeof(out)));
 }
 
 static void
@@ -1577,6 +1648,7 @@ main(void)
    test_media_playlist();
    test_bad_playlists();
    test_long_hls_uri();
+   test_hls_url_resolution();
    test_settings();
    test_video_paging();
    test_image_limits();

@@ -68,6 +68,14 @@ typedef struct {
 
 void lumen_hls_playlist_init(lumen_hls_playlist *playlist);
 
+/* Resolve an HLS reference against the absolute HTTPS URL the playlist came
+ * from. Root references use the base origin, path references replace the
+ * document's last path segment, and query-only references replace its query.
+ * Absolute HTTPS references are kept only when they fit; HTTP references,
+ * unsafe bases and truncation fail. */
+bool lumen_hls_resolve_url(const char *base_url, const char *ref,
+                           char *out, size_t out_size);
+
 /* Parse a bounded playlist body. `base_url` is the absolute HTTPS URL the
  * playlist came from and is used to resolve relative URIs. Returns true only
  * for a well-formed #EXTM3U document with at least one usable entry. */
