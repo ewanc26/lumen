@@ -577,6 +577,25 @@ test_ui_layout(void)
           LUMEN_UI_DRC_WIDTH - LUMEN_UI_DRC_MARGIN * 2);
     CHECK(lumen_layout_header_width(true, 1) == 1);
 
+    /* TV sidebar hints must finish above the global hint bar, in order. */
+    lumen_ui_rect hint_bar = lumen_layout_hint_bar(LUMEN_UI_TV_WIDTH, LUMEN_UI_TV_HEIGHT);
+    CHECK(hint_bar.y == LUMEN_UI_TV_HEIGHT - LUMEN_UI_HINT_BAR_H);
+    CHECK(hint_bar.h == LUMEN_UI_HINT_BAR_H);
+    CHECK(hint_bar.y + hint_bar.h == LUMEN_UI_TV_HEIGHT);
+    CHECK(LUMEN_UI_HINT_TEXT_OFFSET < LUMEN_UI_HINT_BAR_H);
+    lumen_ui_rect hint_top = lumen_layout_tv_sidebar_hint(LUMEN_UI_TV_HEIGHT, 0);
+    lumen_ui_rect hint_bottom = lumen_layout_tv_sidebar_hint(LUMEN_UI_TV_HEIGHT, 1);
+    CHECK(hint_top.h > 0 && hint_bottom.h > 0);
+    CHECK(hint_top.y + hint_top.h <= hint_bottom.y);
+    CHECK(hint_bottom.y + hint_bottom.h <=
+          hint_bar.y - LUMEN_UI_TV_SIDEBAR_HINT_BOTTOM_GAP);
+    CHECK(hint_top.x == LUMEN_UI_TV_SIDEBAR_HINT_X);
+    CHECK(hint_top.x + hint_top.w <= LUMEN_UI_SIDEBAR_W);
+    CHECK(lumen_layout_tv_sidebar_hint(LUMEN_UI_TV_HEIGHT, -1).h == 0);
+    CHECK(lumen_layout_tv_sidebar_hint(LUMEN_UI_TV_HEIGHT,
+                                       LUMEN_UI_TV_SIDEBAR_HINT_ROWS).h == 0);
+    CHECK(lumen_layout_hint_bar(0, LUMEN_UI_TV_HEIGHT).h == 0);
+
     /* Shared search/header geometry must stay clear of the first result row. */
     lumen_ui_rect tv_search = lumen_layout_search_rect(true);
     CHECK(tv_search.x == LUMEN_UI_SIDEBAR_W + 42 && tv_search.y == 122);

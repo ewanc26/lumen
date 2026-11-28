@@ -154,6 +154,41 @@ lumen_layout_header_width(bool tv, int width)
     return width > left + right ? width - left - right : 1;
 }
 
+lumen_ui_rect
+lumen_layout_hint_bar(int width, int height)
+{
+    lumen_ui_rect rect = {0, 0, 0, 0};
+    if (width <= 0 || height <= 0) {
+        return rect;
+    }
+    rect.w = width;
+    rect.h = height > LUMEN_UI_HINT_BAR_H ? LUMEN_UI_HINT_BAR_H : height;
+    rect.y = height - rect.h;
+    return rect;
+}
+
+lumen_ui_rect
+lumen_layout_tv_sidebar_hint(int height, int row)
+{
+    lumen_ui_rect rect = {0, 0, 0, 0};
+    if (row < 0 || row >= LUMEN_UI_TV_SIDEBAR_HINT_ROWS) {
+        return rect;
+    }
+
+    lumen_ui_rect bar = lumen_layout_hint_bar(LUMEN_UI_TV_WIDTH, height);
+    int bottom = bar.y - LUMEN_UI_TV_SIDEBAR_HINT_BOTTOM_GAP;
+    if (bottom < LUMEN_UI_TV_SIDEBAR_HINT_ROWS * LUMEN_UI_TV_SIDEBAR_HINT_ROW_H) {
+        return rect;
+    }
+
+    rect.x = LUMEN_UI_TV_SIDEBAR_HINT_X;
+    rect.w = LUMEN_UI_TV_SIDEBAR_HINT_W;
+    rect.h = LUMEN_UI_TV_SIDEBAR_HINT_ROW_H;
+    rect.y = bottom - (LUMEN_UI_TV_SIDEBAR_HINT_ROWS - row) *
+                          LUMEN_UI_TV_SIDEBAR_HINT_ROW_H;
+    return rect;
+}
+
 bool
 lumen_layout_clamp_touch(float x, float y, int width, int height,
                          int *out_x, int *out_y)

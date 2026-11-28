@@ -556,10 +556,13 @@ draw_nav(lumen_app *app, lumen_render *render, lumen_surface_id surface)
                          item.x + 18, item.y + 10,
                          focused ? LUMEN_FOCUS : LUMEN_MUTED);
       }
-      lumen_draw_text(render, LUMEN_FONT_CAPTION, "A select  B back", 30,
-                      m->height - 70, LUMEN_MUTED);
-      lumen_draw_text(render, LUMEN_FONT_CAPTION, "L/R sections  X refresh", 30,
-                      m->height - 46, LUMEN_MUTED);
+      for (int i = 0; i < LUMEN_UI_TV_SIDEBAR_HINT_ROWS; i++) {
+         lumen_ui_rect hint = lumen_layout_tv_sidebar_hint(m->height, i);
+         if (hint.h <= 0) continue;
+         const char *text = i == 0 ? "A select  B back" : "L/R sections  X refresh";
+         draw_clipped(render, LUMEN_FONT_CAPTION, text, hint.x, hint.y, hint.w,
+                      LUMEN_MUTED);
+      }
    } else {
       for (int i = 0; i < NAV_TAB_COUNT; i++) {
          SDL_Rect item = to_sdl_rect(lumen_layout_tab_rect(i));
