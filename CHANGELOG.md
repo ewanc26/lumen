@@ -51,6 +51,7 @@ semantic version tags.
 
 ### Fixed
 
+- NV12 chroma now advances in two-byte U,V pairs, so columns sharing a chroma sample receive the same colours instead of reading misaligned bytes.
 - "Load more" no longer suspends Videos refresh: a fresh first page is merged in with dedupe, keeping the extra pages and paging cursor instead of requiring a restart to see new uploads.
 - An expired-token `403` on a signed media URL now triggers a bounded playlist refetch and resumes from the same blob instead of failing playback; dedupe now ignores changing VOD tokens while keeping `cid`/`did` distinctions.
 - Live playback now retries transient playlist and segment failures with a capped backoff through the next playlist refresh instead of failing immediately; session/auth failures remain terminal because Lumen does not mint owner playback sessions.

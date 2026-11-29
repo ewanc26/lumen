@@ -16,6 +16,7 @@
 #include "net/image_slots.h"
 #include "playback/hls.h"
 #include "playback/media_key.h"
+#include "playback/nv12.h"
 #include "playback/retry.h"
 #include "playback/token_refresh.h"
 #include "storage/settings.h"
@@ -2251,6 +2252,57 @@ test_creator_query_clear(void)
    CHECK(creators.count == 0);
 }
 
+/* Synthetic NV12 fixture only; no decoded stream is used. */
+static uint32_t
+expected_argb(int luma_byte, int u_byte, int v_byte)
+{
+    int luma = luma_byte - 16;
+    int u = u_byte - 128;
+    int v = v_byte - 128;
+    int red = (luma * 298 + v * 410 + 128) >> 8;
+    int green = (luma * 298 - u * 100 - v * 208 + 128) >> 8;
+    int blue = (luma * 298 + u * 516 + 128) >> 8;
+    red = red < 0 ? 0 : red > 255 ? 255 : red;
+    green = green < 0 ? 0 : green > 255 ? 255 : green;
+    blue = blue < 0 ? 0 : blue > 255 ? 255 : blue;
+    return ((uint32_t) 255u << 24) | ((uint32_t) red << 16) |
+           ((uint32_t) green << 8) | (uint32_t) blue;
+}
+
+static void
+test_nv12_conversion(void)
+{
+    /* Four luma rows share two chroma rows; columns 0/1 and 2/3 must each
+     * share one two-byte U,V pair. */
+    const uint8_t y[16] = {235, 235, 235, 235, 235, 235, 235, 235,
+                           81,  81,  81,  81,  81,  81,  81,  81};
+    const uint8_t uv[8] = {255, 128, 128, 255, 0, 128, 128, 0};
+    uint32_t out[16] = {0};
+
+    CHECK(lumen_nv12_to_argb(out, y, 4, uv, 4, 4, 4));
+    CHECK(out[0] == expected_argb(235, 255, 128));
+    CHECK(out[1] == out[0]);
+    CHECK(out[2] == expected_argb(235, 128, 255));
+    CHECK(out[3] == out[2]);
+    CHECK(out[0] != out[2]);
+    CHECK(out[4] == out[0]);
+    CHECK(out[5] == out[1]);
+    CHECK(out[6] == out[2]);
+    CHECK(out[7] == out[3]);
+    CHECK(out[8] == expected_argb(81, 0, 128));
+    CHECK(out[9] == out[8]);
+    CHECK(out[10] == expected_argb(81, 128, 0));
+    CHECK(out[11] == out[10]);
+    CHECK(out[8] != out[10]);
+    CHECK(out[12] == out[8]);
+    CHECK(out[13] == out[9]);
+    CHECK(out[14] == out[10]);
+    CHECK(out[15] == out[11]);
+    CHECK(!lumen_nv12_to_argb(NULL, y, 4, uv, 4, 4, 4));
+    CHECK(!lumen_nv12_to_argb(out, y, 0, uv, 4, 4, 4));
+    CHECK(!lumen_nv12_to_argb(out, y, 4, uv, 4, 0, 4));
+}
+
 int
 main(void)
 {
@@ -2272,6 +2324,7 @@ main(void)
    test_segment_identity();
    test_signed_url_renewal();
    test_live_retry_policy();
+   test_nv12_conversion();
    test_settings();
    test_video_paging();
    test_video_refresh_merge();

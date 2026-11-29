@@ -2,6 +2,7 @@
 
 #include "playback/hls.h"
 #include "playback/media_key.h"
+#include "playback/nv12.h"
 #include "playback/retry.h"
 #include "playback/token_refresh.h"
 #include "util/log.h"
@@ -838,35 +839,6 @@ frame_time_us(const AVFrame *frame, AVRational time_base)
     return av_rescale_q(pts, time_base, AV_TIME_BASE_Q);
 }
 
-static int
-clamp_byte(int value)
-{
-    return value < 0 ? 0 : value > 255 ? 255 : value;
-}
-
-static void
-nv12_to_argb(uint32_t *out, const AVFrame *frame, int width, int height)
-{
-    const uint8_t *y = frame->data[0];
-    const uint8_t *uv = frame->data[1];
-    int y_pitch = frame->linesize[0];
-    int uv_pitch = frame->linesize[1];
-    for (int row = 0; row < height; row++) {
-        int chroma_row = row >> 1;
-        for (int col = 0; col < width; col++) {
-            int luma = (int) y[(size_t) row * (size_t) y_pitch + (size_t) col] - 16;
-            int u = (int) uv[(size_t) chroma_row * (size_t) uv_pitch + (size_t) (col >> 1)] - 128;
-            int v = (int) uv[(size_t) chroma_row * (size_t) uv_pitch + (size_t) (col >> 1) + 1] - 128;
-            int red = clamp_byte((298 * luma + 410 * v + 128) >> 8);
-            int green = clamp_byte((298 * luma - 100 * u - 208 * v + 128) >> 8);
-            int blue = clamp_byte((298 * luma + 516 * u + 128) >> 8);
-            out[(size_t) row * (size_t) width + (size_t) col] =
-                ((uint32_t) 255u << 24) | ((uint32_t) red << 16) |
-                ((uint32_t) green << 8) | (uint32_t) blue;
-        }
-    }
-}
-
 static bool
 player_prepare_pixels(lumen_player *player, int width, int height)
 {
@@ -915,7 +887,12 @@ player_emit_video(lumen_player *player, AVFrame *frame, AVRational time_base)
 
     /* decode_pixels is owned by the worker until the swap below, so colour
      * conversion does not need to hold the mutex that the UI needs. */
-    nv12_to_argb(target, frame, frame->width, frame->height);
+    if (!lumen_nv12_to_argb(target, frame->data[0], frame->linesize[0],
+                            frame->data[1], frame->linesize[1], frame->width,
+                            frame->height)) {
+        player_fail(player, "Video frame layout is not supported on this console");
+        return;
+    }
     SDL_LockMutex(player->mutex);
     uint32_t *swap = player->decode_pixels;
     player->decode_pixels = player->display_pixels;
