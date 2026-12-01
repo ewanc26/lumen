@@ -6,6 +6,10 @@ semantic version tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Video and live lists load again on the Wii U build. The cause was a query encoder in Wolfram that returned out of memory for short inputs; Wolfram now encodes query parameters itself (ewanc26/wolfram#311). The pin moves to that commit.
+
 ### Changed
 
 - Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
