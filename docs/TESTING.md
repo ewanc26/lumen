@@ -338,3 +338,22 @@ Cemu 2.6.0 on macOS, default build (no probe, no stderr capture), Wolfram pinned
 - Still failing: after those first successes, later live and videos loads fail with `out of memory` (WF_ERR_ALLOC), 7 live and 5 videos failures in one run. Thumbnail traffic overlaps the failures. The cause is not diagnosed: suspect heap exhaustion from image buffers, or `curl_easy_init()` returning NULL in the query builder. Open issue.
 - Not verified: rendered Discover content (thumbnails and rows) on screen, playback, or any Wii U hardware run.
 
+## Heap investigation of the videos/live `out of memory` (emulator, 2026-12-01)
+
+Debug heap probes (`src/util/heap.c`, `mallinfo()`, Wii U only) were run in Cemu on the default build. Findings:
+
+- The failing loads are not general heap exhaustion. At the failing points the allocator still reports about 17 MB free.
+- Free memory is badly fragmented: about 33,000 free chunks by the first decodes, against about 3,000 at startup. An allocation the size of a whole request can fail even with 17 MB free. Fragmentation is the leading suspect, not confirmed.
+- Each thumbnail decode runs Wolfram's `wf_image_decode_rgba` (`external/wolfram/src/image.c`), which loads the full-size source with `stbi_load_from_memory` and then downscales. That transient peaks about 8.8 MB above baseline. A 360x202 result was decoded from a source that size.
+- After the decode returns, in-use memory is still about 8.7 MB higher than before it. The SDL texture adds only about 0.3 MB. The retained memory therefore comes from the Wolfram decode side, not from SDL. Not yet diagnosed: a leak inside `stbi`, or an allocation Wolfram does not release.
+- Consequence: the full-size decode is the main source of fragmentation and growth. The fix belongs in Wolfram's decoder (downscale during decode, or release the source buffer), or in a smaller source size.
+
+Not done: no mitigation shipped. Multi-core placement (pinning the decode and network workers to separate Wii U cores through wut's `OSCreateThread` affinity flags) would replace SDL's thread creation for those workers and has not been started.
+
+## Multi-core workers and decode placement (emulator, 2026-12-01)
+
+Thumbnail fetch and decode now run on a worker pinned to CPU1 (`LUMEN_CORE_DECODE`), and API loads run on a worker pinned to CPU2 (`LUMEN_CORE_NETWORK`), through `src/util/cpu_thread.c`. The main thread stays on CPU0 for drawing and input. The Wii U build uses coreinit `OSCreateThread` with affinity flags; host builds fall back to SDL threads. The decode moved from the main thread into the worker, which uploads the texture on the main thread.
+
+- Verified in Cemu 2.6.0: the worker threads report `running on core 1` and `running on core 2` in `lumen.log`, and thumbnails still load (HTTP 200).
+- Not fixed: the `out of memory` failures continue. One 80 s run logged 37 of them, against 12 in the earlier run. That run also made more requests, so the change alone cannot explain the difference. Free memory is still fragmented (about 32,000 chunks) with about 8.5 MB free. In-use memory rose to about 37 MB during uploads.
+- Not verified: performance gain, Wii U hardware, or whether core pinning changes behaviour on a real console.

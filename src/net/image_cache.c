@@ -3,6 +3,8 @@
 #include "net/image_limits.h"
 #include "net/image_retry.h"
 #include "net/image_slots.h"
+#include "util/cpu_thread.h"
+#include "util/heap.h"
 #include "util/log.h"
 #include "util/redact.h"
 
@@ -29,8 +31,7 @@ typedef lumen_image_slot_state slot_state;
 
 typedef struct {
    char url[IMAGE_URL_MAX];
-   unsigned char *raw;
-   size_t raw_len;
+   wf_image_rgba decoded; /* decoded on the worker, uploaded on the main thread */
    SDL_Texture *texture;
    int texture_w;
    int texture_h;
@@ -50,7 +51,7 @@ struct lumen_image_cache {
 
    SDL_mutex *mutex;
    SDL_cond *wake;
-   SDL_Thread *worker;
+   lumen_cpu_thread *worker;
    int queue[IMAGE_QUEUE_MAX];
    int queue_head;
    int queue_count;
@@ -77,6 +78,7 @@ fetch_thread(void *userdata)
       unsigned char *raw = NULL;
       size_t len = 0;
       wf_status status;
+      wf_image_rgba image = {0};
 
       SDL_LockMutex(cache->mutex);
       while (!cache->stop && cache->queue_count == 0) {
@@ -96,25 +98,31 @@ fetch_thread(void *userdata)
       lumen_redact_url(url, shown, sizeof(shown));
       LUMEN_LOGD("thumbnail fetch: %s", shown);
       status = lumen_api_fetch_public(cache->api, url, IMAGE_MAX_BYTES, &raw, &len);
+      /* Decode on the worker core, so the main thread only uploads. */
+      wf_status decode_status = WF_ERR_STATE;
+      if (status == WF_OK && raw) {
+         decode_status = wf_image_decode_rgba(raw, len, cache->max_dimension, &image);
+      }
+      free(raw);
+      raw = NULL;
       LUMEN_LOGD("thumbnail fetch: %s -> status %d, %zu bytes", shown, (int) status, len);
 
       SDL_LockMutex(cache->mutex);
       if (cache->slots[index].state == SLOT_PENDING &&
           strncmp(cache->slots[index].url, url, IMAGE_URL_MAX - 1) == 0) {
-         if (status == WF_OK) {
-            free(cache->slots[index].raw);
-            cache->slots[index].raw = raw;
-            cache->slots[index].raw_len = len;
+         if (status == WF_OK && decode_status == WF_OK && image.pixels) {
+            wf_image_rgba_free(&cache->slots[index].decoded);
+            cache->slots[index].decoded = image;
             cache->slots[index].state = SLOT_READY;
-            /* Keep any retry count until decode succeeds. A successful fetch
-             * followed by a failed decode must still grow the backoff. */
-            raw = NULL;
+            /* Keep any retry count until the upload succeeds. A decode that
+             * fails must still grow the backoff. */
+            image.pixels = NULL;
          } else {
             mark_failed(&cache->slots[index]);
          }
       }
       SDL_UnlockMutex(cache->mutex);
-      free(raw);
+      wf_image_rgba_free(&image);
    }
    return 0;
 }
@@ -142,9 +150,10 @@ lumen_image_cache_create(lumen_render *render, lumen_api *api, int entries,
       lumen_image_cache_destroy(cache);
       return NULL;
    }
-   cache->worker = SDL_CreateThread(fetch_thread, "lumen-images", cache);
+   cache->worker = lumen_cpu_thread_start("lumen-images", fetch_thread, cache,
+                                          LUMEN_CORE_DECODE);
    if (!cache->worker) {
-      LUMEN_LOGE("image loader thread failed: %s", SDL_GetError());
+      LUMEN_LOGE("image loader thread could not start");
       lumen_image_cache_destroy(cache);
       return NULL;
    }
@@ -162,13 +171,13 @@ lumen_image_cache_destroy(lumen_image_cache *cache)
       cache->stop = true;
       SDL_CondBroadcast(cache->wake);
       SDL_UnlockMutex(cache->mutex);
-      SDL_WaitThread(cache->worker, NULL);
+      lumen_cpu_thread_join(cache->worker);
       cache->worker = NULL;
    }
    if (cache->slots) {
       for (int i = 0; i < cache->entry_count; i++) {
          image_slot *slot = &cache->slots[i];
-         free(slot->raw);
+         wf_image_rgba_free(&slot->decoded);
          if (slot->texture) {
             SDL_DestroyTexture(slot->texture);
          }
@@ -239,15 +248,11 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
    }
 
    image_slot *slot = &cache->slots[index];
-   if (slot->raw) {
-      free(slot->raw);
-      slot->raw = NULL;
-   }
+   wf_image_rgba_free(&slot->decoded);
    if (slot->texture) {
       SDL_DestroyTexture(slot->texture);
       slot->texture = NULL;
    }
-   slot->raw_len = 0;
    slot->texture_w = slot->texture_h = 0;
    slot->dirty = false;
    slot->used_at = now;
@@ -265,27 +270,24 @@ lumen_image_cache_request(lumen_image_cache *cache, const char *url)
 }
 
 static SDL_Texture *
-decode_bounded(lumen_image_cache *cache, const unsigned char *raw, size_t len,
-               int *out_w, int *out_h)
+upload_texture(lumen_image_cache *cache, wf_image_rgba *source, int *out_w, int *out_h)
 {
-   /* Wolfram checks encoded dimensions before allocating pixels and caps the
-    * source at WF_IMAGE_MAX_SOURCE_DIM. Decoding with SDL_image here would
-    * allocate the full surface first, so a small hostile image could exhaust
-    * the console's memory before the downscale ran. */
-   if (!out_w || !out_h) {
+   if (!out_w || !out_h || !source) {
       return NULL;
    }
-
-   wf_image_rgba image = {0};
-   wf_status status = wf_image_decode_rgba(raw, len, cache->max_dimension, &image);
-   if (status != WF_OK || !image.pixels || image.width <= 0 || image.height <= 0) {
+   /* Take ownership of the decoded pixels; the caller's copy is cleared. */
+   wf_image_rgba image = *source;
+   source->pixels = NULL;
+   source->width = 0;
+   source->height = 0;
+   if (!image.pixels || image.width <= 0 || image.height <= 0) {
       wf_image_rgba_free(&image);
       return NULL;
    }
-
    SDL_Texture *texture =
        SDL_CreateTexture(cache->render->renderer, SDL_PIXELFORMAT_RGBA8888,
                          SDL_TEXTUREACCESS_STATIC, image.width, image.height);
+   lumen_heap_log("after SDL_CreateTexture");
    if (texture && SDL_UpdateTexture(texture, NULL, image.pixels,
                                     (int) image.width * 4) != 0) {
       SDL_DestroyTexture(texture);
@@ -318,26 +320,26 @@ lumen_image_cache_pump(lumen_image_cache *cache)
 
    for (int i = 0; i < cache->entry_count; i++) {
       image_slot *slot = &cache->slots[i];
-      unsigned char *raw = NULL;
-      size_t len = 0;
+      wf_image_rgba pixels = {0};
 
       SDL_LockMutex(cache->mutex);
-      if (slot->state == SLOT_READY && slot->raw && !slot->texture) {
-         raw = slot->raw;
-         len = slot->raw_len;
-         slot->raw = NULL;
-         slot->raw_len = 0;
+      if (slot->state == SLOT_READY && slot->decoded.pixels && !slot->texture) {
+         pixels = slot->decoded;
+         slot->decoded.pixels = NULL;
+         slot->decoded.width = 0;
+         slot->decoded.height = 0;
          slot->state = SLOT_DECODING;
       }
       SDL_UnlockMutex(cache->mutex);
-      if (!raw) {
+      if (!pixels.pixels) {
          continue;
       }
 
       int w = 0;
       int h = 0;
-      SDL_Texture *texture = decode_bounded(cache, raw, len, &w, &h);
-      free(raw);
+      SDL_Texture *texture = upload_texture(cache, &pixels, &w, &h);
+      wf_image_rgba_free(&pixels);
+      lumen_heap_log("image after upload");
 
       SDL_LockMutex(cache->mutex);
       if (slot->state == SLOT_DECODING) {

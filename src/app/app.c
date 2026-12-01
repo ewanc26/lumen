@@ -4,6 +4,8 @@
 #include "playback/media_key.h"
 #include "playback/player.h"
 #include "ui/screens.h"
+#include "util/cpu_thread.h"
+#include "util/heap.h"
 #include "util/log.h"
 
 #include <SDL.h>
@@ -37,7 +39,7 @@ typedef union {
 typedef struct lumen_loader {
    lumen_app *app;
    SDL_mutex *mutex;
-   SDL_Thread *thread;
+   lumen_cpu_thread *thread;
    bool running;
    bool finished;
    load_task task;
@@ -168,7 +170,8 @@ loader_start(lumen_app *app, load_task task, const char *query)
    loader->running = true;
    SDL_UnlockMutex(loader->mutex);
 
-   loader->thread = SDL_CreateThread(loader_thread, "lumen-load", loader);
+   loader->thread = lumen_cpu_thread_start("lumen-load", loader_thread, loader,
+                                           LUMEN_CORE_NETWORK);
    if (!loader->thread) {
       SDL_LockMutex(loader->mutex);
       loader->running = false;
@@ -179,6 +182,7 @@ loader_start(lumen_app *app, load_task task, const char *query)
    app->loading = true;
    LUMEN_LOGD("loader start: %s (query %s)", task_name(task),
               query && query[0] ? "given" : "none");
+   lumen_heap_log("loader start");
    return true;
 }
 
@@ -189,7 +193,7 @@ loader_destroy(lumen_loader *loader)
       return;
    }
    if (loader->thread) {
-      SDL_WaitThread(loader->thread, NULL);
+      lumen_cpu_thread_join(loader->thread);
       loader->thread = NULL;
    }
    free(loader->payload.any);
@@ -247,13 +251,14 @@ consume_loader(lumen_app *app)
    loader->finished = false;
    loader->running = false;
    SDL_UnlockMutex(loader->mutex);
-   SDL_WaitThread(loader->thread, NULL);
+   lumen_cpu_thread_join(loader->thread);
    loader->thread = NULL;
    app->loading = false;
 
    char text[128];
    status_text(status, text, sizeof(text));
    LUMEN_LOGD("loader finish: %s -> %s", task_name(task), text);
+   lumen_heap_log("loader finish");
 
    switch (task) {
       case LOAD_HEALTH:
