@@ -357,3 +357,12 @@ Thumbnail fetch and decode now run on a worker pinned to CPU1 (`LUMEN_CORE_DECOD
 - Verified in Cemu 2.6.0: the worker threads report `running on core 1` and `running on core 2` in `lumen.log`, and thumbnails still load (HTTP 200).
 - Not fixed: the `out of memory` failures continue. One 80 s run logged 37 of them, against 12 in the earlier run. That run also made more requests, so the change alone cannot explain the difference. Free memory is still fragmented (about 32,000 chunks) with about 8.5 MB free. In-use memory rose to about 37 MB during uploads.
 - Not verified: performance gain, Wii U hardware, or whether core pinning changes behaviour on a real console.
+
+## Query encoder fix (emulator, 2026-12-01)
+
+Lumen pinned to Wolfram `892272f` (ewanc26/wolfram#311). Default build, Cemu 2.6.0 on macOS, 100 s run, no probe, no diagnostics.
+
+- Out-of-memory results: 0 (previously 15 to 50 per 90 s run).
+- Live list loads: 4 successful. Videos list loads: 4 successful. Thumbnail fetches (stream.jpg) return HTTP 200.
+- Cause: Wolfram's `curl_easy_escape` returned NULL for some short inputs on the Wii U libcurl build, surfacing as `WF_ERR_ALLOC`. Wolfram now encodes query parameters itself, matching curl's output for the inputs checked.
+- Not verified: Wii U hardware, video playback on screen, rendered thumbnails.
