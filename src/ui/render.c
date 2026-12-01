@@ -217,20 +217,30 @@ lumen_fill_rounded(lumen_render *r, const SDL_Rect *rect, int radius, SDL_Color 
    body.h -= radius * 2;
    lumen_fill_rect(r, &body, colour);
 
+   /* One horizontal span per row and corner. The pixels match the old
+    * per-point loop, which drew every (x, y) with x*x + y*y <= radius*radius,
+    * but cost about 4*radius^2 SDL calls per card per frame. Each SDL call
+    * allocates, so this was a main source of heap churn. */
    SDL_SetRenderDrawColor(r->renderer, colour.r, colour.g, colour.b, colour.a);
    for (int y = -radius; y <= 0; y++) {
-      for (int x = -radius; x <= 0; x++) {
-         if (x * x + y * y > radius * radius) {
-            continue;
-         }
-         SDL_RenderDrawPoint(r->renderer, rect->x + radius + x, rect->y + radius + y);
-         SDL_RenderDrawPoint(r->renderer, rect->x + rect->w - radius - 1 - x,
-                             rect->y + radius + y);
-         SDL_RenderDrawPoint(r->renderer, rect->x + radius + x,
-                             rect->y + rect->h - radius - 1 - y);
-         SDL_RenderDrawPoint(r->renderer, rect->x + rect->w - radius - 1 - x,
-                             rect->y + rect->h - radius - 1 - y);
+      int dy = -y;
+      int xm = radius;
+      while (xm > 0 && xm * xm + dy * dy > radius * radius) {
+         xm--;
       }
+      int span = xm + 1;
+      int top = rect->y + radius + y;
+      int bottom = rect->y + rect->h - radius - 1 - y;
+      int left = rect->x + radius - xm;
+      int right = rect->x + rect->w - radius - 1;
+      SDL_Rect a = {left, top, span, 1};
+      SDL_Rect b = {right, top, span, 1};
+      SDL_Rect c = {left, bottom, span, 1};
+      SDL_Rect d = {right, bottom, span, 1};
+      SDL_RenderFillRect(r->renderer, &a);
+      SDL_RenderFillRect(r->renderer, &b);
+      SDL_RenderFillRect(r->renderer, &c);
+      SDL_RenderFillRect(r->renderer, &d);
    }
 }
 
