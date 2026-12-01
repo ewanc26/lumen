@@ -56,7 +56,7 @@ lumen_cpu_thread_start(const char *name, int (*fn)(void *), void *arg, uint32_t 
    t->result = -1;
    snprintf(t->name, sizeof(t->name), "%s", name ? name : "worker");
 
-   if (!OSCreateThread(&t->os_thread, trampoline, 1, (char *) t, t->stack + WORKER_STACK_BYTES,
+   if (!OSCreateThread(&t->os_thread, (OSThreadEntryPointFn) trampoline, 1, (char *) t, t->stack + WORKER_STACK_BYTES,
                        WORKER_STACK_BYTES, WORKER_PRIORITY, (OSThreadAttributes) core_mask)) {
       LUMEN_LOGE("could not create worker %s", t->name);
       free(t->stack);
