@@ -366,3 +366,16 @@ Lumen pinned to Wolfram `892272f` (ewanc26/wolfram#311). Default build, Cemu 2.6
 - Live list loads: 4 successful. Videos list loads: 4 successful. Thumbnail fetches (stream.jpg) return HTTP 200.
 - Cause: Wolfram's `curl_easy_escape` returned NULL for some short inputs on the Wii U libcurl build, surfacing as `WF_ERR_ALLOC`. Wolfram now encodes query parameters itself, matching curl's output for the inputs checked.
 - Not verified: Wii U hardware, video playback on screen, rendered thumbnails.
+
+## Playback in Cemu: open investigation (2026-12-01)
+
+Scope: emulator only. Lumen's live and videos lists now load in Cemu 2.6.0 (see the query encoder entry above). Opening a stream reaches playback, and the failure below is what stops it.
+
+- Opening a live stream starts playback. The master playlist request (one parameter) returns HTTP 200 with 819 bytes.
+- The track playlist request (three parameters: `streamer`, `track`, `sid`) is sent from the playback thread and then waits in the Wii U socket `poll` for a response that does not arrive in Cemu. It was reproduced three times.
+- The same request returns HTTP 200 with 2,495 bytes on the host, through the same Wolfram and encoder code, in about 0.5 s.
+- Serializing all Lumen XRPC calls did not change the result, so the stall is not a clash between Lumen's threads. Wolfram creates a fresh curl handle per request, so there is no shared handle.
+- Lumen's RNG counter is atomic, so the TLS random source is not the cause.
+- The decoder passes AddressSanitizer on real thumbnails at 240, 360 and 1000 px.
+- Cemu has also crashed with `signal 10` (SIGBUS) in `SDL_free` during `SDL_RenderPresent` in one run. That crash has not been traced to a cause, and no frame reached the playback buffers before the stall.
+- Open: whether Cemu's network emulation drops the response for this connection, or whether the request differs in some way from the single-parameter requests that work. Not verified on Wii U hardware.
