@@ -357,3 +357,12 @@ Thumbnail fetch and decode now run on a worker pinned to CPU1 (`LUMEN_CORE_DECOD
 - Verified in Cemu 2.6.0: the worker threads report `running on core 1` and `running on core 2` in `lumen.log`, and thumbnails still load (HTTP 200).
 - Not fixed: the `out of memory` failures continue. One 80 s run logged 37 of them, against 12 in the earlier run. That run also made more requests, so the change alone cannot explain the difference. Free memory is still fragmented (about 32,000 chunks) with about 8.5 MB free. In-use memory rose to about 37 MB during uploads.
 - Not verified: performance gain, Wii U hardware, or whether core pinning changes behaviour on a real console.
+
+## Wolfram image decode fix (emulator, 2026-12-01)
+
+Lumen pinned to Wolfram `9956ae3` (ewanc26/wolfram#309, row-by-row JPEG downscale). Wii U library rebuilt from that pin; default build, Cemu 2.6.0, 90 s run.
+
+- Heap: arena stays near 21 MB (was about 45 MB); in-use peaks near 12.7 MB (was about 36.8 MB). The transient is smaller.
+- Still failing: 38 `out of memory` results; the videos list never loads; live loads succeed only on the first attempt. Free memory is still fragmented (about 32,000 chunks, about 8.8 MB free).
+- Conclusion: the decode transient is reduced, but it is not the only cause of the failure. The allocator still cannot find a block large enough for these requests. Next: find which allocation fails (size and caller), not just how much memory is in use.
+- Thumbnails: 7 HTTP 200 responses, unchanged.
