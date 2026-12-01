@@ -8,6 +8,10 @@ semantic version tags.
 
 ### Changed
 
+- Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
+
+### Changed
+
 - Thumbnail fetch and decode run on a worker pinned to Wii U CPU1, and API loads on a worker pinned to CPU2, so drawing stays on CPU0. Decoded pixels are uploaded on the main thread. Host builds fall back to SDL threads.
 - TV text sizes reduced (title 46, heading 32, body 22, caption 16) so the Discover, Live and Videos screens fit a 1280x720 frame.
 
