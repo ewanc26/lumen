@@ -298,7 +298,19 @@ Live endpoint probes are recorded with dates and status codes in `docs/RESEARCH.
 
 ## Emulator
 
-Not tested. Do not report emulator compatibility until a specific emulator and version are named here.
+Emulator: **Cemu 2.6.0** (x86_64 build under Rosetta on an Apple M4 Mac, macOS, 2026-11-30). Build tested: `lumen.rpx` from a dirty tree at `acdfa31` (built 2026-11-29; not a clean release build).
+
+- Setup needed outside the repo: the RPX staged in a folder with its romfs files and a generated 64-byte `entropy.bin`, copied into Cemu's SD folder at `sdcard/wiiu/apps/lumen/`. Without the romfs files Lumen logs `content root: not found`, and without the seed it refuses to enable HTTPS and exits. Both are real startup checks, not emulator bugs.
+- Result: Lumen boots, finds its content, starts the Stream.place API client and reaches `lumen running`. It opens on the Discover tab; there is no sign-in step, because Stream.place browsing and playback are anonymous.
+- Rendered: a Cemu window screenshot supplied by the developer shows the Discover screen drawn with the sidebar, header and hint bar. Its body reads "Nothing available right now. Press X to retry.", which is the empty state after the failed requests, not live content. A later capture attempt by the agent failed for lack of screen-recording permission.
+- Failing on emulator: every network loader fails with `TLS verification failed` (error 28) on the first request, then retries every 10 s (`RETRY_MS`) reporting `out of memory` (error 2) — paced, not a tight loop. Host check: `stream.place` verifies against the bundled `romfs/cacert.pem` (return code 0, Let's Encrypt YR2 chain), so the bundle is not the cause; the failure is inside Cemu's emulated HTTPS path and is not yet diagnosed. Wolfram logs the libcurl error string to stderr, which Cemu does not surface. Certificate verification was not disabled to get past it.
+
+- Diagnostic attempt (2026-11-30): a `make LUMEN_WOLFRAM_STDERR=1` build (emulator-only, off by default, may write raw URLs) redirected stderr to `wolfram-stderr.log`. The health request still failed with `TLS verification failed`, yet the file stayed empty, so the redirect does not capture Wolfram's error line under Cemu. Cemu's own log shows only `Attempt connect to 169.197.143.158:443` (the correct address for stream.place) before the failure.
+- Server side: `stream.place` accepts TLS 1.2 (ECDHE-RSA-AES128-GCM-SHA256) and TLS 1.3 (probed with OpenSSL), so the server is not refusing the handshake.
+- The later `out of memory` results come from Wolfram's query builder, which returns `WF_ERR_ALLOC` when `curl_easy_init()` returns NULL (`external/wolfram/src/transport/xrpc.c`). This is a hypothesis from reading the source, not yet confirmed.
+- **Root cause of the TLS failure (emulator, 2026-12-01):** libcurl 8.7.1 (mbedTLS 2.28.8) on this build has a compiled-in CA directory. Its mbedTLS backend loads that CApath whenever verification is on, and fails the whole setup with CURLE 77 (`CURLE_SSL_CACERT_BADFILE`) when the directory is missing, even when a CA file or blob is supplied. Source: curl `lib/vtls/mbedtls.c` at `curl-8_7_1`, lines ~436–460. Emulator probe, `make LUMEN_TLS_PROBE=1`, with CAPATH set to NULL: CA file and in-memory blob both complete the handshake (HTTP 405 for the probe's HEAD request); no CA gives 60 as expected. Setting CAPATH to an empty string did not help, because curl stores it as non-NULL.
+- Production impact: Wolfram sets only `CURLOPT_CAINFO` (`external/wolfram/src/transport/xrpc.c:840`) and never clears CAPATH, so Lumen's real requests still fail with 77. The fix belongs in Wolfram (clear CAPATH when a CA bundle is set) or in the Wii U curl build. Lumen cannot reach the curl handle through Wolfram's public API. Not patched: the pinned Wolfram checkout must stay clean.
+- No real Wii U hardware run has been performed.
 
 ## Real Wii U hardware
 
@@ -316,3 +328,13 @@ Runtime logs are written under `sd:/wiiu/apps/lumen/lumen.log` when the SD card 
 DEBUG lines are compiled in by default (`LUMEN_DEBUG_LOG=1`; build with `LUMEN_DEBUG_LOG=0` to strip them). They cover XRPC and HTTP requests, playlist and media chunk sizes, thumbnail fetches and loader start and finish. URLs are logged through `lumen_redact_url`, which keeps the scheme, host and path and replaces the query with `[query]`. `make test` fails if a log call formats a token, `sid`, URL or body value (`tests/check_log_redaction.py`). Lengths and counts are allowed.
 
 When `lumen.log` passes `LUMEN_LOG_MAX_BYTES` (256 KiB) it is moved to `lumen.log.old`, and the previous `.old` file is replaced. Changing `LUMEN_DEBUG_LOG` needs `make clean` first, because the build does not track that flag.
+
+## Production path after the Wolfram fix (emulator, 2026-12-01)
+
+Cemu 2.6.0 on macOS, default build (no probe, no stderr capture), Wolfram pinned to `bc1fe4c` (`ewanc26/wolfram` PR #307, which clears CURLOPT_CAPATH when a CA bundle is set). The Wolfram static library was rebuilt from that pin for the Wii U target.
+
+- Health check: `ok`. The TLS failure is gone.
+- Live list: first request returned HTTP 200 with 12,789 bytes; thumbnail GETs returned HTTP 200 (about 109 KB each).
+- Still failing: after those first successes, later live and videos loads fail with `out of memory` (WF_ERR_ALLOC), 7 live and 5 videos failures in one run. Thumbnail traffic overlaps the failures. The cause is not diagnosed: suspect heap exhaustion from image buffers, or `curl_easy_init()` returning NULL in the query builder. Open issue.
+- Not verified: rendered Discover content (thumbnails and rows) on screen, playback, or any Wii U hardware run.
+

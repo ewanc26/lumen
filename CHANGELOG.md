@@ -6,6 +6,14 @@ semantic version tags.
 
 ## [Unreleased]
 
+### Changed
+
+- TV text sizes reduced (title 46, heading 32, body 22, caption 16) so the Discover, Live and Videos screens fit a 1280x720 frame.
+
+### Fixed
+
+- HTTPS requests no longer fail with "TLS verification failed" on builds whose libcurl compiles in a default CA directory. Wolfram is pinned to a revision that clears that directory when the bundled CA file is set; verification stays on.
+
 ### Added
 
 - The "Video on TV" setting now toggles TV video output during playback; turning it off leaves audio and GamePad video running.
