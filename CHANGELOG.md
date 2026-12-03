@@ -13,6 +13,7 @@ semantic version tags.
 ### Changed
 
 - Thumbnails, video segments and byte ranges now go through their own HTTPS client, separate from Stream.place API calls. The API client now refuses to start if the TLS random source cannot be installed, instead of logging and carrying on.
+- The playback thread now starts through the same core-pinned worker helper as the other workers, off CPU0. The main thread and every worker log their core and priority at startup, so a run shows where each one landed.
 - Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
 
 ### Changed

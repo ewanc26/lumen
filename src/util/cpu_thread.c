@@ -24,12 +24,20 @@ struct lumen_cpu_thread {
    char name[24];
 };
 
+void
+lumen_cpu_thread_log_placement(const char *name)
+{
+   OSThread *self = OSGetCurrentThread();
+   LUMEN_LOGI("thread %s on core %d, priority %d", name ? name : "?", (int) OSGetCoreId(),
+              (int) OSGetThreadPriority(self));
+}
+
 static int
 trampoline(int argc, const char **argv)
 {
    (void) argc;
    lumen_cpu_thread *t = (lumen_cpu_thread *) argv;
-   LUMEN_LOGD("thread %s running on core %d", t->name, (int) OSGetCoreId());
+   lumen_cpu_thread_log_placement(t->name);
    t->result = t->fn(t->arg);
    return t->result;
 }
@@ -84,6 +92,12 @@ lumen_cpu_thread_join(lumen_cpu_thread *t)
 #else /* host and non-Wii U builds */
 
 #include <SDL.h>
+
+void
+lumen_cpu_thread_log_placement(const char *name)
+{
+   (void) name;
+}
 
 struct lumen_cpu_thread {
    SDL_Thread *thread;

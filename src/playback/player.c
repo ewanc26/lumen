@@ -5,6 +5,7 @@
 #include "playback/nv12.h"
 #include "playback/retry.h"
 #include "playback/token_refresh.h"
+#include "util/cpu_thread.h"
 #include "util/log.h"
 
 #include <libavcodec/avcodec.h>
@@ -100,7 +101,7 @@ struct lumen_player {
     int max_width;
     int volume;
 
-    SDL_Thread *thread;
+    lumen_cpu_thread *thread;
     SDL_mutex *mutex;
     SDL_cond *cond;
     bool stop;
@@ -1281,9 +1282,10 @@ lumen_player_create(lumen_api *api, lumen_media_kind kind, const char *key,
         LUMEN_LOGW("SDL audio device unavailable: %s", SDL_GetError());
     }
 
-    player->thread = SDL_CreateThread(player_thread, "lumen-play", player);
+    player->thread = lumen_cpu_thread_start("lumen-play", player_thread, player,
+                                            LUMEN_CORE_PLAYBACK);
     if (!player->thread) {
-        LUMEN_LOGE("playback thread failed: %s", SDL_GetError());
+        LUMEN_LOGE("playback thread could not start");
         lumen_player_destroy(player);
         return NULL;
     }
@@ -1308,7 +1310,7 @@ lumen_player_destroy(lumen_player *player)
         SDL_UnlockMutex(player->mutex);
     }
     if (player->thread) {
-        SDL_WaitThread(player->thread, NULL);
+        lumen_cpu_thread_join(player->thread);
         player->thread = NULL;
     }
     if (player->audio_device) {
