@@ -14,6 +14,7 @@ semantic version tags.
 
 - Thumbnails, video segments and byte ranges now go through their own HTTPS client, separate from Stream.place API calls. The API client now refuses to start if the TLS random source cannot be installed, instead of logging and carrying on.
 - Worker threads no longer share the main thread's core or priority. In Cemu the main thread runs on core 1, the core the thumbnail worker was pinned to. Thumbnails now decode on CPU0, API loads stay on CPU2, and playback uses either. Workers start from whichever cores the creating thread is not on, 4 priority steps below it. The playback thread now uses the same helper. The main thread and every worker log their core and priority at startup.
+- A thumbnail shown on both the TV and the GamePad is downloaded once and shared between the two image caches, instead of once per screen. At most 4 bodies and 1 MiB are held, and each is released once both screens have taken it.
 - Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
 
 ### Changed
