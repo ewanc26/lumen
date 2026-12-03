@@ -191,3 +191,8 @@ Source-only follow-up at pinned commit `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0
 - Whether the signed `cdn.streamplace.com` URLs stay valid for the length of a VOD (token lifetime not documented), and whether Lumen's code path handles absolute CDN URLs. Not tested on any target.
 - Whether the public endpoints accept the Wii U TLS stack (TLS 1.2 via mbedTLS, no TLS 1.3). Not tested.
 - Whether `getLiveSegment` honours `Range` requests. Section 3 records it as honoured, taken from the Lexicon and frontend notes. Not re-tested in this log, and not tested from Lumen.
+
+## 6. Open questions from the Cobalt backend plan (2026-12-03, code reading only)
+
+- Which core does the SDL main thread run on under Aroma? Cobalt's `util/threadprio.h` says core 1. Lumen's `util/cpu_thread.h` assumes CPU0. Not measured in Lumen yet. See `docs/BACKEND_PLAN.md`, step 1.
+- Is concurrent use of one `wf_xrpc_client` from several threads supported? `xrpc.h` documents config snapshots for the async calls only. Lumen currently shares one client across four threads.
