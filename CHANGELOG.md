@@ -13,11 +13,11 @@ semantic version tags.
 ### Changed
 
 - Thumbnails, video segments and byte ranges now go through their own HTTPS client, separate from Stream.place API calls. The API client now refuses to start if the TLS random source cannot be installed, instead of logging and carrying on.
-- The playback thread now starts through the same core-pinned worker helper as the other workers, off CPU0. The main thread and every worker log their core and priority at startup, so a run shows where each one landed.
+- Worker threads no longer share the main thread's core or priority. In Cemu the main thread runs on core 1, the core the thumbnail worker was pinned to. Thumbnails now decode on CPU0, API loads stay on CPU2, and playback uses either. Workers start from whichever cores the creating thread is not on, 4 priority steps below it. The playback thread now uses the same helper. The main thread and every worker log their core and priority at startup.
 - Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
 
 ### Changed
-
+- Thumbnail fetch and decode run on their own pinned worker, and API loads on another, off the main thread's core. Decoded pixels are uploaded on the main thread. Host builds fall back to SDL threads.
 - Thumbnail fetch and decode run on a worker pinned to Wii U CPU1, and API loads on a worker pinned to CPU2, so drawing stays on CPU0. Decoded pixels are uploaded on the main thread. Host builds fall back to SDL threads.
 - TV text sizes reduced (title 46, heading 32, body 22, caption 16) so the Discover, Live and Videos screens fit a 1280x720 frame.
 
