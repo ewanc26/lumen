@@ -1,7 +1,7 @@
 # Backend plan: adopting Cobalt's patterns
 
 Status: **draft for review.** Nothing here has been built or run. Every
-statement comes from reading the code in `lumen` (branch base `595e46e`) and
+statement comes from reading the code in `lumen` (`main` at `65aef6f`) and
 `../cobalt` (`6ad16b9`, v0.23.0) on 2026-12-03. None of it has been verified on
 the host, in the emulator, or on hardware.
 
@@ -42,7 +42,7 @@ describes patterns and cites where they live. It does not copy code.
 | 9 | All workers go through one helper. | `playback/player.c:1307` calls `SDL_CreateThread` directly and bypasses `lumen_cpu_thread`. | Inconsistent core placement. | **Fix** as part of step 1 | `src/playback/` |
 
 All the Wolfram calls these patterns rely on are present at the current pin
-(`9956ae3`, clean per `setup-wolfram.sh --check-only`):
+(`892272f` on `main`, clean per `setup-wolfram.sh --check-only`; also present at `9956ae3` on the pending bump branch):
 
 - `set_https_only`
 - `set_max_redirects`
