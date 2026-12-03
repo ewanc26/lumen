@@ -9,7 +9,8 @@
 #include <stddef.h>
 
 typedef struct {
-   wf_xrpc_client *client;
+   wf_xrpc_client *client; /* XRPC calls to the configured Stream.place host */
+   wf_xrpc_client *media;  /* absolute HTTPS fetches: thumbnails, segments, ranges */
    char ca_path[320];
    long timeout_ms;
    bool ready;

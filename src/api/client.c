@@ -61,6 +61,38 @@ fetch_json(lumen_api *api, const char *nsid, const wf_xrpc_param *params,
    return WF_OK;
 }
 
+/* HTTPS is refused without the per-installation TLS RNG: a handshake seeded
+ * from the platform fallback is not acceptable (main.c refuses to start
+ * without the seed; this keeps the client from coming up without it too). */
+static wf_status
+make_client(const char *base_url, const char *ca_path, long timeout_ms,
+            wf_xrpc_client **out)
+{
+   *out = NULL;
+   if (!lumen_rng_ready()) {
+      LUMEN_LOGE("TLS RNG is not provisioned; refusing to create an HTTPS client");
+      return WF_ERR_STATE;
+   }
+   wf_xrpc_client *client = wf_xrpc_client_new(base_url);
+   if (!client) {
+      return WF_ERR_ALLOC;
+   }
+   wf_xrpc_client_set_max_response_bytes(client, API_MAX_RESPONSE);
+   wf_xrpc_client_set_https_only(client, 1);
+   wf_xrpc_client_set_max_redirects(client, 3);
+   wf_xrpc_client_set_total_timeout_ms(client, timeout_ms);
+   wf_xrpc_client_set_user_agent(client, "lumen (Wii U)");
+   wf_xrpc_client_set_ca_bundle(client, ca_path);
+   wf_status rng = wf_xrpc_client_set_tls_rng(client, lumen_rng_random, NULL);
+   if (rng != WF_OK) {
+      LUMEN_LOGE("could not install TLS RNG (%d); refusing the client", (int) rng);
+      wf_xrpc_client_free(client);
+      return rng;
+   }
+   *out = client;
+   return WF_OK;
+}
+
 wf_status
 lumen_api_init(lumen_api *api, const char *base_url, const char *ca_path, long timeout_ms)
 {
@@ -72,24 +104,17 @@ lumen_api_init(lumen_api *api, const char *base_url, const char *ca_path, long t
    snprintf(api->ca_path, sizeof(api->ca_path), "%s", ca_path);
    api->timeout_ms = timeout_ms;
 
-   api->client = wf_xrpc_client_new(base_url);
-   if (!api->client) {
-      return WF_ERR_ALLOC;
+   /* Two clients, so media fetches never share request state or settings with
+    * XRPC calls. Neither carries credentials. The media client is created with
+    * the same base URL only because Wolfram needs one; it only issues absolute
+    * GETs. */
+   wf_status st = make_client(base_url, ca_path, timeout_ms, &api->client);
+   if (st == WF_OK) {
+      st = make_client(base_url, ca_path, timeout_ms, &api->media);
    }
-   wf_xrpc_client_set_max_response_bytes(api->client, API_MAX_RESPONSE);
-   wf_xrpc_client_set_https_only(api->client, 1);
-   wf_xrpc_client_set_max_redirects(api->client, 3);
-   wf_xrpc_client_set_total_timeout_ms(api->client, timeout_ms);
-   wf_xrpc_client_set_user_agent(api->client, "lumen (Wii U)");
-   wf_xrpc_client_set_ca_bundle(api->client, ca_path);
-
-   if (lumen_rng_ready()) {
-      wf_status rng = wf_xrpc_client_set_tls_rng(api->client, lumen_rng_random, NULL);
-      if (rng != WF_OK) {
-         LUMEN_LOGE("could not install TLS RNG (%d)", (int) rng);
-      }
-   } else {
-      LUMEN_LOGE("TLS RNG is not provisioned; HTTPS will use the platform fallback");
+   if (st != WF_OK) {
+      lumen_api_shutdown(api);
+      return st;
    }
 
    api->ready = true;
@@ -109,6 +134,10 @@ lumen_api_shutdown(lumen_api *api)
       wf_xrpc_client_free(api->client);
       api->client = NULL;
    }
+   if (api->media) {
+      wf_xrpc_client_free(api->media);
+      api->media = NULL;
+   }
    api->ready = false;
 }
 
@@ -123,6 +152,9 @@ lumen_api_set_timeout(lumen_api *api, long timeout_ms)
       /* Wolfram snapshots this value at the start of each request, so the
        * change takes effect on the next XRPC call without reinitialising. */
       wf_xrpc_client_set_total_timeout_ms(api->client, timeout_ms);
+   }
+   if (api->media) {
+      wf_xrpc_client_set_total_timeout_ms(api->media, timeout_ms);
    }
 }
 
@@ -295,8 +327,8 @@ fetch_absolute(lumen_api *api, const char *url, size_t max_bytes, bool public_on
               max_bytes);
    wf_response response = {0};
    wf_status st = public_only
-                      ? wf_http_get_public(api->client, url, max_bytes, &response)
-                      : wf_http_get_limited(api->client, url, max_bytes, &response);
+                      ? wf_http_get_public(api->media, url, max_bytes, &response)
+                      : wf_http_get_limited(api->media, url, max_bytes, &response);
    set_http_status(out_status, response.status);
    LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
               (int) response.status, response.body_len);
@@ -367,7 +399,7 @@ fetch_range(lumen_api *api, const char *url, uint64_t start, uint64_t length,
    lumen_redact_url(url, shown, sizeof(shown));
    LUMEN_LOGD("GET %s (range %s)", shown, range);
    wf_response response = {0};
-   wf_status st = wf_http_get_with_headers(api->client, url, headers, 1, &response);
+   wf_status st = wf_http_get_with_headers(api->media, url, headers, 1, &response);
    set_http_status(out_status, response.status);
    LUMEN_LOGD("GET %s: transport %d, HTTP %d, %zu bytes", shown, (int) st,
               (int) response.status, response.body_len);
