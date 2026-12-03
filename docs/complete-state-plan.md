@@ -8,6 +8,8 @@ Status: **draft for review. Do not start work from it until it has been reviewed
   - the open issues and PRs on `ewanc26/lumen`
 - No code has been moved or written for this document.
 - Where a claim comes from a test run, it says which run and where. Everything else is from reading the code.
+- Revised after Ewan's decision: **a complete Lumen has parity with Stream.place, including sign-in and the authenticated features** (following creators, reading and sending chat, likes, VOD comments). See "Authenticated features" below.
+- Stream.place source cited for `place.stream.*` lexicons is `streamplace/streamplace` at `dcaae8f5d699ee46880b90ea7ba9ba3cb04289f0`, the commit `docs/RESEARCH.md` already pins. Lexicon files were read from that commit with `gh api`; nothing was called on a live server for this revision.
 
 ## Part 1: protocol-level code in Lumen that belongs in Wolfram
 
@@ -17,9 +19,9 @@ Ewan's rule is that the OAuth node and any other protocol-level code live in Wol
 
 ### OAuth
 
-**Lumen contains no OAuth code today.** It is anonymous, with no sign-in and no tokens. There is nothing to move.
+**Lumen contains no OAuth code today.** It is anonymous, with no sign-in and no tokens. There is nothing to move, and sign-in has to be built, which is now in scope (see "Authenticated features").
 
-Wolfram already provides the pieces a future sign-in would use:
+Wolfram already provides the pieces sign-in would use:
 
 - `wolfram/oauth.h`
 - `wolfram/oauth_pairing.h`, the device-pairing flow for a console without a browser:
@@ -28,7 +30,7 @@ Wolfram already provides the pieces a future sign-in would use:
   - `wf_oauth_pair_run`
 - `wolfram/oauth_node.h`, the pairing server. It runs on a host, not on the Wii U.
 
-If sign-in is ever added, Lumen calls these and contains no OAuth logic of its own.
+Lumen calls these and contains no OAuth logic of its own. Whether Stream.place's authorisation server accepts the device-pairing flow has **not been verified**. See "Authenticated features".
 
 ### Inventory
 
@@ -86,6 +88,71 @@ Each step is a Wolfram PR first, then a pin bump PR in Lumen that deletes the Lu
 
 Before step 4, Wolfram's repository conventions for adding a non-Bluesky lexicon module need checking. Wolfram's own AGENTS.md has not been read for this document.
 
+## Authenticated features (parity with Stream.place)
+
+Ewan's decision: a complete Lumen matches Stream.place, so it signs in and supports the authenticated features. The inventory below is from the `place.stream` lexicons at the pinned commit. "Auth" means the lexicon says a session is required. Where the lexicon says nothing, the cell says "not stated".
+
+### Scope conflict with AGENTS.md
+
+AGENTS.md says Lumen is a **viewer only**: "no broadcasting, uploading, or stream creation". Parity with Stream.place is broader than viewing. The authenticated `place.stream` surface also includes broadcasting, uploads, publishing and moderation.
+
+Proposed split, for Ewan to confirm:
+
+- **In scope for parity:** sign-in, following, reading and sending chat, likes, VOD comments, and the signed-in view of the viewer's own account.
+- **Out of scope, unless AGENTS.md changes:** broadcasting (`getPlaybackSession` for the owner's pre-live stream, WHEP, ingest, `startLivestream`), uploads and video management (`createUpload`, `publishVideo`, `updateVideo`, `deleteVideo`, drafts), moderation and gates, multistream, webhooks, and server/admin settings.
+
+AGENTS.md has to change before any of the out-of-scope items land. The change is a decision for Ewan, not for this document.
+
+### Authenticated endpoints and records (in scope)
+
+| Feature | Lexicon | Kind | Auth | Notes |
+|---|---|---|---|---|
+| Is A following B | `place.stream.graph.getFollowingUser` (`userDID`, `subjectDID`) → `follow` | query | not stated | Source-verified shape. Whether it needs a session is not stated. |
+| Follow a creator (write) | none in `place.stream` | — | — | **Not researched.** The likely route is an `app.bsky.graph.follow` record in the viewer's repo. Not checked against the node. |
+| Chat message (send) | `place.stream.chat.message` record | record in the sender's repo | yes, via `com.atproto.repo.createRecord` | Required fields: `text`, `createdAt`, `streamer`. `text` is at most 3000 bytes and 300 graphemes. |
+| Chat read | none found in the lexicon | — | — | **Not researched.** No `place.stream.chat` query or subscription was found. The read path (a subscription, a firehose or a per-streamer query) is unknown. |
+| Chat profile, access and gates | `place.stream.chat.profile`, `chat.access`, `chat.gate` records | records | — | `chat.access` rules decide who may chat per streamer. Lumen only needs to honour the result of these; it can't tell from the lexicon how a viewer sees a denial. |
+| Pinned chat message | `place.stream.chat.pinnedRecord` | record | — | Read-side display. Not researched. |
+| Like a video or comment (write) | `place.stream.like` record | record | yes, via repo write | The `subject` shape is not yet read. |
+| Like count (read) | `place.stream.getLikes` (`subject`, `cursor`, `limit` ≤ 100) → `likes`, `count` | query | not stated | Source-verified shape. |
+| VOD comment (write) | `place.stream.vod.comment` record | record | yes, via repo write | Gating via `place.stream.vod.gate`. |
+| VOD comments (read) | `place.stream.vod.getComments` (`video`, `cursor`, `limit` ≤ 100) → `comments` | query | not stated | Source-verified shape. |
+| Session for playback of own pre-live stream | `place.stream.playback.getPlaybackSession` | query | **yes** | Owner-only. Belongs to broadcasting, so it is out of scope under the split above. |
+| Blob fetch | `com.atproto.sync.getBlob` | query | **yes** (observed 401 when anonymous; `docs/RESEARCH.md`) | Not used by thumbnails today. |
+| Repo writes | `com.atproto.repo.createRecord`, `putRecord`, `deleteRecord` | procedures | yes | Standard ATProto. Wolfram's XRPC procedures and `wf_xrpc_procedure` should cover them. Not yet exercised. |
+
+Lexicon permission set: `place.stream.authFull` is a full-access permission set listing every collection above and the broadcast and moderation ones. **Lumen should not request it.** It should request only the collections the in-scope features write (`place.stream.chat.message`, `place.stream.like`, `place.stream.vod.comment`, and a follow record if that is the route). How a client asks for a narrower permission set has **not been researched**.
+
+### What Wolfram already has for this
+
+- `wf_xrpc_client_set_auth`, `wf_xrpc_client_set_refresh_handler`, `wf_xrpc_procedure`, and async query/procedure handles (from `docs/RESEARCH.md` section 2).
+- `wolfram/oauth.h` and `wolfram/oauth_pairing.h` for sign-in (see OAuth above).
+- An identity and session surface, listed in the umbrella header (`wolfram.h`). The exact headers and whether they fit a Stream.place session are **not checked**.
+- `wf_wiiu_*` entropy provisioning. Credential storage still needs an encrypted-at-rest design: AGENTS.md says "never store credentials in plaintext". Wolfram's session encryption, if any, has not been checked.
+
+### Work to add, in order
+
+These steps come after Part 1's Wolfram moves and before the hardware pass.
+
+1. **Research (no code):** finish the "Not researched" rows above. Read the `place.stream.chat` read path, the `like` and `vod.comment` subject shapes, the auth requirements for `getLikes` and `getComments`, and the scopes the authorisation server offers. Record the results in `docs/RESEARCH.md`, source-verified only.
+2. **Wolfram: sign-in on Wii U.** Check that the device-pairing flow works with Stream.place's authorisation server. If it does not, decide between Wolfram work and a different flow. Test on the host first.
+3. **Wolfram: credential storage.** Encrypted at rest, with a Wii U–appropriate key. Decide whether it lives in Wolfram or Lumen; the rule says Wolfram unless it is UI or policy.
+4. **Lumen: signed-in state.** Sign-in screen, sign-out, token refresh through `set_refresh_handler`, and a signed-out fallback that keeps browsing working.
+5. **Lumen: follow, like, chat read and send, VOD comments.** Each one a separate PR. Each one uses Wolfram's typed records once Part 1 step 4 exists, and says in its PR which environment it was verified in.
+
+### Not yet researched (blocks the work above)
+
+- The chat read path. This is the biggest unknown; chat is not usable without it.
+- How a follow is written, and whether Stream.place's node indexes `app.bsky.graph.follow`.
+- Auth requirements for `getLikes` and `vod.getComments`.
+- The `like` and `vod.comment` subject shapes.
+- Which scopes the authorisation server issues, and how a client requests a subset of `authFull`.
+- Whether the device-pairing flow works with Stream.place's authorisation server.
+- How the signed-in user's own account state is read (profile, follows) in the viewer.
+- Whether the rate limits and abuse controls on chat and likes affect the viewer's behaviour, and what the viewer should show when they trigger.
+
+Nothing in this section has been run against a live authenticated account. Every feature here starts unverified in every environment.
+
 ## Part 2: where Lumen stands
 
 ### Exists and has run (Cemu 2.6.0 on macOS; see `docs/TESTING.md`)
@@ -134,9 +201,11 @@ Before step 4, Wolfram's repository conventions for adding a non-Bluesky lexicon
 
 ## Part 3: what "complete" needs
 
-Proposed definition of complete, within AGENTS.md's viewer-only scope:
+Proposed definition of complete, now including parity with Stream.place for the in-scope features:
 
-> A user installs a released `.wuhb` on a Wii U, browses live streams, videos and creators, and watches a live stream and a VOD with sound in sync, on TV and GamePad, for at least 10 minutes without a crash. They can back out cleanly. Every one of these is recorded as a hardware run in `docs/TESTING.md`.
+> A user installs a released `.wuhb` on a Wii U, browses live streams, videos and creators, and watches a live stream and a VOD with sound in sync, on TV and GamePad, for at least 10 minutes without a crash. They can back out cleanly. They can sign in, follow a creator, like, read and send chat, and comment on a VOD, and sign out. Every one of these is recorded as a hardware run in `docs/TESTING.md`.
+
+Broadcast, uploads and moderation are not part of this definition until Ewan decides they are (see open question 2).
 
 | Area | Needed for complete | State | Gap |
 |---|---|---|---|
@@ -151,7 +220,9 @@ Proposed definition of complete, within AGENTS.md's viewer-only scope:
 | Backend structure | Steps 3 and 5 of `BACKEND_PLAN.md` | Steps 1, 2, 4 in review | Finish |
 | Hardware verification | TLS, entropy, every row above | None | #9, #17, #18 |
 | Release | Tagged `v1.0.0`, CHANGELOG, `.wuhb`, screenshots | None | #10, #14 |
-| Sign-in / chat / follow | — | Not present | **Out of scope unless Ewan decides otherwise** (see open questions) |
+| Sign-in | Session, token refresh, sign-out, signed-out browsing still works | Not present | Research, Wolfram pairing check, credential storage, Lumen screens (Authenticated features, steps 1–4; Part 4, steps 9–10) |
+| Follow, likes, chat read/send, VOD comments | Each works signed in, against documented endpoints | Not present; chat read path unresearched | See "Authenticated features" |
+| Broadcast, uploads, moderation | Out of parity scope under AGENTS.md's viewer-only rule | Not present | **Needs Ewan's decision and an AGENTS.md change first** |
 
 ## Part 4: order for closing the gap
 
@@ -170,18 +241,24 @@ The order puts the blocker first, keeps every step independently mergeable, and 
 6. **Backend plan steps 3 and 5** (long-lived worker; failure text from `wolfram/failure.h`).
 7. **First full hardware pass** (#9, #17, #18, #7, #8). Record every row of Part 3 in `docs/TESTING.md`.
 8. **Endurance run** on hardware: 10+ minutes live, with memory use logged.
-9. **Release:** settle #14, then screenshots and a `v1.0.0` tag via `tools/release-check.sh` (#10).
+9. **Authenticated research** (see "Authenticated features"): finish the "Not researched" items and record them in `docs/RESEARCH.md`. This can start now, with no code.
+10. **Sign-in and the authenticated features** (Authenticated features, steps 2–5). Each is verified on host, then in Cemu where possible, then on hardware. Note that sign-in on the console is a hardware question as well.
+11. **Release:** settle #14, then screenshots and a `v1.0.0` tag via `tools/release-check.sh` (#10). Release waits for parity, or Ewan narrows the definition.
 
 ## Blockers
 
 - **#45 playback stall.** Nothing about playback can be called working until it is fixed. The cause is not yet known.
 - **Hardware access.** Steps 7–9 need runs on Ewan's console. Cemu cannot stand in for networking, timing or GX2 behaviour (Cobalt's AGENTS.md says the same). Hardware is also the only way to confirm TLS and entropy on a console.
 - **Wolfram review capacity.** Part 1 adds four or five Wolfram PRs, each needing its own review and release before Lumen can bump its pin.
+- **Chat read path (unresearched).** Chat cannot reach parity until this is known. Research may show the Stream.place node offers no documented read path for chat, which would be an upstream gap, not something Lumen can work around.
+- **Device-pairing sign-in (unverified).** If Stream.place's authorisation server does not accept Wolfram's pairing flow, sign-in on the Wii U needs a different approach, and that is more Wolfram work.
+- **AGENTS.md scope rule.** Parity with Stream.place is broader than "viewer only". Broadcast, uploads and moderation stay blocked until AGENTS.md changes.
 - **Scope decisions for Ewan** (below). The `place.stream` module's shape depends on the HLS/signed-URL decision.
 
 ## Open questions for Ewan
 
 1. HLS parsing and signed-URL renewal: move them to Wolfram, or keep them in Lumen? (Part 1 recommends splitting them.)
-2. Does a complete Lumen include sign-in (for example to follow creators or read chat), or does it stay anonymous? AGENTS.md says viewer only. Chat and follow would need authenticated `place.stream` endpoints that have not been researched.
+2. **Answered by Ewan:** a complete Lumen has parity with Stream.place, including sign-in and the authenticated features. **Still open:** does parity include broadcast, uploads and moderation? AGENTS.md currently excludes them ("viewer only"). This document assumes no, pending Ewan's answer and an AGENTS.md change.
 3. Is the 40-item Videos cap (#6) acceptable for 1.0, or should paging go further with a bounded window?
-4. Is the definition of complete in Part 3 the right bar, especially the 10-minute endurance run and Wii Remote support?
+4. Is the definition of complete in Part 3 the right bar, especially the 10-minute endurance run and Wii Remote support? Part 3 needs a signed-in row added (see the table), so this question now covers that too.
+5. Which parity features are required for 1.0? Chat read, chat send, follows, likes and VOD comments are all listed. Confirm the list, or say which can slip to a later release.
