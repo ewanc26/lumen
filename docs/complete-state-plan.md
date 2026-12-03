@@ -55,19 +55,17 @@ Classification:
 | 11 | `src/playback/hls.c` (682 lines) | HLS/fMP4 playlist parser | None; Wolfram is an ATProto SDK | **Decision needed** (see below) |
 | 12 | `src/net/image_cache.c`, `src/net/body_share.c` (#49), `src/playback/player.c` decode, `src/ui/*` | Caching, decoding pipeline, rendering | n/a | **Keep.** Application code |
 
-#### Decision needed: HLS and signed-URL handling (rows 10–11)
+#### Decided: HLS and signed-URL handling (rows 10–11)
 
-HLS is a media protocol, not part of ATProto. Moving `hls.c` into Wolfram would widen Wolfram from "ATProto SDK" to "Stream.place client SDK".
+**Ewan's decision (2026-12-03, delegated to the advisor while he is away): follow the split.**
 
-My recommendation:
-
-- Move the Stream.place-specific contract into the Stream.place module from row 1:
+- Move the Stream.place-specific contract into the Stream.place module in Wolfram (the row 1 module):
   - the playlist XRPC calls
   - the `sid` parameter
-  - signed-URL recognition and renewal
-- Keep generic HLS/fMP4 parsing in Lumen's `src/playback/`.
+  - signed-URL recognition and renewal (row 10)
+- Keep generic HLS/fMP4 parsing (row 11, `hls.c`) in Lumen's `src/playback/`. HLS is a media protocol, not ATProto, and Wolfram stays an ATProto SDK.
 
-Ewan's rule could be read either way, so this is his call.
+Ewan's rule could be read either way. This split is the reading he chose. If he disagrees, he can reverse it when he is back.
 
 ### Proposed way to move it
 
@@ -80,7 +78,7 @@ Each step is a Wolfram PR first, then a pin bump PR in Lumen that deletes the Lu
    - Lumen deletes `range_limits`.
    - This also resolves the "Wolfram's response surface does not expose Content-Range" note in `api/range_limits.h`.
 3. **Wolfram: CDN URL builder** (row 5).
-4. **Wolfram: typed `place.stream` module** (rows 1, 2, 9, and 10 if agreed).
+4. **Wolfram: typed `place.stream` module** (rows 1, 2, 9, and 10 — decided, see above). Includes the `sid` parameter and signed-URL recognition and renewal. Generic HLS/fMP4 parsing stays in Lumen.
    - Queries plus bounded parsers for the six NSIDs Lumen uses, plus `getProfileCard`.
    - Only documented, source-verified fields, per AGENTS.md. Anything unknown is recorded in `docs/RESEARCH.md`, not guessed.
    - Lumen's `api/` shrinks to a thin adapter from Wolfram's typed results into Lumen's bounded lists.
@@ -180,7 +178,7 @@ Nothing in this section has been run against a live authenticated account. Every
 - A/V sync uses independent epochs (#36).
 - Live init segments can rotate without being refetched (#35).
 - Video details drop view, like and author fields (#32).
-- Videos capped at 40 items (#6).
+- Videos capped at 40 items (#6). **Accepted for 1.0 as a bounded starting point.** Parity means the cap is not the final limit; see "Paging window" below.
 - NV12 chroma indexing fix not yet merged (PR #34).
 
 ### Not done at all
@@ -212,7 +210,7 @@ Broadcast, uploads and moderation are not part of this definition until Ewan dec
 | Playback starts | Live and VOD reach first frame | Stalls in Cemu (#45) | **Blocker** |
 | Playback correct | Correct colour, A/V in sync, survives init rotation | #34 open; #36, #35 open | Fix and verify |
 | Playback endurance | 10+ min live without leak or crash | Never run | Run and measure memory |
-| Browsing | Lists, thumbnails, paging, creators, details | Lists and thumbnails OK in Cemu; details missing fields (#32); 40 cap (#6) | Fix #32; decide on #6 |
+| Browsing | Lists, thumbnails, paging, creators, details | Lists and thumbnails OK in Cemu; details missing fields (#32); 40 cap (#6) | Fix #32; 40 cap accepted for 1.0; paging window for parity (see "Paging window") |
 | Input | GamePad, Pro Controller, Wii Remote, touch, keyboard | Host-tested only | Emulator/hardware pass (#7) |
 | Lifecycle | HOME/background/exit under ProcUI via SDL | Not tested | Hardware pass |
 | Settings | Persist and apply | Host-tested | Hardware pass |
@@ -237,7 +235,7 @@ The order puts the blocker first, keeps every step independently mergeable, and 
    Then take it to hardware, since Cemu's socket layer may be the cause. If the fault is in Wolfram's transport, the fix goes in Wolfram.
 3. **Part 1, steps 1–3** (small Wolfram additions and their Lumen deletions). These can run in parallel with step 2: they touch URL and range code, not the stall.
 4. **Playback correctness:** #36 (A/V sync) and #35 (init rotation). Verify colour in Cemu.
-5. **Part 1, step 4** (typed `place.stream` module). Then fix #32 against the typed fields.
+5. **Part 1, step 4** (typed `place.stream` module, now including the `sid` contract and signed-URL renewal from row 10). Then fix #32 against the typed fields. Then the paging window (see "Paging window").
 6. **Backend plan steps 3 and 5** (long-lived worker; failure text from `wolfram/failure.h`).
 7. **First full hardware pass** (#9, #17, #18, #7, #8). Record every row of Part 3 in `docs/TESTING.md`.
 8. **Endurance run** on hardware: 10+ minutes live, with memory use logged.
@@ -253,12 +251,25 @@ The order puts the blocker first, keeps every step independently mergeable, and 
 - **Chat read path (unresearched).** Chat cannot reach parity until this is known. Research may show the Stream.place node offers no documented read path for chat, which would be an upstream gap, not something Lumen can work around.
 - **Device-pairing sign-in (unverified).** If Stream.place's authorisation server does not accept Wolfram's pairing flow, sign-in on the Wii U needs a different approach, and that is more Wolfram work.
 - **AGENTS.md scope rule.** Parity with Stream.place is broader than "viewer only". Broadcast, uploads and moderation stay blocked until AGENTS.md changes.
-- **Scope decisions for Ewan** (below). The `place.stream` module's shape depends on the HLS/signed-URL decision.
+- **Scope decisions still open for Ewan** (below): broadcast, uploads and moderation under AGENTS.md, and the 1.0 parity feature list. The HLS/signed-URL split is decided.
+
+## Paging window (parity beyond the 40-item cap)
+
+Accepted for 1.0: the Videos list stays at the current bounded 40 items (#6). Parity means browsing must go further. The design below is a plan, not built.
+
+- `getVideoList` is cursor-paged. `docs/RESEARCH.md` records that the server can return fewer items than `limit`, so paging ends on an absent cursor or an empty page, never on a count.
+- Keep a **bounded window** of at most `W` resident items, not an unbounded list. `W` is a constant, sized from memory measurements in the endurance run, not guessed now.
+- Moving forward past the window drops the oldest page from memory and keeps the cursor for the window's start. Moving back re-fetches from a stored cursor. Cursors are kept per page boundary, so the stored set stays small.
+- The UI shows the position in the window, not a total count, because the server does not give one.
+- Failure: if a cursor is rejected or a page fails, the window keeps its current items and shows a retry. It does not fall back to the 40-item list silently.
+- Host tests cover the window arithmetic and cursor handling with labelled fixtures. Real paging is verified in Cemu, then on hardware, with the environment named in `docs/TESTING.md`.
+
+This sits in Part 4 after the typed `place.stream` module (step 5) and before the endurance run.
 
 ## Open questions for Ewan
 
-1. HLS parsing and signed-URL renewal: move them to Wolfram, or keep them in Lumen? (Part 1 recommends splitting them.)
+1. **Answered (2026-12-03, delegated):** HLS and signed-URL renewal split as recommended. See the Decided section in Part 1.
 2. **Answered by Ewan:** a complete Lumen has parity with Stream.place, including sign-in and the authenticated features. **Still open:** does parity include broadcast, uploads and moderation? AGENTS.md currently excludes them ("viewer only"). This document assumes no, pending Ewan's answer and an AGENTS.md change.
-3. Is the 40-item Videos cap (#6) acceptable for 1.0, or should paging go further with a bounded window?
-4. Is the definition of complete in Part 3 the right bar, especially the 10-minute endurance run and Wii Remote support? Part 3 needs a signed-in row added (see the table), so this question now covers that too.
-5. Which parity features are required for 1.0? Chat read, chat send, follows, likes and VOD comments are all listed. Confirm the list, or say which can slip to a later release.
+3. **Answered (2026-12-03, delegated):** the 40-item Videos cap is acceptable for 1.0 as a bounded starting point. Parity needs a bounded paging window that can go further. See "Paging window".
+4. **Answered (2026-12-03, delegated):** the definition of complete in Part 3 is the right bar, including the 10-minute endurance run, with the signed-in row added.
+5. **Still open:** which parity features are required for 1.0? Chat read, chat send, follows, likes and VOD comments are all listed. Confirm the list, or say which can slip to a later release.
