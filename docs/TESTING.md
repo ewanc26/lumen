@@ -381,6 +381,7 @@ Scope: emulator only. Lumen's live and videos lists now load in Cemu 2.6.0 (see 
 - The decoder passes AddressSanitizer on real thumbnails at 240, 360 and 1000 px.
 - Cemu has also crashed with `signal 10` (SIGBUS) in `SDL_free` during `SDL_RenderPresent` in one run. That crash has not been traced to a cause, and no frame reached the playback buffers before the stall.
 - Open: whether Cemu's network emulation drops the response for this connection, or whether the request differs in some way from the single-parameter requests that work. Not verified on Wii U hardware.
+
 ### Thread placement and media client, Cemu 2.6.0, 2026-12-03
 
 Cemu 2.6.0 on macOS, default build, Wolfram `892272f`. Each run lasted about 90 s, left on the opening screens with no input. A second Cemu instance ran alongside.
@@ -397,4 +398,14 @@ Cemu 2.6.0 on macOS, default build, Wolfram `892272f`. Each run lasted about 90 
   - Playback, so the playback worker's placement was not observed.
   - Frame timing.
   - Wii U hardware. The main thread's core on a real console is still unmeasured.
->>>>>>> cd2e929 (fix(util): keep workers off the creator's core and below its priority)
+
+### Shared thumbnail bodies, Cemu 2.6.0, 2026-12-03
+
+Cemu 2.6.0 on macOS, default build of `feat/shared-image-bodies`, based on `main` without the step 1 placement change. Wolfram `892272f`. About 90 s on the opening screens with no input.
+
+- 12 thumbnail loads completed across the TV and GamePad caches.
+- 8 thumbnail downloads went to the network. In the earlier run on `main`, every load was a download.
+- 4 loads were served from the other screen's download (`thumbnail body shared`).
+- No errors, warnings or out-of-memory results.
+- The log redacts URLs, so it does not show which thumbnails the 4 unshared downloads were for.
+- Not verified: Wii U hardware, rendered output and memory use.

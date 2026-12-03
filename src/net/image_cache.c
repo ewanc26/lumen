@@ -1,4 +1,5 @@
 #include "net/image_cache.h"
+#include "net/body_share.h"
 #include "net/image_fit.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
@@ -56,7 +57,107 @@ struct lumen_image_cache {
    int queue_head;
    int queue_count;
    bool stop;
+   bool shares_bodies;
 };
+
+/* Downloaded bodies shared by every image cache (TV and GamePad), so a
+ * thumbnail both screens show is fetched once. Created with the first cache
+ * and freed with the last; both happen on the main thread. */
+static struct {
+   SDL_mutex *lock;
+   SDL_cond *done;
+   lumen_body_share share;
+   int caches;
+} s_bodies;
+
+#define BODY_WAIT_SLICE_MS 200
+
+static bool
+bodies_acquire(void)
+{
+   if (s_bodies.caches == 0) {
+      s_bodies.lock = SDL_CreateMutex();
+      s_bodies.done = SDL_CreateCond();
+      if (!s_bodies.lock || !s_bodies.done) {
+         if (s_bodies.lock) SDL_DestroyMutex(s_bodies.lock);
+         if (s_bodies.done) SDL_DestroyCond(s_bodies.done);
+         s_bodies.lock = NULL;
+         s_bodies.done = NULL;
+         return false;
+      }
+      lumen_body_share_init(&s_bodies.share, 1);
+   }
+   SDL_LockMutex(s_bodies.lock);
+   s_bodies.caches++;
+   s_bodies.share.consumers = s_bodies.caches;
+   SDL_UnlockMutex(s_bodies.lock);
+   return true;
+}
+
+/* Call only after the cache's worker has been joined. */
+static void
+bodies_release(void)
+{
+   if (s_bodies.caches == 0) {
+      return;
+   }
+   SDL_LockMutex(s_bodies.lock);
+   s_bodies.caches--;
+   s_bodies.share.consumers = s_bodies.caches > 0 ? s_bodies.caches : 1;
+   SDL_UnlockMutex(s_bodies.lock);
+   if (s_bodies.caches == 0) {
+      lumen_body_share_clear(&s_bodies.share);
+      SDL_DestroyCond(s_bodies.done);
+      SDL_DestroyMutex(s_bodies.lock);
+      s_bodies.lock = NULL;
+      s_bodies.done = NULL;
+   }
+}
+
+static bool
+cache_stopping(lumen_image_cache *cache)
+{
+   SDL_LockMutex(cache->mutex);
+   bool stop = cache->stop;
+   SDL_UnlockMutex(cache->mutex);
+   return stop;
+}
+
+/* Fetch a thumbnail body, sharing it with the other screen's cache. A cache
+ * that finds the URL in flight waits for that download instead of starting
+ * its own; if it fails, the waiter fetches it itself. */
+static wf_status
+fetch_shared(lumen_image_cache *cache, const char *url, unsigned char **raw, size_t *len)
+{
+   for (;;) {
+      SDL_LockMutex(s_bodies.lock);
+      lumen_body_action action =
+          lumen_body_share_begin(&s_bodies.share, url, SDL_GetTicks(), raw, len);
+      if (action == LUMEN_BODY_WAIT) {
+         SDL_CondWaitTimeout(s_bodies.done, s_bodies.lock, BODY_WAIT_SLICE_MS);
+         SDL_UnlockMutex(s_bodies.lock);
+         if (cache_stopping(cache)) {
+            return WF_ERR_STATE;
+         }
+         continue;
+      }
+      SDL_UnlockMutex(s_bodies.lock);
+      if (action == LUMEN_BODY_HIT) {
+         LUMEN_LOGD("thumbnail body shared: %zu bytes", *len);
+         return WF_OK;
+      }
+
+      wf_status status = lumen_api_fetch_public(cache->api, url, IMAGE_MAX_BYTES, raw, len);
+      if (action == LUMEN_BODY_FETCH) {
+         SDL_LockMutex(s_bodies.lock);
+         lumen_body_share_finish(&s_bodies.share, url, status == WF_OK ? *raw : NULL,
+                                 status == WF_OK ? *len : 0, SDL_GetTicks());
+         SDL_CondBroadcast(s_bodies.done);
+         SDL_UnlockMutex(s_bodies.lock);
+      }
+      return status;
+   }
+}
 
 static void
 mark_failed(image_slot *slot)
@@ -97,7 +198,7 @@ fetch_thread(void *userdata)
       char shown[LUMEN_URL_LOG_MAX];
       lumen_redact_url(url, shown, sizeof(shown));
       LUMEN_LOGD("thumbnail fetch: %s", shown);
-      status = lumen_api_fetch_public(cache->api, url, IMAGE_MAX_BYTES, &raw, &len);
+      status = fetch_shared(cache, url, &raw, &len);
       /* Decode on the worker core, so the main thread only uploads. */
       wf_status decode_status = WF_ERR_STATE;
       if (status == WF_OK && raw) {
@@ -150,6 +251,11 @@ lumen_image_cache_create(lumen_render *render, lumen_api *api, int entries,
       lumen_image_cache_destroy(cache);
       return NULL;
    }
+   if (!bodies_acquire()) {
+      lumen_image_cache_destroy(cache);
+      return NULL;
+   }
+   cache->shares_bodies = true;
    cache->worker = lumen_cpu_thread_start("lumen-images", fetch_thread, cache,
                                           LUMEN_CORE_DECODE);
    if (!cache->worker) {
@@ -173,6 +279,10 @@ lumen_image_cache_destroy(lumen_image_cache *cache)
       SDL_UnlockMutex(cache->mutex);
       lumen_cpu_thread_join(cache->worker);
       cache->worker = NULL;
+   }
+   if (cache->shares_bodies) {
+      bodies_release();
+      cache->shares_bodies = false;
    }
    if (cache->slots) {
       for (int i = 0; i < cache->entry_count; i++) {

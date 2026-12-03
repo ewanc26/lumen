@@ -13,6 +13,7 @@
 #include "net/image_fit.h"
 #include "net/image_limits.h"
 #include "net/image_retry.h"
+#include "net/body_share.h"
 #include "net/image_slots.h"
 #include "playback/hls.h"
 #include "playback/media_key.h"
@@ -1971,6 +1972,68 @@ test_image_retry(void)
 
 /* Synthetic clock values only; no cache, SDL, texture or network dependency. */
 static void
+test_body_share(void)
+{
+   lumen_body_share share;
+   unsigned char *out = NULL;
+   size_t len = 0;
+   const unsigned char body[4] = {1, 2, 3, 4};
+
+   lumen_body_share_init(&share, 2);
+   /* First consumer claims, second waits, then takes the shared copy once. */
+   CHECK(lumen_body_share_begin(&share, "https://a/1", 10, &out, &len) == LUMEN_BODY_FETCH);
+   CHECK(lumen_body_share_begin(&share, "https://a/1", 11, &out, &len) == LUMEN_BODY_WAIT);
+   lumen_body_share_finish(&share, "https://a/1", body, sizeof(body), 12);
+   CHECK(share.bytes == sizeof(body));
+   CHECK(lumen_body_share_begin(&share, "https://a/1", 13, &out, &len) == LUMEN_BODY_HIT);
+   CHECK(out && len == sizeof(body) && memcmp(out, body, len) == 0);
+   free(out);
+   /* Both consumers served: the body is released, a third ask refetches. */
+   CHECK(share.bytes == 0);
+   CHECK(lumen_body_share_begin(&share, "https://a/1", 14, &out, &len) == LUMEN_BODY_FETCH);
+
+   /* A failed fetch releases the claim so the waiter fetches itself. */
+   lumen_body_share_finish(&share, "https://a/1", NULL, 0, 15);
+   CHECK(lumen_body_share_begin(&share, "https://a/1", 16, &out, &len) == LUMEN_BODY_FETCH);
+   lumen_body_share_clear(&share);
+
+   /* Full of in-flight claims: bypass rather than block. */
+   char url[32];
+   for (int i = 0; i < LUMEN_BODY_SHARE_SLOTS; i++) {
+      snprintf(url, sizeof(url), "https://b/%d", i);
+      CHECK(lumen_body_share_begin(&share, url, 20, &out, &len) == LUMEN_BODY_FETCH);
+   }
+   CHECK(lumen_body_share_begin(&share, "https://b/x", 21, &out, &len) == LUMEN_BODY_BYPASS);
+   /* Ready bodies are evicted oldest first to make room for a new claim. */
+   lumen_body_share_finish(&share, "https://b/0", body, sizeof(body), 30);
+   lumen_body_share_finish(&share, "https://b/1", body, sizeof(body), 25);
+   CHECK(lumen_body_share_begin(&share, "https://b/x", 40, &out, &len) == LUMEN_BODY_FETCH);
+   /* b/1 (older) went; b/0 is still shared, and is released once taken. */
+   CHECK(lumen_body_share_begin(&share, "https://b/0", 41, &out, &len) == LUMEN_BODY_HIT);
+   free(out);
+   CHECK(lumen_body_share_begin(&share, "https://b/1", 42, &out, &len) == LUMEN_BODY_FETCH);
+   lumen_body_share_clear(&share);
+   CHECK(share.bytes == 0);
+
+   /* A body over the byte ceiling is not kept. */
+   unsigned char *big = calloc(1, LUMEN_BODY_SHARE_MAX_BYTES + 1);
+   CHECK(big != NULL);
+   CHECK(lumen_body_share_begin(&share, "https://c/big", 50, &out, &len) == LUMEN_BODY_FETCH);
+   lumen_body_share_finish(&share, "https://c/big", big, LUMEN_BODY_SHARE_MAX_BYTES + 1, 51);
+   CHECK(share.bytes == 0);
+   free(big);
+
+   /* A single consumer never keeps bodies; empty and NULL URLs bypass. */
+   lumen_body_share_init(&share, 1);
+   CHECK(lumen_body_share_begin(&share, "https://d/1", 60, &out, &len) == LUMEN_BODY_FETCH);
+   lumen_body_share_finish(&share, "https://d/1", body, sizeof(body), 61);
+   CHECK(share.bytes == 0);
+   CHECK(lumen_body_share_begin(&share, "", 62, &out, &len) == LUMEN_BODY_BYPASS);
+   CHECK(lumen_body_share_begin(&share, NULL, 62, &out, &len) == LUMEN_BODY_BYPASS);
+   lumen_body_share_clear(&share);
+}
+
+static void
 test_image_slots(void)
 {
    CHECK(lumen_image_slot_for_request(NULL, 3, 1000) == -1);
@@ -2335,6 +2398,7 @@ main(void)
    test_search_backoff();
    test_duration_format();
    test_image_retry();
+   test_body_share();
    test_image_slots();
    test_controller_state();
    test_input_reset();
