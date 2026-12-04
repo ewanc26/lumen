@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Changed
 
+- Thumbnails, video segments and byte ranges now go through their own HTTPS client, separate from Stream.place API calls. The API client now refuses to start if the TLS random source cannot be installed, instead of logging and carrying on.
 - Rounded corners are drawn as one rectangle per row and corner instead of one draw call per pixel. The pixels are unchanged; the change cuts the number of SDL calls per card per frame, which reduces heap churn on the Wii U.
 
 ### Changed
