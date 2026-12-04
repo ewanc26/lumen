@@ -381,3 +381,20 @@ Scope: emulator only. Lumen's live and videos lists now load in Cemu 2.6.0 (see 
 - The decoder passes AddressSanitizer on real thumbnails at 240, 360 and 1000 px.
 - Cemu has also crashed with `signal 10` (SIGBUS) in `SDL_free` during `SDL_RenderPresent` in one run. That crash has not been traced to a cause, and no frame reached the playback buffers before the stall.
 - Open: whether Cemu's network emulation drops the response for this connection, or whether the request differs in some way from the single-parameter requests that work. Not verified on Wii U hardware.
+### Thread placement and media client, Cemu 2.6.0, 2026-12-03
+
+Cemu 2.6.0 on macOS, default build, Wolfram `892272f`. Each run lasted about 90 s, left on the opening screens with no input. A second Cemu instance ran alongside.
+
+- **Steps 1+2 combined** (local test build of #47 and #48 before the placement fix):
+  - Log lines: `thread main on core 1, priority 16`, `lumen-images on core 1, priority 16` and `lumen-load on core 2, priority 16`.
+  - The thumbnail worker shared the main thread's core and priority. This matches the note in Cobalt's `util/threadprio.h`.
+  - Thumbnails were fetched through the separate media client (HTTP 200), and live and video lists loaded (HTTP 200).
+  - Each thumbnail URL was fetched twice, once per screen's image cache.
+- **Step 1 with the placement fix** (#47; workers avoid the creator's core and run 4 priority steps lower):
+  - Log lines: `main on core 1, priority 16`, `lumen-images on core 0, priority 20` and `lumen-load on core 2, priority 20`.
+  - Lists and thumbnails loaded with HTTP 200. There were no errors, warnings or out-of-memory results.
+- **Not verified:**
+  - Playback, so the playback worker's placement was not observed.
+  - Frame timing.
+  - Wii U hardware. The main thread's core on a real console is still unmeasured.
+>>>>>>> cd2e929 (fix(util): keep workers off the creator's core and below its priority)

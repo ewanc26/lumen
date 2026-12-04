@@ -13,6 +13,7 @@
 #include "storage/settings.h"
 #include "ui/render.h"
 #include "util/buildinfo.h"
+#include "util/cpu_thread.h"
 #include "util/log.h"
 #include "util/paths.h"
 #include "util/rng.h"
@@ -89,6 +90,7 @@ startup(lumen_context *ctx)
    LUMEN_LOGI("lumen %s (%s) build %u", lumen_build_describe(), lumen_build_date(),
               lumen_build_number());
    lumen_paths_log();
+   lumen_cpu_thread_log_placement("main");
    if (!have_content) {
       LUMEN_LOGE("bundled content not found — check that the WUHB included romfs/");
    }
