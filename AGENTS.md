@@ -34,3 +34,14 @@ Lumen is an unofficial, community-developed Stream.place viewing client for the 
 Nothing goes straight to main: branch, PR, green CI, rebase merge. `main` is protected: pull requests are required, stale reviews are dismissed, linear history is required, and force pushes and deletions are blocked. Name the verification in the PR body: host, emulator or hardware.
 
 Track unfinished work as issues, using the templates in `.github/ISSUE_TEMPLATE/`. Do not claim a feature works until `docs/TESTING.md` records a run in the stated environment.
+
+## Allowed agents
+
+Only **Claude** (Anthropic) and **Mistral** (Mistral AI) may be used as coding agents in this repository. This rule supersedes any earlier agent-attribution guidance in this file. This limit keeps the repository's contributor list clean: every agent credited in a commit trailer appears as a contributor. It governs commit metadata only, so outside contributors may use any tool, as long as their commits credit only the agents listed here.
+
+- Agent-assisted commits must credit only one of those agents:
+  - `Co-Authored-By: Claude <noreply@anthropic.com>`
+  - `Co-Authored-By: Mistral Vibe <vibe@mistral.ai>`
+- Allowed agent footers are `🤖 Generated with [Claude Code](https://claude.com/claude-code)` and `🤖 Generated with [Mistral Vibe](https://mistral.ai)`.
+- Do not add `Co-Authored-By:` trailers, `Generated with` footers, author names, or committer identities for any other agent or AI tool.
+- Do not credit another agent in commit metadata.
