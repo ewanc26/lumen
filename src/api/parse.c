@@ -163,11 +163,9 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       const cJSON *counts = cJSON_GetObjectItemCaseSensitive(item, "viewCounts");
       v->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
 
-      /* Without a CID, an over-long URI leaves nothing to play or to match on
-       * the next refresh, which would list the video again. */
-      const cJSON *uri = cJSON_GetObjectItemCaseSensitive(item, "uri");
-      if (v->cid[0] == '\0' && cJSON_IsString(uri) && uri->valuestring &&
-          strlen(uri->valuestring) >= sizeof(v->uri)) {
+      /* With neither, there is nothing to play or to match on the next
+       * refresh, which would list the video again. Over-long values are empty. */
+      if (v->cid[0] == '\0' && v->uri[0] == '\0') {
          memset(v, 0, sizeof(*v));
          out->count--;
          out->dropped++;

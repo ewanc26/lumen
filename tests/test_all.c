@@ -190,7 +190,7 @@ test_number_limits(void)
     CHECK(streams.items[1].viewer_count == INT_MAX);
 
     const char *videos =
-        "{\"videos\":[{\"record\":{\"durationMs\":1e30},"
+        "{\"videos\":[{\"cid\":\"c\",\"record\":{\"durationMs\":1e30},"
         "\"viewCounts\":{\"count\":-4}}]}";
     lumen_video_list list;
     CHECK(lumen_parse_videos(videos, strlen(videos), &list));
@@ -250,7 +250,7 @@ test_long_title_keeps_whole_characters(void)
     }
     title[sizeof(title) - 1] = '\0';
     char json[600];
-    snprintf(json, sizeof(json), "{\"videos\":[{\"record\":{\"title\":\"%s\"}}]}",
+    snprintf(json, sizeof(json), "{\"videos\":[{\"cid\":\"c\",\"record\":{\"title\":\"%s\"}}]}",
              title);
     static lumen_video_list videos;
     CHECK(lumen_parse_videos(json, strlen(json), &videos));
@@ -258,7 +258,7 @@ test_long_title_keeps_whole_characters(void)
     CHECK(memcmp(videos.items[0].title, title, 255) == 0);
 
     /* One byte earlier, the limit falls inside a character. */
-    snprintf(json, sizeof(json), "{\"videos\":[{\"record\":{\"title\":\"%s\"}}]}",
+    snprintf(json, sizeof(json), "{\"videos\":[{\"cid\":\"c\",\"record\":{\"title\":\"%s\"}}]}",
              title + 1);
     CHECK(lumen_parse_videos(json, strlen(json), &videos));
     CHECK(strlen(videos.items[0].title) == 254);
@@ -377,7 +377,7 @@ test_longest_handle_is_kept(void)
     CHECK_STR(detail.creator_handle, handle);
 
     static lumen_video_list videos;
-    snprintf(json, sizeof(json), "{\"videos\":[{\"author\":{\"handle\":\"%s\"}}]}",
+    snprintf(json, sizeof(json), "{\"videos\":[{\"cid\":\"c\",\"author\":{\"handle\":\"%s\"}}]}",
              handle);
     CHECK(lumen_parse_videos(json, strlen(json), &videos));
     CHECK_STR(videos.items[0].creator_handle, handle);
@@ -517,7 +517,7 @@ test_longest_did_and_cursor_are_kept(void)
         static lumen_stream_list streams;
         static lumen_creator_list creators;
         static lumen_video_detail detail;
-        snprintf(json, sizeof(json), "{\"videos\":[{\"author\":{\"did\":\"%s\"}}]}",
+        snprintf(json, sizeof(json), "{\"videos\":[{\"cid\":\"c\",\"author\":{\"did\":\"%s\"}}]}",
                  did);
         CHECK(lumen_parse_videos(json, strlen(json), &videos));
         CHECK(strlen(videos.items[0].creator_did) == kept);
@@ -664,6 +664,20 @@ test_dropped_page_keeps_paging(void)
     CHECK_STR(list.cursor, "");
 }
 
+/* Fixtures, not live data. With neither a URI nor a CID there is nothing to
+ * play, or to match on the next refresh. */
+static void
+test_video_without_identity_is_dropped(void)
+{
+    static const char *json =
+        "{\"videos\":[{\"author\":{\"handle\":\"a.test\"}},{\"uri\":\"\"},"
+        "{\"uri\":7},{\"uri\":\"at://u\"},{\"cid\":\"c\"}]}";
+    static lumen_video_list videos;
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK(videos.count == 2);
+    CHECK(videos.dropped == 3);
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -687,7 +701,7 @@ test_optional_fields(void)
     lumen_video_list videos;
     const char *page =
         "{\"cursor\":null,\"videos\":[{"
-        "\"uri\":null,\"cid\":false,"
+        "\"uri\":\"at://u\",\"cid\":false,"
         "\"author\":{\"did\":null,\"handle\":7,"
         "\"displayName\":null,\"avatar\":null},"
         "\"record\":{\"title\":null,\"createdAt\":9,"
@@ -2793,6 +2807,7 @@ main(void)
    test_over_long_cursor_is_reported();
    test_invalid_list_items();
    test_dropped_page_keeps_paging();
+   test_video_without_identity_is_dropped();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
