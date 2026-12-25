@@ -239,6 +239,31 @@ test_empty_results(void)
     CHECK(!lumen_parse_actors("{\"actors\":null}", 15, &creators));
 }
 
+/* Fixture, not live data. A title longer than its buffer is cut between
+ * characters: after one ASCII byte, 127 two-byte "é" are the most that fit. */
+static void
+test_long_title_keeps_whole_characters(void)
+{
+    char title[1 + 2 * 200 + 1] = "a";
+    for (size_t i = 0; i < 200; i++) {
+        memcpy(title + 1 + 2 * i, "\xc3\xa9", 2);
+    }
+    title[sizeof(title) - 1] = '\0';
+    char json[600];
+    snprintf(json, sizeof(json), "{\"videos\":[{\"record\":{\"title\":\"%s\"}}]}",
+             title);
+    static lumen_video_list videos;
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK(strlen(videos.items[0].title) == 255);
+    CHECK(memcmp(videos.items[0].title, title, 255) == 0);
+
+    /* One byte earlier, the limit falls inside a character. */
+    snprintf(json, sizeof(json), "{\"videos\":[{\"record\":{\"title\":\"%s\"}}]}",
+             title + 1);
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK(strlen(videos.items[0].title) == 254);
+}
+
 static void
 test_video_detail_parser(void)
 {
@@ -2377,6 +2402,7 @@ main(void)
    test_media_key();
    test_actor_parser();
    test_empty_results();
+   test_long_title_keeps_whole_characters();
    test_video_detail_parser();
    test_optional_fields();
    test_master_playlist();
