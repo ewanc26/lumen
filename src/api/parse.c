@@ -6,13 +6,23 @@
 #include <stdio.h>
 #include <string.h>
 
+/* A string too long for `out` is cut between UTF-8 characters. */
 static void
 copy_str(const cJSON *obj, const char *key, char *out, size_t out_size)
 {
    const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
-   if (v != NULL && cJSON_IsString(v) && v->valuestring) {
-      snprintf(out, out_size, "%s", v->valuestring);
+   if (out_size == 0 || v == NULL || !cJSON_IsString(v) || !v->valuestring) {
+      return;
    }
+   size_t n = strlen(v->valuestring);
+   if (n >= out_size) {
+      n = out_size - 1;
+      while (n > 0 && ((unsigned char) v->valuestring[n] & 0xC0) == 0x80) {
+         n--;
+      }
+   }
+   memcpy(out, v->valuestring, n);
+   out[n] = '\0';
 }
 
 static void
