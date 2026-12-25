@@ -677,6 +677,41 @@ test_video_without_identity_is_dropped(void)
     CHECK(videos.count == 2);
 }
 
+/* Fixtures, not live data. One bad entry must not hide the videos after it. */
+static void
+test_bad_video_entry_is_skipped(void)
+{
+    static lumen_video_list page;
+    static lumen_video_list list;
+
+    const char *start = "{\"videos\":[null,{\"cid\":\"a\"},{\"cid\":\"b\"}]}";
+    CHECK(lumen_parse_videos(start, strlen(start), &page));
+    CHECK(page.count == 2);
+    CHECK_STR(page.items[0].cid, "a");
+
+    const char *middle = "{\"videos\":[{\"cid\":\"a\"},7,\"x\",[],{\"cid\":\"b\"}]}";
+    CHECK(lumen_parse_videos(middle, strlen(middle), &page));
+    CHECK(page.count == 2);
+    CHECK_STR(page.items[1].cid, "b");
+
+    /* A bad first entry leaves a page that is appended, not one taken for empty. */
+    const char *next = "{\"cursor\":\"synthetic-page-3\",\"videos\":[null,{\"cid\":\"c\"}]}";
+    CHECK(lumen_parse_videos(next, strlen(next), &page));
+    lumen_video_list_clear(&list);
+    snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-2");
+    CHECK(lumen_video_list_append(&list, &page) == 1);
+    CHECK_STR(list.cursor, "synthetic-page-3");
+
+    /* Only bad entries is an empty page: a new cursor keeps paging. */
+    const char *bad = "{\"cursor\":\"synthetic-page-4\",\"videos\":[null,7]}";
+    CHECK(lumen_parse_videos(bad, strlen(bad), &page));
+    CHECK(page.count == 0);
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK_STR(list.cursor, "synthetic-page-4");
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK_STR(list.cursor, "");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2811,6 +2846,7 @@ main(void)
    test_invalid_list_items();
    test_dropped_page_keeps_paging();
    test_video_without_identity_is_dropped();
+   test_bad_video_entry_is_skipped();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
