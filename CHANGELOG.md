@@ -6,17 +6,14 @@ semantic version tags.
 
 ## [Unreleased]
 
-### Fixed
-
-- Handles up to the AT Protocol limit of 253 characters are kept whole. Those over 159 were cut, or dropped from the video detail model.
-- An identifier too long to keep, such as a DID, URI or page cursor, is now left empty instead of cut. A cut author DID could build a thumbnail address for a different account.
-
 ### Added
 
 - The video detail model keeps the record's URI and CID, the author's handle, the view and like counts and the description from `getVideo`. No screen shows them yet (#32). A description too long to keep whole is marked as cut.
 
 ### Fixed
 
+- Handles up to the AT Protocol limit of 253 characters are kept whole. Those over 159 were cut, or dropped from the video detail model.
+- An identifier too long to keep, such as a DID, URI or page cursor, is now left empty instead of cut. A cut author DID could build a thumbnail address for a different account.
 - Server text too long for the API parser's buffers, such as a title, is no longer cut in the middle of a UTF-8 character.
 - Video and live lists load again on the Wii U build. The cause was a query encoder in Wolfram that returned out of memory for short inputs; Wolfram now encodes query parameters itself (ewanc26/wolfram#311). The pin moves to that commit.
 
