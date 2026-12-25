@@ -25,6 +25,17 @@ copy_str(const cJSON *obj, const char *key, char *out, size_t out_size)
    out[n] = '\0';
 }
 
+/* For identifiers: a cut one would name something else, so leave it empty. */
+static void
+copy_id(const cJSON *obj, const char *key, char *out, size_t out_size)
+{
+   const cJSON *v = obj ? cJSON_GetObjectItemCaseSensitive(obj, key) : NULL;
+   if (v != NULL && cJSON_IsString(v) && v->valuestring &&
+       strlen(v->valuestring) < out_size) {
+      copy_str(obj, key, out, out_size);
+   }
+}
+
 static void
 copy_author(const cJSON *obj, char *did, size_t did_size, char *handle, size_t handle_size,
             char *name, size_t name_size, char *avatar, size_t avatar_size)
@@ -202,7 +213,14 @@ lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
    }
    const cJSON *record = cJSON_GetObjectItemCaseSensitive(root, "record");
    const cJSON *author = cJSON_GetObjectItemCaseSensitive(root, "author");
+   copy_id(root, "uri", out->uri, sizeof(out->uri));
+   copy_id(root, "cid", out->cid, sizeof(out->cid));
    copy_str(author, "did", out->creator_did, sizeof(out->creator_did));
+   copy_id(author, "handle", out->creator_handle, sizeof(out->creator_handle));
+   copy_str(record, "description", out->description, sizeof(out->description));
+   const cJSON *counts = cJSON_GetObjectItemCaseSensitive(root, "viewCounts");
+   out->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
+   out->likes = (int) number_u64(root, "likeCount", LUMEN_JSON_COUNT_MAX);
    copy_str(record, "title", out->title, sizeof(out->title));
    copy_str(record, "createdAt", out->created_at, sizeof(out->created_at));
    out->duration_ms = number_u64(record, "durationMs", LUMEN_JSON_DURATION_MS_MAX);

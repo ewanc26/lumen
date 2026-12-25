@@ -75,6 +75,11 @@ typedef struct {
    char thumbnail[LUMEN_URL_MAX];
    uint64_t duration_ms;
    char created_at[LUMEN_TIME_MAX];
+   char uri[LUMEN_URL_MAX];
+   char cid[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_ID_MAX];
+   int views;
+   int likes;
 } lumen_video_detail;
 
 void lumen_stream_list_clear(lumen_stream_list *list);
