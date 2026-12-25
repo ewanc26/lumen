@@ -67,6 +67,7 @@ typedef struct {
    lumen_video items[LUMEN_MAX_VIDEOS];
    size_t count;
    char cursor[LUMEN_CURSOR_MAX];
+   bool cursor_rejected; /* the server sent one too long to use */
 } lumen_video_list;
 
 typedef struct {
@@ -96,6 +97,10 @@ void lumen_creator_list_clear(lumen_creator_list *list);
 /* Append one page of videos to dst, bounded by LUMEN_MAX_VIDEOS. Returns the
  * number appended. dst takes src's cursor only when something was appended. */
 size_t lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src);
+
+/* True if more videos cannot be loaded because the cursor was unusable, so the
+ * user should be told rather than shown the end of the list. */
+bool lumen_video_list_paging_failed(const lumen_video_list *list);
 
 /* Merge a freshly fetched first page into a list that may already contain
  * further pages. New videos are inserted at the front in page order; videos
