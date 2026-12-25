@@ -748,6 +748,38 @@ test_bad_actor_entry_is_skipped(void)
     CHECK_STR(creators.items[1].did, "did:plc:b");
 }
 
+/* Skipped entries do not count towards a list's cap. */
+static void
+test_bad_entries_leave_list_caps(void)
+{
+    static char json[4096];
+    static lumen_stream_list streams;
+    static lumen_creator_list creators;
+
+    size_t n = (size_t) snprintf(json, sizeof(json), "{\"streams\":[null");
+    for (int i = 0; i <= LUMEN_MAX_STREAMS; i++) {
+        n += (size_t) snprintf(json + n, sizeof(json) - n, ",{\"cid\":\"c\"}");
+    }
+    snprintf(json + n, sizeof(json) - n, "]}");
+    CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+    CHECK(streams.count == LUMEN_MAX_STREAMS);
+
+    n = (size_t) snprintf(json, sizeof(json), "{\"actors\":[null");
+    for (int i = 0; i <= LUMEN_MAX_CREATORS; i++) {
+        n += (size_t) snprintf(json + n, sizeof(json) - n, ",{\"did\":\"did:plc:a\"}");
+    }
+    snprintf(json + n, sizeof(json) - n, "]}");
+    CHECK(lumen_parse_actors(json, strlen(json), &creators));
+    CHECK(creators.count == LUMEN_MAX_CREATORS);
+
+    const char *no_streams = "{\"streams\":[null,7]}";
+    CHECK(lumen_parse_live_users(no_streams, strlen(no_streams), &streams));
+    CHECK(streams.count == 0);
+    const char *no_actors = "{\"actors\":[null,7]}";
+    CHECK(lumen_parse_actors(no_actors, strlen(no_actors), &creators));
+    CHECK(creators.count == 0);
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2885,6 +2917,7 @@ main(void)
    test_bad_video_entry_is_skipped();
    test_bad_stream_entry_is_skipped();
    test_bad_actor_entry_is_skipped();
+   test_bad_entries_leave_list_caps();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
