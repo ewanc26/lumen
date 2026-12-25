@@ -99,7 +99,8 @@ void lumen_video_list_clear(lumen_video_list *list);
 void lumen_creator_list_clear(lumen_creator_list *list);
 
 /* Append one page of videos to dst, bounded by LUMEN_MAX_VIDEOS. Returns the
- * number appended. dst takes src's cursor only when something was appended. */
+ * number appended. dst takes src's cursor when something was appended, or when
+ * the parser dropped items and the cursor moved; otherwise paging ends. */
 size_t lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src);
 
 /* True if more videos cannot be loaded because the cursor was unusable, so the
