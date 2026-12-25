@@ -395,6 +395,64 @@ test_longest_handle_is_kept(void)
     CHECK(strlen(creators.items[0].display_name) == 254);
 }
 
+/* Fixtures, not live data. A cut identifier would name something else, so one
+ * too long for its buffer is left empty in every parser. */
+static void
+test_overlong_identifiers_are_left_empty(void)
+{
+    char longer[LUMEN_URL_MAX + 1];
+    memset(longer, 'a', LUMEN_URL_MAX);
+    longer[LUMEN_URL_MAX] = '\0';
+    static char json[4096];
+
+    static lumen_video_list videos;
+    snprintf(json, sizeof(json),
+             "{\"cursor\":\"%s\",\"videos\":[{\"uri\":\"%s\",\"cid\":\"%s\","
+             "\"author\":{\"did\":\"%s\",\"handle\":\"%s\"},"
+             "\"record\":{\"title\":\"T\",\"thumb\":{\"cid\":\"bafy\"}}}]}",
+             longer, longer, longer, longer, longer);
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK(videos.count == 1);
+    CHECK_STR(videos.cursor, "");
+    CHECK_STR(videos.items[0].uri, "");
+    CHECK_STR(videos.items[0].cid, "");
+    CHECK_STR(videos.items[0].creator_did, "");
+    CHECK_STR(videos.items[0].creator_handle, "");
+    CHECK_STR(videos.items[0].thumbnail, "");
+    CHECK_STR(videos.items[0].title, "T");
+
+    static lumen_stream_list streams;
+    snprintf(json, sizeof(json),
+             "{\"streams\":[{\"uri\":\"%s\",\"cid\":\"%s\","
+             "\"author\":{\"did\":\"%s\",\"handle\":\"%s\"}}]}",
+             longer, longer, longer, longer);
+    CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+    CHECK(streams.count == 1);
+    CHECK_STR(streams.items[0].uri, "");
+    CHECK_STR(streams.items[0].cid, "");
+    CHECK_STR(streams.items[0].creator_did, "");
+    CHECK_STR(streams.items[0].creator_handle, "");
+
+    static lumen_creator_list creators;
+    snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\",\"handle\":\"%s\"}]}",
+             longer, longer);
+    CHECK(lumen_parse_actors(json, strlen(json), &creators));
+    CHECK(creators.count == 1);
+    CHECK_STR(creators.items[0].did, "");
+    CHECK_STR(creators.items[0].handle, "");
+    CHECK_STR(creators.items[0].display_name, "@");
+
+    /* The author's DID goes into the thumbnail URL. */
+    static lumen_video_detail detail;
+    snprintf(json, sizeof(json),
+             "{\"author\":{\"did\":\"%s\"},"
+             "\"record\":{\"title\":\"T\",\"thumb\":{\"cid\":\"bafy\"}}}",
+             longer);
+    CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
+    CHECK_STR(detail.creator_did, "");
+    CHECK_STR(detail.thumbnail, "");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2520,6 +2578,7 @@ main(void)
    test_video_detail_parser();
    test_video_detail_view_fields();
    test_longest_handle_is_kept();
+   test_overlong_identifiers_are_left_empty();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
