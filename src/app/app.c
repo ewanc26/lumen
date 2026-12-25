@@ -296,7 +296,8 @@ consume_loader(lumen_app *app)
             bool already_failed = lumen_video_list_paging_failed(&app->videos);
             app->videos = *payload.videos;
             app->videos_paged = false;
-            if (!already_failed && lumen_video_list_paging_failed(&app->videos)) {
+            if (app->tab == LUMEN_TAB_VIDEOS && !already_failed &&
+                lumen_video_list_paging_failed(&app->videos)) {
                report_paging_failure(app);
             }
             app->tab_ready[LUMEN_TAB_VIDEOS] = true;
@@ -340,7 +341,8 @@ consume_loader(lumen_app *app)
          if (status == WF_OK && payload.videos) {
             size_t appended = lumen_video_list_append(&app->videos, payload.videos);
             /* A cursor still set after an empty page means paging moved on. */
-            if (appended > 0 || app->videos.cursor[0]) {
+            if (appended > 0 || app->videos.cursor[0] ||
+                lumen_video_list_paging_failed(&app->videos)) {
                app->videos_paged = true;
             }
             if (lumen_video_list_paging_failed(&app->videos)) {
@@ -673,9 +675,13 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
        * and merges it back in, keeping the extra pages the user requested. */
       if (live_due) {
          loader_start(app, LOAD_LIVE, NULL);
-      } else if (videos_due) {
-         loader_start(app, app->videos_paged ? LOAD_VIDEOS_REFRESH : LOAD_VIDEOS,
-                      NULL);
+      } else if (videos_due ||
+                 (app->videos_reload && app->tab == LUMEN_TAB_VIDEOS)) {
+         bool full = app->videos_reload || !app->videos_paged;
+         if (loader_start(app, full ? LOAD_VIDEOS : LOAD_VIDEOS_REFRESH, NULL) &&
+             full) {
+            app->videos_reload = false;
+         }
       }
    }
 
