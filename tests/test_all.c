@@ -407,15 +407,16 @@ test_overlong_identifiers_are_left_empty(void)
 
     static lumen_video_list videos;
     snprintf(json, sizeof(json),
-             "{\"cursor\":\"%s\",\"videos\":[{\"uri\":\"%s\",\"cid\":\"%s\","
+             "{\"cursor\":\"%s\",\"videos\":[{\"uri\":\"%s\",\"cid\":\"c\","
              "\"author\":{\"did\":\"%s\",\"handle\":\"%s\"},"
-             "\"record\":{\"title\":\"T\",\"thumb\":{\"cid\":\"bafy\"}}}]}",
+             "\"record\":{\"title\":\"T\",\"thumb\":{\"cid\":\"bafy\"}}},"
+             "{\"uri\":\"at://u\",\"cid\":\"%s\"}]}",
              longer, longer, longer, longer, longer);
     CHECK(lumen_parse_videos(json, strlen(json), &videos));
-    CHECK(videos.count == 1);
+    CHECK(videos.count == 2);
     CHECK_STR(videos.cursor, "");
     CHECK_STR(videos.items[0].uri, "");
-    CHECK_STR(videos.items[0].cid, "");
+    CHECK_STR(videos.items[1].cid, "");
     CHECK_STR(videos.items[0].creator_did, "");
     CHECK_STR(videos.items[0].creator_handle, "");
     CHECK_STR(videos.items[0].thumbnail, "");
@@ -437,10 +438,7 @@ test_overlong_identifiers_are_left_empty(void)
     snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\",\"handle\":\"%s\"}]}",
              longer, longer);
     CHECK(lumen_parse_actors(json, strlen(json), &creators));
-    CHECK(creators.count == 1);
-    CHECK_STR(creators.items[0].did, "");
-    CHECK_STR(creators.items[0].handle, "");
-    CHECK_STR(creators.items[0].display_name, "@");
+    CHECK(creators.count == 0);
 
     /* The author's DID goes into the thumbnail URL. */
     static lumen_video_detail detail;
@@ -600,6 +598,46 @@ test_over_long_cursor_is_reported(void)
     CHECK(!lumen_video_list_paging_failed(NULL));
 }
 
+/* Fixtures, not live data: things a conforming server does not send. */
+static void
+test_invalid_list_items(void)
+{
+    char longer[LUMEN_URL_MAX + 1];
+    memset(longer, 'a', LUMEN_URL_MAX);
+    longer[LUMEN_URL_MAX] = '\0';
+    static char json[2400];
+
+    /* A video whose URI is too long and which has no CID cannot be played or
+     * matched against the next refresh, so it is dropped. Its neighbour stays. */
+    static lumen_video_list videos;
+    snprintf(json, sizeof(json),
+             "{\"videos\":[{\"uri\":\"%s\"},{\"cid\":\"kept\"}]}", longer);
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK(videos.count == 1);
+    CHECK_STR(videos.items[0].cid, "kept");
+    CHECK_STR(videos.items[1].cid, "");
+
+    /* An actor with an over-long handle is shown by DID. */
+    static lumen_creator_list creators;
+    snprintf(json, sizeof(json),
+             "{\"actors\":[{\"did\":\"did:plc:alice\",\"handle\":\"%s\"}]}", longer);
+    CHECK(lumen_parse_actors(json, strlen(json), &creators));
+    CHECK(creators.count == 1);
+    CHECK_STR(creators.items[0].handle, "");
+    CHECK_STR(creators.items[0].display_name, "");
+    CHECK_STR(lumen_creator_title(&creators.items[0]), "did:plc:alice");
+
+    /* With neither a handle nor a DID there is nothing to show or open. */
+    snprintf(json, sizeof(json),
+             "{\"actors\":[{\"handle\":\"%s\"},{\"handle\":\"bob.example\"}]}",
+             longer);
+    CHECK(lumen_parse_actors(json, strlen(json), &creators));
+    CHECK(creators.count == 1);
+    CHECK_STR(creators.items[0].handle, "bob.example");
+    CHECK_STR(creators.items[0].display_name, "@bob.example");
+    CHECK_STR(lumen_creator_title(&creators.items[0]), "bob.example");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -644,10 +682,7 @@ test_optional_fields(void)
     lumen_creator_list creators;
     const char *actors = "{\"actors\":[{\"did\":null,\"handle\":123}]}";
     CHECK(lumen_parse_actors(actors, strlen(actors), &creators));
-    CHECK(creators.count == 1);
-    CHECK_STR(creators.items[0].did, "");
-    CHECK_STR(creators.items[0].handle, "");
-    CHECK_STR(creators.items[0].display_name, "@");
+    CHECK(creators.count == 0);
 
     lumen_video_detail detail;
     const char *empty_detail = "{\"record\":null}";
@@ -2730,6 +2765,7 @@ main(void)
    test_identifier_size_limits();
    test_longest_did_and_cursor_are_kept();
    test_over_long_cursor_is_reported();
+   test_invalid_list_items();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();

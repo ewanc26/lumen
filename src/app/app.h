@@ -58,7 +58,7 @@ struct lumen_app {
    lumen_video_list creator_videos;
    lumen_creator_list creators;
    char selected_creator_did[LUMEN_DID_MAX];
-   char selected_creator_handle[LUMEN_HANDLE_MAX];
+   char selected_creator_handle[LUMEN_DID_MAX]; /* or else the DID */
    bool showing_creator_videos;
    char now_playing_title[LUMEN_MEDIA_LABEL_MAX];
    char now_playing_context[LUMEN_DID_MAX]; /* a handle, or else a DID */

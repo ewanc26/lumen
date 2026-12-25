@@ -733,7 +733,8 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          snprintf(meta, sizeof(meta), "%s", c->did);
          sub = c->display_name;
          draw_card(app, render, surface, &base, index,
-                   index == app->focus[app->tab], c->handle, sub, meta, c->avatar, colour);
+                   index == app->focus[app->tab], lumen_creator_title(c), sub, meta,
+                   c->avatar, colour);
       } else {
          int live_count = app->live.count > 8 ? 8 : (int) app->live.count;
          if (index < live_count) {
