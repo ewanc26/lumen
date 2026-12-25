@@ -42,10 +42,10 @@ lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src)
    while (appended < src->count && dst->count < LUMEN_MAX_VIDEOS) {
       dst->items[dst->count++] = src->items[appended++];
    }
-   /* A page that adds nothing ends paging, so an empty page cannot loop. One
-    * the parser emptied still moves on, unless its cursor does not. */
+   /* The server can send an empty page with a cursor to resume from, so keep
+    * a new one. An unchanged cursor ends paging, so it cannot loop. */
    if (appended > 0 ||
-       (src->dropped > 0 && strcmp(dst->cursor, src->cursor) != 0)) {
+       (src->count == 0 && strcmp(dst->cursor, src->cursor) != 0)) {
       memcpy(dst->cursor, src->cursor, sizeof(dst->cursor));
    } else {
       dst->cursor[0] = '\0';

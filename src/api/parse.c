@@ -168,7 +168,6 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       if (v->cid[0] == '\0' && v->uri[0] == '\0') {
          memset(v, 0, sizeof(*v));
          out->count--;
-         out->dropped++;
       }
    }
    cJSON_Delete(root);
