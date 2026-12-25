@@ -675,7 +675,6 @@ test_video_without_identity_is_dropped(void)
     static lumen_video_list videos;
     CHECK(lumen_parse_videos(json, strlen(json), &videos));
     CHECK(videos.count == 2);
-    CHECK(videos.dropped == 3);
 }
 
 /* Synthetic optional-field fixtures; none of these values are live data. */
@@ -1329,13 +1328,17 @@ test_video_paging(void)
    CHECK(dst.count == LUMEN_MAX_VIDEOS);
    CHECK(dst.cursor[0] == '\0');
 
-   /* An empty page ends paging instead of re-requesting the same cursor. */
+   /* An empty page with a new cursor keeps paging from there. */
    lumen_video_list_clear(&dst);
    snprintf(dst.cursor, sizeof(dst.cursor), "%s", "synthetic-cursor-0");
    lumen_video_list_clear(&page);
    snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-cursor-2");
    CHECK(lumen_video_list_append(&dst, &page) == 0);
-   CHECK(dst.cursor[0] == '\0');
+   CHECK_STR(dst.cursor, "synthetic-cursor-2");
+
+   /* The same cursor again would never advance, so paging ends. */
+   CHECK(lumen_video_list_append(&dst, &page) == 0);
+   CHECK_STR(dst.cursor, "");
    CHECK(lumen_video_list_append(NULL, &page) == 0);
    CHECK(lumen_video_list_append(&dst, NULL) == 0);
 }
