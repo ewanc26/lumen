@@ -43,7 +43,7 @@ typedef struct lumen_loader {
    bool running;
    bool finished;
    load_task task;
-   char query[512];
+   char query[LUMEN_URL_MAX]; /* holds a cursor or a DID */
    wf_status status;
    load_payload payload;
 } lumen_loader;

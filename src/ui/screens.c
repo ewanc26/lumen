@@ -694,7 +694,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
       int index = app->scroll[app->tab] + row;
       if (index >= count) break;
       SDL_Rect base = to_sdl_rect(lumen_layout_list_row_rect(x, first_y, w, row));
-      char meta[192];
+      char meta[LUMEN_DID_MAX]; /* a creator card shows the DID here */
       const char *thumb = NULL;
       const char *sub = "";
       SDL_Color colour = LUMEN_MUTED;
