@@ -93,8 +93,11 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
 
    const cJSON *item = NULL;
    cJSON_ArrayForEach(item, streams) {
-      if (out->count >= LUMEN_MAX_STREAMS || !cJSON_IsObject(item)) {
+      if (out->count >= LUMEN_MAX_STREAMS) {
          break;
+      }
+      if (!cJSON_IsObject(item)) {
+         continue; /* the streams after it are still good */
       }
       lumen_stream *s = &out->items[out->count++];
       const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
@@ -198,8 +201,11 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
 
    const cJSON *item = NULL;
    cJSON_ArrayForEach(item, actors) {
-      if (out->count >= LUMEN_MAX_CREATORS || !cJSON_IsObject(item)) {
+      if (out->count >= LUMEN_MAX_CREATORS) {
          break;
+      }
+      if (!cJSON_IsObject(item)) {
+         continue; /* the creators after it are still good */
       }
       char handle[LUMEN_HANDLE_MAX] = {0};
       lumen_creator *c = &out->items[out->count];
