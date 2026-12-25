@@ -6,6 +6,10 @@ semantic version tags.
 
 ## [Unreleased]
 
+### Added
+
+- The video detail model keeps the record's URI and CID, the author's handle, the view and like counts and the description from `getVideo`. No screen shows them yet (#32).
+
 ### Fixed
 
 - A title or other server text too long for Lumen's buffer is now cut between characters. It could be cut in the middle of an accented letter or emoji.

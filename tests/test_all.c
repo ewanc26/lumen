@@ -281,6 +281,85 @@ test_video_detail_parser(void)
              "bafy-detail@jpeg");
 }
 
+/* Fixtures shaped like place.stream.media.getVideo#videoView; not live data. */
+static void
+test_video_detail_view_fields(void)
+{
+    lumen_video_detail detail;
+    const char *full =
+        "{\"uri\":\"at://did:plc:alice/place.stream.video/3abc\","
+        "\"cid\":\"bafy-record\","
+        "\"author\":{\"did\":\"did:plc:alice\",\"handle\":\"alice.example\"},"
+        "\"record\":{\"title\":\"Detail\",\"description\":\"About it\"},"
+        "\"likeCount\":7,"
+        "\"viewCounts\":{\"count\":42,\"bytes\":1,\"durationMs\":2,\"reporters\":3},"
+        "\"tracks\":[{\"trackId\":\"1\"}]}";
+    CHECK(lumen_parse_video_detail(full, strlen(full), &detail));
+    CHECK_STR(detail.uri, "at://did:plc:alice/place.stream.video/3abc");
+    CHECK_STR(detail.cid, "bafy-record");
+    CHECK_STR(detail.creator_handle, "alice.example");
+    CHECK_STR(detail.description, "About it");
+    CHECK(detail.views == 42);
+    CHECK(detail.likes == 7);
+
+    /* Missing fields stay empty, and a reused struct keeps nothing. */
+    const char *bare = "{\"record\":{\"title\":\"Detail\"}}";
+    CHECK(lumen_parse_video_detail(bare, strlen(bare), &detail));
+    CHECK_STR(detail.uri, "");
+    CHECK_STR(detail.cid, "");
+    CHECK_STR(detail.creator_handle, "");
+    CHECK_STR(detail.description, "");
+    CHECK(detail.views == 0);
+    CHECK(detail.likes == 0);
+
+    const char *wrong_types =
+        "{\"uri\":1,\"cid\":[],\"author\":\"alice\","
+        "\"record\":{\"title\":\"Detail\",\"description\":{}},"
+        "\"likeCount\":\"7\",\"viewCounts\":42}";
+    CHECK(lumen_parse_video_detail(wrong_types, strlen(wrong_types), &detail));
+    CHECK_STR(detail.uri, "");
+    CHECK_STR(detail.cid, "");
+    CHECK_STR(detail.creator_handle, "");
+    CHECK_STR(detail.description, "");
+    CHECK(detail.views == 0);
+    CHECK(detail.likes == 0);
+
+    const char *bad_counts[] = {"-1", "1.5", "2147483648", "1e999"};
+    for (size_t i = 0; i < sizeof(bad_counts) / sizeof(bad_counts[0]); i++) {
+        char json[160];
+        snprintf(json, sizeof(json),
+                 "{\"record\":{\"title\":\"D\"},\"likeCount\":%s,"
+                 "\"viewCounts\":{\"count\":%s}}",
+                 bad_counts[i], bad_counts[i]);
+        CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
+        CHECK(detail.views == 0);
+        CHECK(detail.likes == 0);
+    }
+
+    /* A cut identifier would name something else, so it is left empty. A long
+     * description is cut between characters: "é" is two bytes, and 255 of them
+     * are the most that fit in 511. */
+    char long_id[LUMEN_URL_MAX + 1];
+    memset(long_id, 'a', LUMEN_URL_MAX);
+    long_id[LUMEN_URL_MAX] = '\0';
+    char accents[2 * 300 + 1];
+    for (size_t i = 0; i < 300; i++) {
+        memcpy(accents + 2 * i, "\xc3\xa9", 2);
+    }
+    accents[2 * 300] = '\0';
+    static char oversized[4096];
+    snprintf(oversized, sizeof(oversized),
+             "{\"uri\":\"%s\",\"cid\":\"%s\",\"author\":{\"handle\":\"%s\"},"
+             "\"record\":{\"title\":\"D\",\"description\":\"%s\"}}",
+             long_id, long_id, long_id, accents);
+    CHECK(lumen_parse_video_detail(oversized, strlen(oversized), &detail));
+    CHECK_STR(detail.uri, "");
+    CHECK_STR(detail.cid, "");
+    CHECK_STR(detail.creator_handle, "");
+    CHECK(strlen(detail.description) == 510);
+    CHECK(memcmp(detail.description, accents, 510) == 0);
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2404,6 +2483,7 @@ main(void)
    test_empty_results();
    test_long_title_keeps_whole_characters();
    test_video_detail_parser();
+   test_video_detail_view_fields();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
