@@ -257,7 +257,7 @@ The order puts the blocker first, keeps every step independently mergeable, and 
 
 Accepted for 1.0: the Videos list stays at the current bounded 40 items (#6). Parity means browsing must go further. The design below is a plan, not built.
 
-- `getVideoList` is cursor-paged. `docs/RESEARCH.md` records that the server can return fewer items than `limit`, so paging ends on an absent cursor or an empty page, never on a count.
+- `getVideoList` is cursor-paged. `docs/RESEARCH.md` records that the server can return fewer items than `limit`, and that a page can be empty with a cursor, so paging ends on an absent or unchanged cursor, never on a count.
 - Keep a **bounded window** of at most `W` resident items, not an unbounded list. `W` is a constant, sized from memory measurements in the endurance run, not guessed now.
 - Moving forward past the window drops the oldest page from memory and keeps the cursor for the window's start. Moving back re-fetches from a stored cursor. Cursors are kept per page boundary, so the stored set stays small.
 - The UI shows the position in the window, not a total count, because the server does not give one.

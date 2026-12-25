@@ -352,7 +352,7 @@ consume_loader(lumen_app *app)
             } else if (appended == 0 && app->videos.cursor[0] == '\0') {
                lumen_app_message(app, "No more videos");
             } else if (appended == 0) {
-               lumen_app_message(app, "Nothing usable on that page; load more again");
+               lumen_app_message(app, "No videos on that page; load more again");
             }
          } else {
             lumen_app_message(app, "More videos unavailable");
