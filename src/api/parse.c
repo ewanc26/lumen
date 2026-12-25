@@ -188,7 +188,7 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
       if (out->count >= LUMEN_MAX_CREATORS || !cJSON_IsObject(item)) {
          break;
       }
-      char handle[LUMEN_ID_MAX] = {0};
+      char handle[LUMEN_HANDLE_MAX] = {0};
       lumen_creator *c = &out->items[out->count++];
       copy_str(item, "did", c->did, sizeof(c->did));
       copy_str(item, "handle", handle, sizeof(handle));

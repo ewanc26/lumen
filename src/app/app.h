@@ -58,7 +58,7 @@ struct lumen_app {
    lumen_video_list creator_videos;
    lumen_creator_list creators;
    char selected_creator_did[160];
-   char selected_creator_handle[160];
+   char selected_creator_handle[LUMEN_HANDLE_MAX];
    bool showing_creator_videos;
    char now_playing_title[LUMEN_MEDIA_LABEL_MAX];
    char now_playing_context[LUMEN_MEDIA_LABEL_MAX];

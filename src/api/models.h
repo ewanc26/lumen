@@ -15,13 +15,15 @@
 #define LUMEN_MAX_CREATORS 40
 #define LUMEN_TITLE_MAX 256
 #define LUMEN_ID_MAX 160
+/* A handle is at most 253 characters. */
+#define LUMEN_HANDLE_MAX 254
 #define LUMEN_URL_MAX 512
 #define LUMEN_TIME_MAX 64
 #define LUMEN_CURSOR_MAX 160
 
 typedef struct {
    char did[LUMEN_ID_MAX];
-   char handle[LUMEN_ID_MAX];
+   char handle[LUMEN_HANDLE_MAX];
    char display_name[LUMEN_TITLE_MAX];
    char avatar[LUMEN_URL_MAX];
    char description[LUMEN_URL_MAX];
@@ -32,7 +34,7 @@ typedef struct {
    char cid[LUMEN_ID_MAX];
    char title[LUMEN_TITLE_MAX];
    char creator_did[LUMEN_ID_MAX];
-   char creator_handle[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_HANDLE_MAX];
    char thumbnail[LUMEN_URL_MAX];
    char started_at[LUMEN_TIME_MAX];
    int viewer_count;
@@ -44,7 +46,7 @@ typedef struct {
    char cid[LUMEN_ID_MAX];
    char title[LUMEN_TITLE_MAX];
    char creator_did[LUMEN_ID_MAX];
-   char creator_handle[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_HANDLE_MAX];
    char thumbnail[LUMEN_URL_MAX];
    char created_at[LUMEN_TIME_MAX];
    uint64_t duration_ms;
@@ -77,7 +79,7 @@ typedef struct {
    char created_at[LUMEN_TIME_MAX];
    char uri[LUMEN_URL_MAX];
    char cid[LUMEN_ID_MAX];
-   char creator_handle[LUMEN_ID_MAX];
+   char creator_handle[LUMEN_HANDLE_MAX];
    int views;
    int likes;
 } lumen_video_detail;
