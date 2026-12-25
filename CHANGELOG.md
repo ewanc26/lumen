@@ -12,7 +12,7 @@ semantic version tags.
 
 ### Fixed
 
-- A title or other server text too long for Lumen's buffer is now cut between characters. It could be cut in the middle of an accented letter or emoji.
+- Server text too long for the API parser's buffers, such as a title, is no longer cut in the middle of a UTF-8 character.
 - Video and live lists load again on the Wii U build. The cause was a query encoder in Wolfram that returned out of memory for short inputs; Wolfram now encodes query parameters itself (ewanc26/wolfram#311). The pin moves to that commit.
 
 ### Changed
