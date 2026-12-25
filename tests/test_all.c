@@ -479,6 +479,29 @@ test_cut_description_is_marked(void)
     CHECK(!detail.description_truncated);
 }
 
+/* Fixtures, not live data. The longest identifier that fits is kept, and one
+ * byte more is not. */
+static void
+test_identifier_size_limits(void)
+{
+    const size_t lengths[] = {LUMEN_ID_MAX - 1, LUMEN_ID_MAX,
+                              LUMEN_HANDLE_MAX - 1, LUMEN_HANDLE_MAX};
+    for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        char value[LUMEN_HANDLE_MAX + 1];
+        memset(value, 'a', lengths[i]);
+        value[lengths[i]] = '\0';
+        char json[900];
+        snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\",\"handle\":\"%s\"}]}",
+                 value, value);
+        static lumen_creator_list creators;
+        CHECK(lumen_parse_actors(json, strlen(json), &creators));
+        CHECK(strlen(creators.items[0].did) ==
+              (lengths[i] < LUMEN_ID_MAX ? lengths[i] : 0));
+        CHECK(strlen(creators.items[0].handle) ==
+              (lengths[i] < LUMEN_HANDLE_MAX ? lengths[i] : 0));
+    }
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2606,6 +2629,7 @@ main(void)
    test_longest_handle_is_kept();
    test_overlong_identifiers_are_left_empty();
    test_cut_description_is_marked();
+   test_identifier_size_limits();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
