@@ -435,6 +435,11 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);
       } else {
+         /* Merging keeps a rejected cursor, so only a full reload clears it. */
+         if (app->tab == LUMEN_TAB_VIDEOS &&
+             lumen_video_list_paging_failed(&app->videos)) {
+            app->videos_paged = false;
+         }
          app->tab_ready[app->tab] = false;
          app->tab_fetched_at[app->tab] = 0;
       }
@@ -967,14 +972,18 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
       case LUMEN_TAB_LIVE:
          draw_browse(app, render, surface, "Live", "Streams on Stream.place right now");
          break;
-      case LUMEN_TAB_VIDEOS:
+      case LUMEN_TAB_VIDEOS: {
+         /* In the title, because the GamePad draws no subtitle. */
+         bool stuck = !app->showing_creator_videos &&
+                      lumen_video_list_paging_failed(&app->videos);
          draw_browse(app, render, surface,
-                     app->showing_creator_videos ? app->selected_creator_handle : "Videos",
-                     !app->showing_creator_videos &&
-                             lumen_video_list_paging_failed(&app->videos)
-                         ? "Can't load more videos: the server's reply was invalid"
-                         : "Recent recordings");
+                     app->showing_creator_videos ? app->selected_creator_handle
+                     : stuck                     ? "Videos (can't load more)"
+                                                 : "Videos",
+                     stuck ? "The server's reply was invalid. Press X to retry."
+                           : "Recent recordings");
          break;
+      }
       case LUMEN_TAB_CREATORS:
          draw_search(app, render, surface);
          draw_browse(app, render, surface, "Creators", "Find a creator by handle prefix");

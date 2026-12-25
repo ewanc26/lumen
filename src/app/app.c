@@ -339,13 +339,16 @@ consume_loader(lumen_app *app)
       case LOAD_VIDEOS_MORE:
          if (status == WF_OK && payload.videos) {
             size_t appended = lumen_video_list_append(&app->videos, payload.videos);
-            if (appended > 0) {
+            /* A cursor still set after an empty page means paging moved on. */
+            if (appended > 0 || app->videos.cursor[0]) {
                app->videos_paged = true;
             }
             if (lumen_video_list_paging_failed(&app->videos)) {
                report_paging_failure(app);
             } else if (appended == 0 && app->videos.cursor[0] == '\0') {
                lumen_app_message(app, "No more videos");
+            } else if (appended == 0) {
+               lumen_app_message(app, "Nothing usable on that page; load more again");
             }
          } else {
             lumen_app_message(app, "More videos unavailable");
