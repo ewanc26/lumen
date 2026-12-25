@@ -132,6 +132,9 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       return 0;
    }
    copy_id(root, "cursor", out->cursor, sizeof(out->cursor));
+   const cJSON *cursor = cJSON_GetObjectItemCaseSensitive(root, "cursor");
+   out->cursor_rejected = cJSON_IsString(cursor) && cursor->valuestring &&
+                          strlen(cursor->valuestring) >= sizeof(out->cursor);
    const cJSON *videos = cJSON_GetObjectItemCaseSensitive(root, "videos");
    if (!cJSON_IsArray(videos)) {
       cJSON_Delete(root);

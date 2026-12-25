@@ -42,7 +42,14 @@ lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src)
    } else {
       dst->cursor[0] = '\0';
    }
+   dst->cursor_rejected = src->cursor_rejected;
    return appended;
+}
+
+bool
+lumen_video_list_paging_failed(const lumen_video_list *list)
+{
+   return list && list->cursor_rejected && list->count < LUMEN_MAX_VIDEOS;
 }
 
 static bool

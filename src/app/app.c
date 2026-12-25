@@ -149,6 +149,13 @@ task_name(load_task task)
 }
 #endif
 
+static void
+report_paging_failure(lumen_app *app)
+{
+   LUMEN_LOGW("videos: page cursor too long, cannot load more");
+   lumen_app_message(app, "Can't load more videos: the server's reply was invalid");
+}
+
 static bool
 loader_start(lumen_app *app, load_task task, const char *query)
 {
@@ -285,8 +292,13 @@ consume_loader(lumen_app *app)
          break;
       case LOAD_VIDEOS:
          if (status == WF_OK && payload.videos) {
+            /* Say it once, not on every timed reload. */
+            bool already_failed = lumen_video_list_paging_failed(&app->videos);
             app->videos = *payload.videos;
             app->videos_paged = false;
+            if (!already_failed && lumen_video_list_paging_failed(&app->videos)) {
+               report_paging_failure(app);
+            }
             app->tab_ready[LUMEN_TAB_VIDEOS] = true;
             app->tab_fetched_at[LUMEN_TAB_VIDEOS] = SDL_GetTicks();
             app->tab_ready[LUMEN_TAB_DISCOVER] = app->live.count > 0;
@@ -329,7 +341,10 @@ consume_loader(lumen_app *app)
             size_t appended = lumen_video_list_append(&app->videos, payload.videos);
             if (appended > 0) {
                app->videos_paged = true;
-            } else {
+            }
+            if (lumen_video_list_paging_failed(&app->videos)) {
+               report_paging_failure(app);
+            } else if (appended == 0) {
                lumen_app_message(app, "No more videos");
             }
          } else {

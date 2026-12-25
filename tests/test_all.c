@@ -561,6 +561,45 @@ test_longest_did_and_cursor_are_kept(void)
                                      sizeof(url)));
 }
 
+/* Fixtures, not live data. */
+static void
+test_over_long_cursor_is_reported(void)
+{
+    char cursor[LUMEN_CURSOR_MAX + 1];
+    memset(cursor, 'a', LUMEN_CURSOR_MAX);
+    cursor[LUMEN_CURSOR_MAX] = '\0';
+    static char json[1200];
+    snprintf(json, sizeof(json),
+             "{\"cursor\":\"%s\",\"videos\":[{\"cid\":\"c\"}]}", cursor);
+
+    static lumen_video_list page;
+    static lumen_video_list list;
+    CHECK(lumen_parse_videos(json, strlen(json), &page));
+    CHECK(page.cursor_rejected);
+    CHECK(lumen_video_list_paging_failed(&page));
+
+    /* It travels with the cursor when a further page is appended. */
+    lumen_video_list_clear(&list);
+    snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-2");
+    CHECK(lumen_video_list_append(&list, &page) == 1);
+    CHECK(lumen_video_list_paging_failed(&list));
+
+    /* A refresh of the first page leaves the list's own paging alone. */
+    lumen_video_list_clear(&list);
+    lumen_video_list_merge_first_page(&list, &page);
+    CHECK(!lumen_video_list_paging_failed(&list));
+
+    /* A full list could not load more anyway. */
+    page.count = LUMEN_MAX_VIDEOS;
+    CHECK(!lumen_video_list_paging_failed(&page));
+
+    /* An absent or usable cursor is not an error, in a reused struct. */
+    const char *end = "{\"videos\":[]}";
+    CHECK(lumen_parse_videos(end, strlen(end), &page));
+    CHECK(!lumen_video_list_paging_failed(&page));
+    CHECK(!lumen_video_list_paging_failed(NULL));
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2690,6 +2729,7 @@ main(void)
    test_cut_description_is_marked();
    test_identifier_size_limits();
    test_longest_did_and_cursor_are_kept();
+   test_over_long_cursor_is_reported();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
