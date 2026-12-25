@@ -143,8 +143,11 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
 
    const cJSON *item = NULL;
    cJSON_ArrayForEach(item, videos) {
-      if (out->count >= LUMEN_MAX_VIDEOS || !cJSON_IsObject(item)) {
+      if (out->count >= LUMEN_MAX_VIDEOS) {
          break;
+      }
+      if (!cJSON_IsObject(item)) {
+         continue; /* the videos after it are still good */
       }
       lumen_video *v = &out->items[out->count++];
       const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
