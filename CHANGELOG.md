@@ -6,6 +6,10 @@ semantic version tags.
 
 ## [Unreleased]
 
+### Fixed
+
+- Handles up to the AT Protocol limit of 253 characters are kept whole. Those over 159 were cut, or dropped from the video detail model.
+
 ### Added
 
 - The video detail model keeps the record's URI and CID, the author's handle, the view and like counts and the description from `getVideo`. No screen shows them yet (#32).

@@ -360,6 +360,41 @@ test_video_detail_view_fields(void)
     CHECK(memcmp(detail.description, accents, 510) == 0);
 }
 
+/* Fixtures, not live data. A handle can be 253 characters long. */
+static void
+test_longest_handle_is_kept(void)
+{
+    char handle[254];
+    memset(handle, 'a', 253);
+    handle[63] = handle[127] = handle[191] = '.';
+    handle[253] = '\0';
+    char json[900];
+
+    static lumen_video_detail detail;
+    snprintf(json, sizeof(json),
+             "{\"author\":{\"handle\":\"%s\"},\"record\":{\"title\":\"D\"}}", handle);
+    CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
+    CHECK_STR(detail.creator_handle, handle);
+
+    static lumen_video_list videos;
+    snprintf(json, sizeof(json), "{\"videos\":[{\"author\":{\"handle\":\"%s\"}}]}",
+             handle);
+    CHECK(lumen_parse_videos(json, strlen(json), &videos));
+    CHECK_STR(videos.items[0].creator_handle, handle);
+
+    static lumen_stream_list streams;
+    snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"handle\":\"%s\"}}]}",
+             handle);
+    CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+    CHECK_STR(streams.items[0].creator_handle, handle);
+
+    static lumen_creator_list creators;
+    snprintf(json, sizeof(json), "{\"actors\":[{\"handle\":\"%s\"}]}", handle);
+    CHECK(lumen_parse_actors(json, strlen(json), &creators));
+    CHECK_STR(creators.items[0].handle, handle);
+    CHECK(strlen(creators.items[0].display_name) == 254);
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2484,6 +2519,7 @@ main(void)
    test_long_title_keeps_whole_characters();
    test_video_detail_parser();
    test_video_detail_view_fields();
+   test_longest_handle_is_kept();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
