@@ -73,6 +73,7 @@ typedef struct {
 typedef struct {
    char title[LUMEN_TITLE_MAX];
    char description[LUMEN_URL_MAX];
+   bool description_truncated; /* description is only the start of it */
    char creator_did[LUMEN_ID_MAX];
    char thumbnail[LUMEN_URL_MAX];
    uint64_t duration_ms;

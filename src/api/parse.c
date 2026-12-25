@@ -218,6 +218,11 @@ lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
    copy_id(author, "did", out->creator_did, sizeof(out->creator_did));
    copy_id(author, "handle", out->creator_handle, sizeof(out->creator_handle));
    copy_str(record, "description", out->description, sizeof(out->description));
+   const cJSON *description =
+       record ? cJSON_GetObjectItemCaseSensitive(record, "description") : NULL;
+   out->description_truncated =
+       cJSON_IsString(description) && description->valuestring &&
+       strlen(description->valuestring) >= sizeof(out->description);
    const cJSON *counts = cJSON_GetObjectItemCaseSensitive(root, "viewCounts");
    out->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
    out->likes = (int) number_u64(root, "likeCount", LUMEN_JSON_COUNT_MAX);

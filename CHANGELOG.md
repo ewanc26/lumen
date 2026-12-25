@@ -13,7 +13,7 @@ semantic version tags.
 
 ### Added
 
-- The video detail model keeps the record's URI and CID, the author's handle, the view and like counts and the description from `getVideo`. No screen shows them yet (#32).
+- The video detail model keeps the record's URI and CID, the author's handle, the view and like counts and the description from `getVideo`. No screen shows them yet (#32). A description too long to keep whole is marked as cut.
 
 ### Fixed
 

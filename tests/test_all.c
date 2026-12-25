@@ -453,6 +453,32 @@ test_overlong_identifiers_are_left_empty(void)
     CHECK_STR(detail.thumbnail, "");
 }
 
+/* Fixtures, not live data. The buffer holds 511 bytes of description. */
+static void
+test_cut_description_is_marked(void)
+{
+    static lumen_video_detail detail;
+    char description[LUMEN_URL_MAX + 1];
+    char json[700];
+    const size_t lengths[] = {LUMEN_URL_MAX - 1, LUMEN_URL_MAX, 3};
+    const bool cut[] = {false, true, false};
+    /* The same struct each time, so a mark left behind would show. */
+    for (size_t i = 0; i < sizeof(lengths) / sizeof(lengths[0]); i++) {
+        memset(description, 'a', lengths[i]);
+        description[lengths[i]] = '\0';
+        snprintf(json, sizeof(json),
+                 "{\"record\":{\"title\":\"D\",\"description\":\"%s\"}}", description);
+        CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
+        CHECK(detail.description_truncated == cut[i]);
+        CHECK(strlen(detail.description) ==
+              (cut[i] ? LUMEN_URL_MAX - 1 : lengths[i]));
+    }
+
+    const char *wrong_type = "{\"record\":{\"title\":\"D\",\"description\":5}}";
+    CHECK(lumen_parse_video_detail(wrong_type, strlen(wrong_type), &detail));
+    CHECK(!detail.description_truncated);
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2579,6 +2605,7 @@ main(void)
    test_video_detail_view_fields();
    test_longest_handle_is_kept();
    test_overlong_identifiers_are_left_empty();
+   test_cut_description_is_marked();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
