@@ -730,7 +730,8 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
                    index == app->focus[app->tab], v->title, sub, meta, v->thumbnail, colour);
       } else if (app->tab == LUMEN_TAB_CREATORS) {
          const lumen_creator *c = &app->creators.items[index];
-         snprintf(meta, sizeof(meta), "%s", c->did);
+         /* Not again if the DID is already the title. */
+         snprintf(meta, sizeof(meta), "%s", c->handle[0] ? c->did : "");
          sub = c->display_name;
          draw_card(app, render, surface, &base, index,
                    index == app->focus[app->tab], lumen_creator_title(c), sub, meta,
@@ -969,7 +970,10 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
       case LUMEN_TAB_VIDEOS:
          draw_browse(app, render, surface,
                      app->showing_creator_videos ? app->selected_creator_handle : "Videos",
-                     "Recent recordings");
+                     !app->showing_creator_videos &&
+                             lumen_video_list_paging_failed(&app->videos)
+                         ? "Can't load more videos: the server's reply was invalid"
+                         : "Recent recordings");
          break;
       case LUMEN_TAB_CREATORS:
          draw_search(app, render, surface);

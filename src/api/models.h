@@ -68,6 +68,7 @@ typedef struct {
    size_t count;
    char cursor[LUMEN_CURSOR_MAX];
    bool cursor_rejected; /* the server sent one too long to use */
+   size_t dropped;       /* items the parser left out as unusable */
 } lumen_video_list;
 
 typedef struct {
