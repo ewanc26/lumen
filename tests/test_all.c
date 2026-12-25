@@ -712,6 +712,42 @@ test_bad_video_entry_is_skipped(void)
     CHECK_STR(list.cursor, "");
 }
 
+/* Fixtures, not live data. One bad entry must not hide the streams after it. */
+static void
+test_bad_stream_entry_is_skipped(void)
+{
+    static lumen_stream_list streams;
+
+    const char *start = "{\"streams\":[null,{\"cid\":\"a\"},{\"cid\":\"b\"}]}";
+    CHECK(lumen_parse_live_users(start, strlen(start), &streams));
+    CHECK(streams.count == 2);
+    CHECK_STR(streams.items[0].cid, "a");
+
+    const char *middle = "{\"streams\":[{\"cid\":\"a\"},7,\"x\",[],{\"cid\":\"b\"}]}";
+    CHECK(lumen_parse_live_users(middle, strlen(middle), &streams));
+    CHECK(streams.count == 2);
+    CHECK_STR(streams.items[1].cid, "b");
+}
+
+/* Fixtures, not live data. One bad entry must not hide the creators after it. */
+static void
+test_bad_actor_entry_is_skipped(void)
+{
+    static lumen_creator_list creators;
+
+    const char *start =
+        "{\"actors\":[null,{\"did\":\"did:plc:a\"},{\"did\":\"did:plc:b\"}]}";
+    CHECK(lumen_parse_actors(start, strlen(start), &creators));
+    CHECK(creators.count == 2);
+    CHECK_STR(creators.items[0].did, "did:plc:a");
+
+    const char *middle =
+        "{\"actors\":[{\"did\":\"did:plc:a\"},7,\"x\",[],{\"did\":\"did:plc:b\"}]}";
+    CHECK(lumen_parse_actors(middle, strlen(middle), &creators));
+    CHECK(creators.count == 2);
+    CHECK_STR(creators.items[1].did, "did:plc:b");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2847,6 +2883,8 @@ main(void)
    test_dropped_page_keeps_paging();
    test_video_without_identity_is_dropped();
    test_bad_video_entry_is_skipped();
+   test_bad_stream_entry_is_skipped();
+   test_bad_actor_entry_is_skipped();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();

@@ -12,7 +12,7 @@ semantic version tags.
 
 ### Fixed
 
-- One malformed entry in a page of videos no longer hides the videos after it.
+- One malformed entry in a list of videos, live streams or creators no longer hides the entries after it.
 - An empty page of videos that carries a new cursor no longer ends the list with "No more videos"; "Load more" stays available.
 - A creator or video whose DID is over 159 bytes can be opened, up to the 261 bytes a supported DID can reach. Paging no longer stops at a long page cursor.
 - If the server sends a page cursor too long to use, Lumen now says it cannot load more videos. It ended the list without a word.
