@@ -2,6 +2,12 @@
 
 #include <string.h>
 
+const char *
+lumen_creator_title(const lumen_creator *creator)
+{
+   return creator->handle[0] ? creator->handle : creator->did;
+}
+
 void
 lumen_stream_list_clear(lumen_stream_list *list)
 {

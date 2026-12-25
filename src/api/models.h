@@ -90,6 +90,9 @@ typedef struct {
    int likes;
 } lumen_video_detail;
 
+/* What to call a creator on screen: the handle, or the DID without one. */
+const char *lumen_creator_title(const lumen_creator *creator);
+
 void lumen_stream_list_clear(lumen_stream_list *list);
 void lumen_video_list_clear(lumen_video_list *list);
 void lumen_creator_list_clear(lumen_creator_list *list);

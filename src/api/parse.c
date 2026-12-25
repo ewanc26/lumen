@@ -162,6 +162,15 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       }
       const cJSON *counts = cJSON_GetObjectItemCaseSensitive(item, "viewCounts");
       v->views = (int) number_u64(counts, "count", LUMEN_JSON_COUNT_MAX);
+
+      /* Without a CID, an over-long URI leaves nothing to play or to match on
+       * the next refresh, which would list the video again. */
+      const cJSON *uri = cJSON_GetObjectItemCaseSensitive(item, "uri");
+      if (v->cid[0] == '\0' && cJSON_IsString(uri) && uri->valuestring &&
+          strlen(uri->valuestring) >= sizeof(v->uri)) {
+         memset(v, 0, sizeof(*v));
+         out->count--;
+      }
    }
    cJSON_Delete(root);
    /* The server can return fewer items than requested and no cursor. An empty
@@ -192,11 +201,17 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
          break;
       }
       char handle[LUMEN_HANDLE_MAX] = {0};
-      lumen_creator *c = &out->items[out->count++];
+      lumen_creator *c = &out->items[out->count];
       copy_id(item, "did", c->did, sizeof(c->did));
       copy_id(item, "handle", handle, sizeof(handle));
+      if (c->did[0] == '\0' && handle[0] == '\0') {
+         continue; /* nothing to show or open */
+      }
+      out->count++;
       snprintf(c->handle, sizeof(c->handle), "%s", handle);
-      snprintf(c->display_name, sizeof(c->display_name), "@%s", handle);
+      if (handle[0]) {
+         snprintf(c->display_name, sizeof(c->display_name), "@%s", handle);
+      }
    }
    cJSON_Delete(root);
    /* A prefix with no matches is a valid typeahead result. */

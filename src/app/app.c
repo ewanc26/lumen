@@ -586,7 +586,7 @@ lumen_app_open_creator(lumen_app *app, size_t index)
       snprintf(app->selected_creator_did, sizeof(app->selected_creator_did), "%s",
                creator->did);
       snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle),
-               "%s", creator->handle);
+               "%s", lumen_creator_title(creator));
       lumen_app_message(app, "Loading creator videos…");
    } else {
       lumen_app_message(app, "Another request is still running");

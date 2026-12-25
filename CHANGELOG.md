@@ -14,6 +14,7 @@ semantic version tags.
 
 - A creator or video whose DID is over 159 bytes can be opened, up to the 261 bytes a supported DID can reach. Paging no longer stops at a long page cursor.
 - If the server sends a page cursor too long to use, Lumen now says it cannot load more videos. It ended the list without a word.
+- Search results with an unusable handle are listed by DID, or left out if they have neither, instead of showing a blank title and a lone "@". A video with an unusable URI and no CID is left out; it could be listed again on every refresh.
 - Handles up to the AT Protocol limit of 253 characters are kept whole. Those over 159 were cut, or dropped from the video detail model.
 - An identifier too long to keep, such as a DID, URI or page cursor, is now left empty instead of cut. A cut author DID could build a thumbnail address for a different account.
 - Server text too long for the API parser's buffers, such as a title, is no longer cut in the middle of a UTF-8 character.
