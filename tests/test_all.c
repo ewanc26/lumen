@@ -638,6 +638,32 @@ test_invalid_list_items(void)
     CHECK_STR(lumen_creator_title(&creators.items[0]), "bob.example");
 }
 
+/* Fixtures, not live data. A page whose items were all dropped is not the end
+ * of the list. */
+static void
+test_dropped_page_keeps_paging(void)
+{
+    char longer[LUMEN_URL_MAX + 1];
+    memset(longer, 'a', LUMEN_URL_MAX);
+    longer[LUMEN_URL_MAX] = '\0';
+    static char json[1200];
+    snprintf(json, sizeof(json),
+             "{\"cursor\":\"synthetic-page-3\",\"videos\":[{\"uri\":\"%s\"}]}", longer);
+
+    static lumen_video_list page;
+    static lumen_video_list list;
+    CHECK(lumen_parse_videos(json, strlen(json), &page));
+    CHECK(page.count == 0);
+    lumen_video_list_clear(&list);
+    snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-2");
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK_STR(list.cursor, "synthetic-page-3");
+
+    /* The same cursor again would never advance, so paging ends. */
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK_STR(list.cursor, "");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2766,6 +2792,7 @@ main(void)
    test_longest_did_and_cursor_are_kept();
    test_over_long_cursor_is_reported();
    test_invalid_list_items();
+   test_dropped_page_keeps_paging();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();

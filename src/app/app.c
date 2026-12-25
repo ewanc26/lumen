@@ -344,7 +344,7 @@ consume_loader(lumen_app *app)
             }
             if (lumen_video_list_paging_failed(&app->videos)) {
                report_paging_failure(app);
-            } else if (appended == 0) {
+            } else if (appended == 0 && app->videos.cursor[0] == '\0') {
                lumen_app_message(app, "No more videos");
             }
          } else {
