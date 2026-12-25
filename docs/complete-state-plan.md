@@ -177,7 +177,7 @@ Nothing in this section has been run against a live authenticated account. Every
 
 - A/V sync uses independent epochs (#36).
 - Live init segments can rotate without being refetched (#35).
-- Video details drop view, like and author fields (#32).
+- Video details dropped view, like and author fields (#32). The parser keeps them now; no screen shows them yet.
 - Videos capped at 40 items (#6). **Accepted for 1.0 as a bounded starting point.** Parity means the cap is not the final limit; see "Paging window" below.
 - NV12 chroma indexing fix not yet merged (PR #34).
 
@@ -210,7 +210,7 @@ Broadcast, uploads and moderation are not part of this definition until Ewan dec
 | Playback starts | Live and VOD reach first frame | Stalls in Cemu (#45) | **Blocker** |
 | Playback correct | Correct colour, A/V in sync, survives init rotation | #34 open; #36, #35 open | Fix and verify |
 | Playback endurance | 10+ min live without leak or crash | Never run | Run and measure memory |
-| Browsing | Lists, thumbnails, paging, creators, details | Lists and thumbnails OK in Cemu; details missing fields (#32); 40 cap (#6) | Fix #32; 40 cap accepted for 1.0; paging window for parity (see "Paging window") |
+| Browsing | Lists, thumbnails, paging, creators, details | Lists and thumbnails OK in Cemu; detail fields parsed (#32) but not shown; 40 cap (#6) | Show the details; 40 cap accepted for 1.0; paging window for parity (see "Paging window") |
 | Input | GamePad, Pro Controller, Wii Remote, touch, keyboard | Host-tested only | Emulator/hardware pass (#7) |
 | Lifecycle | HOME/background/exit under ProcUI via SDL | Not tested | Hardware pass |
 | Settings | Persist and apply | Host-tested | Hardware pass |
@@ -235,7 +235,7 @@ The order puts the blocker first, keeps every step independently mergeable, and 
    Then take it to hardware, since Cemu's socket layer may be the cause. If the fault is in Wolfram's transport, the fix goes in Wolfram.
 3. **Part 1, steps 1–3** (small Wolfram additions and their Lumen deletions). These can run in parallel with step 2: they touch URL and range code, not the stall.
 4. **Playback correctness:** #36 (A/V sync) and #35 (init rotation). Verify colour in Cemu.
-5. **Part 1, step 4** (typed `place.stream` module, now including the `sid` contract and signed-URL renewal from row 10). Then fix #32 against the typed fields. Then the paging window (see "Paging window").
+5. **Part 1, step 4** (typed `place.stream` module, now including the `sid` contract and signed-URL renewal from row 10). The typed module has to carry the detail fields that #32 added to the parser. Then the paging window (see "Paging window").
 6. **Backend plan steps 3 and 5** (long-lived worker; failure text from `wolfram/failure.h`).
 7. **First full hardware pass** (#9, #17, #18, #7, #8). Record every row of Part 3 in `docs/TESTING.md`.
 8. **Endurance run** on hardware: 10+ minutes live, with memory use logged.
