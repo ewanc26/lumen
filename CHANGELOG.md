@@ -9,6 +9,7 @@ semantic version tags.
 ### Fixed
 
 - Handles up to the AT Protocol limit of 253 characters are kept whole. Those over 159 were cut, or dropped from the video detail model.
+- An identifier too long to keep, such as a DID, URI or page cursor, is now left empty instead of cut. A cut author DID could build a thumbnail address for a different account.
 
 ### Added
 

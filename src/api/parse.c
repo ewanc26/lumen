@@ -44,10 +44,10 @@ copy_author(const cJSON *obj, char *did, size_t did_size, char *handle, size_t h
    if (!cJSON_IsObject(a)) {
       return;
    }
-   copy_str(a, "did", did, did_size);
-   copy_str(a, "handle", handle, handle_size);
+   copy_id(a, "did", did, did_size);
+   copy_id(a, "handle", handle, handle_size);
    copy_str(a, "displayName", name, name_size);
-   copy_str(a, "avatar", avatar, avatar_size);
+   copy_id(a, "avatar", avatar, avatar_size);
 }
 
 static void
@@ -98,8 +98,8 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
       }
       lumen_stream *s = &out->items[out->count++];
       const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
-      copy_str(item, "uri", s->uri, sizeof(s->uri));
-      copy_str(item, "cid", s->cid, sizeof(s->cid));
+      copy_id(item, "uri", s->uri, sizeof(s->uri));
+      copy_id(item, "cid", s->cid, sizeof(s->cid));
       copy_str(item, "indexedAt", s->started_at, sizeof(s->started_at));
       copy_author(item, s->creator_did, sizeof(s->creator_did),
                   s->creator_handle, sizeof(s->creator_handle),
@@ -131,7 +131,7 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
    if (!root) {
       return 0;
    }
-   copy_str(root, "cursor", out->cursor, sizeof(out->cursor));
+   copy_id(root, "cursor", out->cursor, sizeof(out->cursor));
    const cJSON *videos = cJSON_GetObjectItemCaseSensitive(root, "videos");
    if (!cJSON_IsArray(videos)) {
       cJSON_Delete(root);
@@ -145,8 +145,8 @@ lumen_parse_videos(const char *json, size_t len, lumen_video_list *out)
       }
       lumen_video *v = &out->items[out->count++];
       const cJSON *record = cJSON_GetObjectItemCaseSensitive(item, "record");
-      copy_str(item, "uri", v->uri, sizeof(v->uri));
-      copy_str(item, "cid", v->cid, sizeof(v->cid));
+      copy_id(item, "uri", v->uri, sizeof(v->uri));
+      copy_id(item, "cid", v->cid, sizeof(v->cid));
       copy_author(item, v->creator_did, sizeof(v->creator_did),
                   v->creator_handle, sizeof(v->creator_handle),
                   v->title, 1, v->thumbnail, 0);
@@ -190,8 +190,8 @@ lumen_parse_actors(const char *json, size_t len, lumen_creator_list *out)
       }
       char handle[LUMEN_HANDLE_MAX] = {0};
       lumen_creator *c = &out->items[out->count++];
-      copy_str(item, "did", c->did, sizeof(c->did));
-      copy_str(item, "handle", handle, sizeof(handle));
+      copy_id(item, "did", c->did, sizeof(c->did));
+      copy_id(item, "handle", handle, sizeof(handle));
       snprintf(c->handle, sizeof(c->handle), "%s", handle);
       snprintf(c->display_name, sizeof(c->display_name), "@%s", handle);
    }
@@ -215,7 +215,7 @@ lumen_parse_video_detail(const char *json, size_t len, lumen_video_detail *out)
    const cJSON *author = cJSON_GetObjectItemCaseSensitive(root, "author");
    copy_id(root, "uri", out->uri, sizeof(out->uri));
    copy_id(root, "cid", out->cid, sizeof(out->cid));
-   copy_str(author, "did", out->creator_did, sizeof(out->creator_did));
+   copy_id(author, "did", out->creator_did, sizeof(out->creator_did));
    copy_id(author, "handle", out->creator_handle, sizeof(out->creator_handle));
    copy_str(record, "description", out->description, sizeof(out->description));
    const cJSON *counts = cJSON_GetObjectItemCaseSensitive(root, "viewCounts");
