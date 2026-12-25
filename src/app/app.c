@@ -291,12 +291,14 @@ consume_loader(lumen_app *app)
          free(payload.live);
          break;
       case LOAD_VIDEOS:
+         app->videos_reload = false; /* this load answers any X press */
          if (status == WF_OK && payload.videos) {
             /* Say it once, not on every timed reload. */
             bool already_failed = lumen_video_list_paging_failed(&app->videos);
             app->videos = *payload.videos;
             app->videos_paged = false;
-            if (app->tab == LUMEN_TAB_VIDEOS && !already_failed &&
+            if (app->tab == LUMEN_TAB_VIDEOS && !app->showing_creator_videos &&
+                !already_failed &&
                 lumen_video_list_paging_failed(&app->videos)) {
                report_paging_failure(app);
             }
@@ -680,7 +682,8 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
          bool full = app->videos_reload || !app->videos_paged;
          if (loader_start(app, full ? LOAD_VIDEOS : LOAD_VIDEOS_REFRESH, NULL) &&
              full) {
-            app->videos_reload = false;
+            /* If it fails, the timed retry has to be a full load too. */
+            app->videos_paged = false;
          }
       }
    }
