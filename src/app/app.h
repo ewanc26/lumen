@@ -66,6 +66,7 @@ struct lumen_app {
    /* True once "Load more" has extended app->videos. Periodic refresh then
     * merges a fresh first page instead of replacing the extra pages. */
    bool videos_paged;
+   bool videos_reload; /* X asked for a full reload; survives a load in flight */
 
    /* Private: owned by app.c and the loader thread. */
    lumen_render *tv;

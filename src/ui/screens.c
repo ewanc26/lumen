@@ -436,9 +436,9 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
          lumen_app_refresh_health(app);
       } else {
          /* Merging keeps a rejected cursor, so only a full reload clears it. */
-         if (app->tab == LUMEN_TAB_VIDEOS &&
+         if (app->tab == LUMEN_TAB_VIDEOS && !app->showing_creator_videos &&
              lumen_video_list_paging_failed(&app->videos)) {
-            app->videos_paged = false;
+            app->videos_reload = true;
          }
          app->tab_ready[app->tab] = false;
          app->tab_fetched_at[app->tab] = 0;
@@ -978,7 +978,7 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
                       lumen_video_list_paging_failed(&app->videos);
          draw_browse(app, render, surface,
                      app->showing_creator_videos ? app->selected_creator_handle
-                     : stuck                     ? "Videos (can't load more)"
+                     : stuck                     ? "Can't load more (X retries)"
                                                  : "Videos",
                      stuck ? "The server's reply was invalid. Press X to retry."
                            : "Recent recordings");
