@@ -15,14 +15,18 @@
 #define LUMEN_MAX_CREATORS 40
 #define LUMEN_TITLE_MAX 256
 #define LUMEN_ID_MAX 160
+/* atproto supports did:plc and hostname-only did:web. The longer is "did:web:"
+ * and a 253-character hostname. */
+#define LUMEN_DID_MAX 262
 /* A handle is at most 253 characters. */
 #define LUMEN_HANDLE_MAX 254
 #define LUMEN_URL_MAX 512
 #define LUMEN_TIME_MAX 64
-#define LUMEN_CURSOR_MAX 160
+/* A cursor is the URI of a record, so it gets a URI's room. */
+#define LUMEN_CURSOR_MAX LUMEN_URL_MAX
 
 typedef struct {
-   char did[LUMEN_ID_MAX];
+   char did[LUMEN_DID_MAX];
    char handle[LUMEN_HANDLE_MAX];
    char display_name[LUMEN_TITLE_MAX];
    char avatar[LUMEN_URL_MAX];
@@ -33,7 +37,7 @@ typedef struct {
    char uri[LUMEN_URL_MAX];
    char cid[LUMEN_ID_MAX];
    char title[LUMEN_TITLE_MAX];
-   char creator_did[LUMEN_ID_MAX];
+   char creator_did[LUMEN_DID_MAX];
    char creator_handle[LUMEN_HANDLE_MAX];
    char thumbnail[LUMEN_URL_MAX];
    char started_at[LUMEN_TIME_MAX];
@@ -45,7 +49,7 @@ typedef struct {
    char uri[LUMEN_URL_MAX];
    char cid[LUMEN_ID_MAX];
    char title[LUMEN_TITLE_MAX];
-   char creator_did[LUMEN_ID_MAX];
+   char creator_did[LUMEN_DID_MAX];
    char creator_handle[LUMEN_HANDLE_MAX];
    char thumbnail[LUMEN_URL_MAX];
    char created_at[LUMEN_TIME_MAX];
@@ -74,7 +78,7 @@ typedef struct {
    char title[LUMEN_TITLE_MAX];
    char description[LUMEN_URL_MAX];
    bool description_truncated; /* description is only the start of it */
-   char creator_did[LUMEN_ID_MAX];
+   char creator_did[LUMEN_DID_MAX];
    char thumbnail[LUMEN_URL_MAX];
    uint64_t duration_ms;
    char created_at[LUMEN_TIME_MAX];

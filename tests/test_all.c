@@ -496,10 +496,69 @@ test_identifier_size_limits(void)
         static lumen_creator_list creators;
         CHECK(lumen_parse_actors(json, strlen(json), &creators));
         CHECK(strlen(creators.items[0].did) ==
-              (lengths[i] < LUMEN_ID_MAX ? lengths[i] : 0));
+              (lengths[i] < LUMEN_DID_MAX ? lengths[i] : 0));
         CHECK(strlen(creators.items[0].handle) ==
               (lengths[i] < LUMEN_HANDLE_MAX ? lengths[i] : 0));
     }
+}
+
+/* Fixtures, not live data. 261 bytes is the longest DID atproto supports, and
+ * getVideoList's cursor is a record URI. */
+static void
+test_longest_did_and_cursor_are_kept(void)
+{
+    static char json[4096];
+    for (size_t extra = 0; extra < 2; extra++) {
+        char did[LUMEN_DID_MAX + 1] = "did:web:";
+        const size_t did_len = LUMEN_DID_MAX - 1 + extra;
+        memset(did + 8, 'a', did_len - 8);
+        did[did_len] = '\0';
+        const size_t kept = extra ? 0 : did_len;
+
+        static lumen_video_list videos;
+        static lumen_stream_list streams;
+        static lumen_creator_list creators;
+        static lumen_video_detail detail;
+        snprintf(json, sizeof(json), "{\"videos\":[{\"author\":{\"did\":\"%s\"}}]}",
+                 did);
+        CHECK(lumen_parse_videos(json, strlen(json), &videos));
+        CHECK(strlen(videos.items[0].creator_did) == kept);
+        snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"did\":\"%s\"}}]}",
+                 did);
+        CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+        CHECK(strlen(streams.items[0].creator_did) == kept);
+        snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\"}]}", did);
+        CHECK(lumen_parse_actors(json, strlen(json), &creators));
+        CHECK(strlen(creators.items[0].did) == kept);
+        snprintf(json, sizeof(json),
+                 "{\"author\":{\"did\":\"%s\"},\"record\":{\"title\":\"D\"}}", did);
+        CHECK(lumen_parse_video_detail(json, strlen(json), &detail));
+        CHECK(strlen(detail.creator_did) == kept);
+
+        /* A list URI or cursor of 511 bytes is kept, and 512 is not. */
+        char uri[LUMEN_URL_MAX + 1];
+        const size_t uri_len = LUMEN_URL_MAX - 1 + extra;
+        memset(uri, 'a', uri_len);
+        uri[uri_len] = '\0';
+        snprintf(json, sizeof(json),
+                 "{\"cursor\":\"%s\",\"videos\":[{\"cid\":\"c\",\"uri\":\"%s\"}]}",
+                 uri, uri);
+        CHECK(lumen_parse_videos(json, strlen(json), &videos));
+        CHECK(strlen(videos.cursor) == (extra ? 0 : uri_len));
+        CHECK(strlen(videos.items[0].uri) == (extra ? 0 : uri_len));
+    }
+
+    /* The thumbnail and profile card addresses have room for that DID. */
+    char did[LUMEN_DID_MAX] = "did:web:";
+    memset(did + 8, 'a', LUMEN_DID_MAX - 9);
+    did[LUMEN_DID_MAX - 1] = '\0';
+    char url[LUMEN_URL_MAX];
+    CHECK(lumen_video_thumbnail_url(did, "bafyreiabcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrs",
+                                    url, sizeof(url)));
+    CHECK(lumen_live_thumbnail_url("https://example.invalid", did, 1, url,
+                                   sizeof(url)));
+    CHECK(lumen_api_profile_card_url("https://example.invalid", did, url,
+                                     sizeof(url)));
 }
 
 /* Synthetic optional-field fixtures; none of these values are live data. */
@@ -2630,6 +2689,7 @@ main(void)
    test_overlong_identifiers_are_left_empty();
    test_cut_description_is_marked();
    test_identifier_size_limits();
+   test_longest_did_and_cursor_are_kept();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();
