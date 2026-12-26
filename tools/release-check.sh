@@ -40,4 +40,7 @@ if [ "$offline" -eq 0 ]; then
    [ "$conclusion" = "success" ] || fail "CI check '$CI_CHECK' on $sha is '${conclusion:-missing}', not success"
 fi
 
-echo "release-check: $tag ($sha) passes${offline:+ (offline: CI status not checked)}"
+note=""
+# Not ${offline:+...}: "0" is set and non-empty, so that always expanded.
+[ "$offline" -eq 0 ] || note=" (offline: CI status not checked)"
+echo "release-check: $tag ($sha) passes$note"
