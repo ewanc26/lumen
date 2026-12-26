@@ -25,6 +25,7 @@ semantic version tags.
 - An identifier too long to keep, such as a DID, URI or page cursor, is now left empty instead of cut. A cut author DID could build a thumbnail address for a different account.
 - Server text too long for the API parser's buffers, such as a title, is no longer cut in the middle of a UTF-8 character.
 - Video and live lists load again on the Wii U build. The cause was a query encoder in Wolfram that returned out of memory for short inputs; Wolfram now encodes query parameters itself (ewanc26/wolfram#311). The pin moves to that commit.
+- `tools/release-check.sh` no longer says CI status was not checked after checking it.
 
 ### Changed
 

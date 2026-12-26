@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Run tools/release-check.sh against a throwaway repository and a fake gh.
+
+Nothing is tagged outside the temporary directory, and GitHub is not contacted.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "release-check.sh"
+NOTE = "CI status not checked"
+
+
+def main():
+    failures = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        repo = root / "repo"
+        repo.mkdir()
+        gh = root / "gh"
+        gh.write_text('#!/bin/sh\nprintf \'%s\\n\' "$FAKE_CONCLUSION"\n')
+        gh.chmod(0o755)
+        env = dict(
+            os.environ,
+            PATH=f"{root}{os.pathsep}{os.environ['PATH']}",
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            GH_TOKEN="fake",
+            GITHUB_REPOSITORY="example/example",
+        )
+
+        def git(*args):
+            subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                cwd=repo, env=env, check=True, capture_output=True,
+            )
+
+        git("init", "-q")
+        (repo / "CHANGELOG.md").write_text("## [1.2.3]\n")
+        git("add", "CHANGELOG.md")
+        git("commit", "-qm", "fixture")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        git("tag", "v1.2.3")
+        git("tag", "v1.2.4")
+
+        def expect(name, args, conclusion, passes, note):
+            run = subprocess.run(
+                ["bash", str(SCRIPT), *args], cwd=repo, capture_output=True,
+                text=True, env=dict(env, FAKE_CONCLUSION=conclusion),
+            )
+            output = run.stdout + run.stderr
+            if (run.returncode == 0) != passes or (NOTE in output) != note:
+                failures.append(f"{name}: exit {run.returncode}: {output.strip()}")
+
+        expect("CI checked", ["v1.2.3"], "success", True, False)
+        expect("offline", ["--offline", "v1.2.3"], "", True, True)
+        expect("CI failed", ["v1.2.3"], "failure", False, False)
+        expect("no CHANGELOG section", ["v1.2.4"], "success", False, False)
+
+    for failure in failures:
+        print(f"FAIL release check: {failure}", file=sys.stderr)
+    if not failures:
+        print("release check script: 4 cases passed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
