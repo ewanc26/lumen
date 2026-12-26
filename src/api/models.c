@@ -55,6 +55,12 @@ lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src)
 }
 
 bool
+lumen_video_list_more_available(const lumen_video_list *list)
+{
+   return list && list->cursor[0] != '\0' && list->count < LUMEN_MAX_VIDEOS;
+}
+
+bool
 lumen_video_list_paging_failed(const lumen_video_list *list)
 {
    return list && list->cursor_rejected && list->count < LUMEN_MAX_VIDEOS;

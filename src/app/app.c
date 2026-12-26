@@ -27,6 +27,8 @@ typedef enum {
    LOAD_VIDEOS_MORE,
    LOAD_CREATORS,
    LOAD_CREATOR_VIDEOS,
+   LOAD_CREATOR_VIDEOS_RELOAD, /* X: replace the list without changing tab */
+   LOAD_CREATOR_VIDEOS_MORE,
 } load_task;
 
 typedef union {
@@ -44,6 +46,7 @@ typedef struct lumen_loader {
    bool finished;
    load_task task;
    char query[LUMEN_URL_MAX]; /* holds a cursor or a DID */
+   char cursor[LUMEN_CURSOR_MAX]; /* a later page of a creator's videos */
    wf_status status;
    load_payload payload;
 } lumen_loader;
@@ -103,10 +106,13 @@ loader_work(lumen_loader *loader)
          }
          return st;
       }
-      case LOAD_CREATOR_VIDEOS: {
+      case LOAD_CREATOR_VIDEOS:
+      case LOAD_CREATOR_VIDEOS_RELOAD:
+      case LOAD_CREATOR_VIDEOS_MORE: {
          lumen_video_list *list = calloc(1, sizeof(*list));
          if (!list) return WF_ERR_ALLOC;
-         wf_status st = lumen_api_get_videos(api, loader->query, NULL, list);
+         /* The cursor is empty except when asking for a later page. */
+         wf_status st = lumen_api_get_videos(api, loader->query, loader->cursor, list);
          if (st == WF_OK) {
             loader->payload.videos = list;
          } else {
@@ -144,6 +150,8 @@ task_name(load_task task)
       case LOAD_VIDEOS_MORE: return "videos (more)";
       case LOAD_CREATORS: return "creators";
       case LOAD_CREATOR_VIDEOS: return "creator videos";
+      case LOAD_CREATOR_VIDEOS_RELOAD: return "creator videos (reload)";
+      case LOAD_CREATOR_VIDEOS_MORE: return "creator videos (more)";
       default: return "none";
    }
 }
@@ -156,8 +164,22 @@ report_paging_failure(lumen_app *app)
    lumen_app_message(app, "Can't load more videos: the server's reply was invalid");
 }
 
+/* What to say after "Load more", for either video list. */
+static void
+report_more(lumen_app *app, const lumen_video_list *list, size_t appended)
+{
+   if (lumen_video_list_paging_failed(list)) {
+      report_paging_failure(app);
+   } else if (appended == 0 && list->cursor[0] == '\0') {
+      lumen_app_message(app, "No more videos");
+   } else if (appended == 0) {
+      lumen_app_message(app, "No videos on that page; load more again");
+   }
+}
+
 static bool
-loader_start(lumen_app *app, load_task task, const char *query)
+loader_start_page(lumen_app *app, load_task task, const char *query,
+                  const char *cursor)
 {
    lumen_loader *loader = app->loader;
    if (!loader) {
@@ -171,6 +193,7 @@ loader_start(lumen_app *app, load_task task, const char *query)
    }
    loader->task = task;
    snprintf(loader->query, sizeof(loader->query), "%s", query ? query : "");
+   snprintf(loader->cursor, sizeof(loader->cursor), "%s", cursor ? cursor : "");
    loader->status = WF_OK;
    loader->finished = false;
    loader->payload.any = NULL;
@@ -191,6 +214,12 @@ loader_start(lumen_app *app, load_task task, const char *query)
               query && query[0] ? "given" : "none");
    lumen_heap_log("loader start");
    return true;
+}
+
+static bool
+loader_start(lumen_app *app, load_task task, const char *query)
+{
+   return loader_start_page(app, task, query, NULL);
 }
 
 static void
@@ -244,6 +273,7 @@ consume_loader(lumen_app *app)
    wf_status status;
    load_payload payload;
    char request_query[sizeof(loader->query)];
+   char request_cursor[sizeof(loader->cursor)];
 
    SDL_LockMutex(loader->mutex);
    if (!loader->finished) {
@@ -254,6 +284,7 @@ consume_loader(lumen_app *app)
    status = loader->status;
    payload = loader->payload;
    snprintf(request_query, sizeof(request_query), "%s", loader->query);
+   snprintf(request_cursor, sizeof(request_cursor), "%s", loader->cursor);
    loader->payload.any = NULL;
    loader->finished = false;
    loader->running = false;
@@ -347,13 +378,7 @@ consume_loader(lumen_app *app)
                 lumen_video_list_paging_failed(&app->videos)) {
                app->videos_paged = true;
             }
-            if (lumen_video_list_paging_failed(&app->videos)) {
-               report_paging_failure(app);
-            } else if (appended == 0 && app->videos.cursor[0] == '\0') {
-               lumen_app_message(app, "No more videos");
-            } else if (appended == 0) {
-               lumen_app_message(app, "No videos on that page; load more again");
-            }
+            report_more(app, &app->videos, appended);
          } else {
             lumen_app_message(app, "More videos unavailable");
          }
@@ -392,9 +417,42 @@ consume_loader(lumen_app *app)
                   app->showing_creator_videos = true;
                   app->tab = LUMEN_TAB_VIDEOS;
                   app->focus[LUMEN_TAB_VIDEOS] = 0;
+                  if (lumen_video_list_paging_failed(&app->creator_videos)) {
+                     report_paging_failure(app);
+                  }
                }
             } else {
                lumen_app_message(app, "Creator videos unavailable");
+            }
+         }
+         free(payload.videos);
+         break;
+      case LOAD_CREATOR_VIDEOS_RELOAD:
+         app->creator_reload = false; /* this load answers any X press */
+         if (lumen_request_matches(app->selected_creator_did, request_query)) {
+            if (status == WF_OK && payload.videos) {
+               app->creator_videos = *payload.videos;
+               if (app->showing_creator_videos &&
+                   lumen_video_list_paging_failed(&app->creator_videos)) {
+                  report_paging_failure(app);
+               }
+            } else {
+               lumen_app_message(app, "Creator videos unavailable");
+            }
+         }
+         free(payload.videos);
+         break;
+      case LOAD_CREATOR_VIDEOS_MORE:
+         if (lumen_creator_page_matches(app->selected_creator_did, request_query,
+                                        app->creator_videos.cursor, request_cursor)) {
+            if (status == WF_OK && payload.videos) {
+               size_t appended =
+                   lumen_video_list_append(&app->creator_videos, payload.videos);
+               if (app->showing_creator_videos) {
+                  report_more(app, &app->creator_videos, appended);
+               }
+            } else {
+               lumen_app_message(app, "More videos unavailable");
             }
          }
          free(payload.videos);
@@ -594,24 +652,35 @@ lumen_app_open_creator(lumen_app *app, size_t index)
                creator->did);
       snprintf(app->selected_creator_handle, sizeof(app->selected_creator_handle),
                "%s", lumen_creator_title(creator));
+      app->creator_reload = false; /* it was for the list being replaced */
       lumen_app_message(app, "Loading creator videos…");
    } else {
       lumen_app_message(app, "Another request is still running");
    }
 }
 
+const lumen_video_list *
+lumen_app_shown_videos(const lumen_app *app)
+{
+   return app->showing_creator_videos ? &app->creator_videos : &app->videos;
+}
+
 bool
 lumen_app_videos_more_available(const lumen_app *app)
 {
-   return app && !app->showing_creator_videos && app->videos.cursor[0] != '\0' &&
-          app->videos.count < LUMEN_MAX_VIDEOS;
+   return app && lumen_video_list_more_available(lumen_app_shown_videos(app));
 }
 
 void
 lumen_app_load_more_videos(lumen_app *app)
 {
    if (!app || app->loading || !lumen_app_videos_more_available(app)) return;
-   if (loader_start(app, LOAD_VIDEOS_MORE, app->videos.cursor)) {
+   bool started =
+       app->showing_creator_videos
+           ? loader_start_page(app, LOAD_CREATOR_VIDEOS_MORE,
+                               app->selected_creator_did, app->creator_videos.cursor)
+           : loader_start(app, LOAD_VIDEOS_MORE, app->videos.cursor);
+   if (started) {
       lumen_app_message(app, "Loading more videos…");
    }
 }
@@ -660,6 +729,14 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
       /* The first health check has had its chance; do not block browsing if a
        * node is unreachable. The Settings screen keeps the exact status. */
       app->tab_fetched_at[LUMEN_TAB_SETTINGS] = now;
+   }
+
+   /* Creator lists are reloaded only by X, which waits out a load in flight. */
+   if (!app->showing_creator_videos) {
+      app->creator_reload = false;
+   } else if (!app->loading && app->creator_reload &&
+              app->tab == LUMEN_TAB_VIDEOS) {
+      loader_start(app, LOAD_CREATOR_VIDEOS_RELOAD, app->selected_creator_did);
    }
 
    if (!app->loading) {

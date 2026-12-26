@@ -802,6 +802,39 @@ test_stream_without_creator_is_dropped(void)
     CHECK_STR(streams.items[0].cid, "");
 }
 
+/* Synthetic cursors and DIDs. The state a creator list pages with. */
+static void
+test_creator_list_paging_state(void)
+{
+    static lumen_video_list list;
+    static lumen_video_list page;
+    lumen_video_list_clear(&list);
+    lumen_video_list_clear(&page);
+    CHECK(!lumen_video_list_more_available(NULL));
+    CHECK(!lumen_video_list_more_available(&list));
+
+    /* An empty first page with a cursor still offers Load more. */
+    snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-2");
+    CHECK(lumen_video_list_more_available(&list));
+    snprintf(page.cursor, sizeof(page.cursor), "%s", "synthetic-page-3");
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK(lumen_video_list_more_available(&list));
+    CHECK(lumen_video_list_append(&list, &page) == 0);
+    CHECK(!lumen_video_list_more_available(&list));
+
+    snprintf(list.cursor, sizeof(list.cursor), "%s", "synthetic-page-4");
+    list.count = LUMEN_MAX_VIDEOS - 1;
+    CHECK(lumen_video_list_more_available(&list));
+    list.count = LUMEN_MAX_VIDEOS;
+    CHECK(!lumen_video_list_more_available(&list));
+
+    CHECK(lumen_creator_page_matches("did:plc:a", "did:plc:a", "c2", "c2"));
+    CHECK(!lumen_creator_page_matches("did:plc:b", "did:plc:a", "c2", "c2"));
+    CHECK(!lumen_creator_page_matches("did:plc:a", "did:plc:a", "c3", "c2"));
+    CHECK(!lumen_creator_page_matches("did:plc:a", "did:plc:a", "", "c2"));
+    CHECK(!lumen_creator_page_matches("", "", "c2", "c2"));
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -2941,6 +2974,7 @@ main(void)
    test_bad_actor_entry_is_skipped();
    test_bad_entries_leave_list_caps();
    test_stream_without_creator_is_dropped();
+   test_creator_list_paging_state();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();

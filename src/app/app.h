@@ -67,6 +67,7 @@ struct lumen_app {
     * merges a fresh first page instead of replacing the extra pages. */
    bool videos_paged;
    bool videos_reload; /* X asked for a full reload; survives a load in flight */
+   bool creator_reload; /* the same for the creator list on screen */
 
    /* Private: owned by app.c and the loader thread. */
    lumen_render *tv;
@@ -94,6 +95,8 @@ void lumen_app_save_settings(lumen_app *app);
 void lumen_app_open_live(lumen_app *app, size_t index);
 void lumen_app_open_video(lumen_app *app, size_t index);
 void lumen_app_open_creator(lumen_app *app, size_t index);
+/* The video list on screen: the selected creator's, or the main one. */
+const lumen_video_list *lumen_app_shown_videos(const lumen_app *app);
 bool lumen_app_videos_more_available(const lumen_app *app);
 void lumen_app_load_more_videos(lumen_app *app);
 void lumen_app_refresh_health(lumen_app *app);

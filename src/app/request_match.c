@@ -12,6 +12,14 @@ lumen_request_matches(const char *current, const char *requested)
 }
 
 bool
+lumen_creator_page_matches(const char *selected_did, const char *requested_did,
+                           const char *list_cursor, const char *requested_cursor)
+{
+   return lumen_request_matches(selected_did, requested_did) &&
+          lumen_request_matches(list_cursor, requested_cursor);
+}
+
+bool
 lumen_creator_did_usable(const char *did)
 {
    return did && did[0] != '\0';

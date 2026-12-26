@@ -102,6 +102,9 @@ void lumen_creator_list_clear(lumen_creator_list *list);
  * src is empty and its cursor moved; otherwise paging ends. */
 size_t lumen_video_list_append(lumen_video_list *dst, const lumen_video_list *src);
 
+/* True if the list has a cursor to load from and room for more videos. */
+bool lumen_video_list_more_available(const lumen_video_list *list);
+
 /* True if more videos cannot be loaded because the cursor was unusable, so the
  * user should be told rather than shown the end of the list. */
 bool lumen_video_list_paging_failed(const lumen_video_list *list);
