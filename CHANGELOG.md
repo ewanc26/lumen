@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Fixed
 
+- A failed `openssl rand` in `make bundle` no longer leaves a short `entropy.bin` that later runs keep. If an earlier run left one (under 64 bytes), delete it and run `make bundle` again.
 - When the server's reply leaves a creator's list unable to load more, the title names the creator after the hint, though a long name is clipped.
 - A refreshed certificate bundle or other file in `romfs/` is now repacked into `lumen.wuhb`.
 - `make bundle` refuses to package without a certificate bundle, and a failed compile or a refusal moves the earlier `dist/wiiu/apps/lumen.wuhb` to `build/`.
