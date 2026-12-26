@@ -2368,6 +2368,32 @@ test_image_limits(void)
 }
 
 /* Synthetic clock values only; no network or wall-clock dependency. */
+/* The scheduler reads only the Live and Videos entries, so X on Discover has to
+ * mark those. */
+static void
+test_refresh_request(void)
+{
+    const uint32_t now = 5000;
+    bool ready[LUMEN_TAB_COUNT];
+    uint32_t at[LUMEN_TAB_COUNT];
+    static const lumen_tab tabs[] = {LUMEN_TAB_DISCOVER, LUMEN_TAB_LIVE,
+                                     LUMEN_TAB_VIDEOS};
+    for (size_t t = 0; t < 3; t++) {
+        for (int i = 0; i < LUMEN_TAB_COUNT; i++) {
+            ready[i] = true;
+            at[i] = now;
+        }
+        lumen_refresh_request(tabs[t], ready, at);
+        bool live = lumen_refresh_due(ready[LUMEN_TAB_LIVE], at[LUMEN_TAB_LIVE],
+                                      now, 60000, 10000);
+        bool videos = lumen_refresh_due(ready[LUMEN_TAB_VIDEOS],
+                                        at[LUMEN_TAB_VIDEOS], now, 60000, 10000);
+        CHECK(live == (tabs[t] != LUMEN_TAB_VIDEOS));
+        CHECK(videos == (tabs[t] != LUMEN_TAB_LIVE));
+        CHECK(ready[LUMEN_TAB_CREATORS] && ready[LUMEN_TAB_SETTINGS]);
+    }
+}
+
 static void
 test_refresh_backoff(void)
 {
@@ -2990,6 +3016,7 @@ main(void)
    test_video_refresh_merge();
    test_image_limits();
    test_refresh_backoff();
+   test_refresh_request();
    test_request_match();
    test_creator_query_clear();
    test_search_backoff();

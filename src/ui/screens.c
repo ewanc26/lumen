@@ -1,4 +1,6 @@
 #include "ui/screens.h"
+
+#include "app/refresh.h"
 #include "app/request_match.h"
 #include "playback/player.h"
 #include "ui/duration.h"
@@ -440,8 +442,7 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
              lumen_video_list_paging_failed(&app->videos)) {
             app->videos_reload = true;
          }
-         app->tab_ready[app->tab] = false;
-         app->tab_fetched_at[app->tab] = 0;
+         lumen_refresh_request(app->tab, app->tab_ready, app->tab_fetched_at);
       }
       return;
    }
