@@ -77,7 +77,7 @@ When you report a problem, attach the log after checking it for anything you con
 
 ```sh
 make setup-host                # host-only: checkout and verify pinned sources
-make test                      # host tests, log-redaction and CA-expiry checks (needs python3, openssl)
+make test                      # host tests, log-redaction, CA and release-script checks (needs python3, openssl, git, bash)
 
 export DEVKITPRO=/opt/devkitpro
 export DEVKITPPC=/opt/devkitpro/devkitPPC
