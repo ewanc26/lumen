@@ -181,8 +181,8 @@ test_number_limits(void)
     CHECK(lumen_json_u64_capped(1.0, 0) == 0);
 
     const char *live =
-        "{\"streams\":[{\"viewerCount\":{\"count\":1e30}},"
-        "{\"viewerCount\":{\"count\":2147483647}}]}";
+        "{\"streams\":[{\"author\":{\"did\":\"did:plc:a\"},\"viewerCount\":{\"count\":1e30}},"
+        "{\"author\":{\"did\":\"did:plc:a\"},\"viewerCount\":{\"count\":2147483647}}]}";
     lumen_stream_list streams;
     CHECK(lumen_parse_live_users(live, strlen(live), &streams));
     CHECK(streams.count == 2);
@@ -383,7 +383,7 @@ test_longest_handle_is_kept(void)
     CHECK_STR(videos.items[0].creator_handle, handle);
 
     static lumen_stream_list streams;
-    snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"handle\":\"%s\"}}]}",
+    snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"did\":\"did:plc:a\",\"handle\":\"%s\"}}]}",
              handle);
     CHECK(lumen_parse_live_users(json, strlen(json), &streams));
     CHECK_STR(streams.items[0].creator_handle, handle);
@@ -425,14 +425,18 @@ test_overlong_identifiers_are_left_empty(void)
     static lumen_stream_list streams;
     snprintf(json, sizeof(json),
              "{\"streams\":[{\"uri\":\"%s\",\"cid\":\"%s\","
-             "\"author\":{\"did\":\"%s\",\"handle\":\"%s\"}}]}",
-             longer, longer, longer, longer);
+             "\"author\":{\"did\":\"did:plc:a\",\"handle\":\"%s\"}}]}",
+             longer, longer, longer);
     CHECK(lumen_parse_live_users(json, strlen(json), &streams));
     CHECK(streams.count == 1);
     CHECK_STR(streams.items[0].uri, "");
     CHECK_STR(streams.items[0].cid, "");
-    CHECK_STR(streams.items[0].creator_did, "");
     CHECK_STR(streams.items[0].creator_handle, "");
+
+    snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"did\":\"%s\"}}]}",
+             longer);
+    CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+    CHECK(streams.count == 0);
 
     static lumen_creator_list creators;
     snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\",\"handle\":\"%s\"}]}",
@@ -718,12 +722,12 @@ test_bad_stream_entry_is_skipped(void)
 {
     static lumen_stream_list streams;
 
-    const char *start = "{\"streams\":[null,{\"cid\":\"a\"},{\"cid\":\"b\"}]}";
+    const char *start = "{\"streams\":[null,{\"cid\":\"a\",\"author\":{\"did\":\"did:plc:a\"}},{\"cid\":\"b\",\"author\":{\"did\":\"did:plc:a\"}}]}";
     CHECK(lumen_parse_live_users(start, strlen(start), &streams));
     CHECK(streams.count == 2);
     CHECK_STR(streams.items[0].cid, "a");
 
-    const char *middle = "{\"streams\":[{\"cid\":\"a\"},7,\"x\",[],{\"cid\":\"b\"}]}";
+    const char *middle = "{\"streams\":[{\"cid\":\"a\",\"author\":{\"did\":\"did:plc:a\"}},7,\"x\",[],{\"cid\":\"b\",\"author\":{\"did\":\"did:plc:a\"}}]}";
     CHECK(lumen_parse_live_users(middle, strlen(middle), &streams));
     CHECK(streams.count == 2);
     CHECK_STR(streams.items[1].cid, "b");
@@ -758,7 +762,8 @@ test_bad_entries_leave_list_caps(void)
 
     size_t n = (size_t) snprintf(json, sizeof(json), "{\"streams\":[null");
     for (int i = 0; i <= LUMEN_MAX_STREAMS; i++) {
-        n += (size_t) snprintf(json + n, sizeof(json) - n, ",{\"cid\":\"c\"}");
+        n += (size_t) snprintf(json + n, sizeof(json) - n,
+                              ",{\"author\":{\"did\":\"did:plc:a\"}}");
     }
     snprintf(json + n, sizeof(json) - n, "]}");
     CHECK(lumen_parse_live_users(json, strlen(json), &streams));
@@ -780,6 +785,21 @@ test_bad_entries_leave_list_caps(void)
     CHECK(creators.count == 0);
 }
 
+/* Fixtures, not live data. A live stream is played by its creator's DID. */
+static void
+test_stream_without_creator_is_dropped(void)
+{
+    static const char *json =
+        "{\"streams\":[{},{\"cid\":\"a\",\"author\":{\"handle\":\"a.test\"}},"
+        "{\"author\":{\"did\":\"\"}},{\"author\":{\"did\":7}},"
+        "{\"author\":{\"did\":\" \"}},{\"author\":{\"did\":\"did:plc:a\"}}]}";
+    static lumen_stream_list streams;
+    CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+    CHECK(streams.count == 1);
+    CHECK_STR(streams.items[0].creator_did, "did:plc:a");
+    CHECK_STR(streams.items[0].cid, "");
+}
+
 /* Synthetic optional-field fixtures; none of these values are live data. */
 static void
 test_optional_fields(void)
@@ -788,7 +808,7 @@ test_optional_fields(void)
     const char *live =
         "{\"streams\":[{"
         "\"uri\":null,\"cid\":17,\"indexedAt\":false,"
-        "\"author\":null,\"record\":null,"
+        "\"author\":{\"did\":\"did:plc:a\",\"handle\":null},\"record\":null,"
         "\"viewerCount\":null}]}";
     CHECK(lumen_parse_live_users(live, strlen(live), &streams));
     CHECK(streams.count == 1);
@@ -2918,6 +2938,7 @@ main(void)
    test_bad_stream_entry_is_skipped();
    test_bad_actor_entry_is_skipped();
    test_bad_entries_leave_list_caps();
+   test_stream_without_creator_is_dropped();
    test_optional_fields();
    test_master_playlist();
    test_media_playlist();

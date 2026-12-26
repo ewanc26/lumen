@@ -1,6 +1,7 @@
 #include "api/parse.h"
 #include "api/number_limits.h"
 #include "api/urls.h"
+#include "playback/media_key.h"
 
 #include <cJSON.h>
 #include <stdio.h>
@@ -116,6 +117,11 @@ lumen_parse_live_users(const char *json, size_t len, lumen_stream_list *out)
       const cJSON *vc = cJSON_GetObjectItemCaseSensitive(item, "viewerCount");
       s->viewer_count = (int) number_u64(vc, "count", LUMEN_JSON_COUNT_MAX);
       s->live = true;
+      /* The DID is the playback key: without one the card could never play. */
+      if (!lumen_media_key_usable(s->creator_did)) {
+         memset(s, 0, sizeof(*s));
+         out->count--;
+      }
    }
    cJSON_Delete(root);
    /* An empty streams array is a valid "nothing live" response, not a parse
