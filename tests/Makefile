@@ -58,6 +58,7 @@ check: $(TARGET)
 	python3 -I check_log_redaction.py $(ROOT)/src
 	python3 -I check_cacert_expiry.py $(ROOT)/romfs/cacert.pem
 	python3 -I check_cacert_cadence.py $(ROOT)/romfs/cacert.refreshed
+	python3 -I check_packaging.py
 
 clean:
 	rm -f $(TARGET)

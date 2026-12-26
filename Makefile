@@ -150,7 +150,7 @@ export APP_NAME
 export APP_SHORTNAME := $(APP_SHORT_NAME)
 export APP_AUTHOR
 
-PHONY := all clean bundle buildinfo test run cacert setup setup-host
+PHONY := all clean bundle stash-bundle buildinfo test run cacert setup setup-host
 .PHONY: $(PHONY)
 all: $(BUILD)
 
@@ -189,7 +189,20 @@ setup-host:
 	@./tools/setup-wolfram.sh --check-only
 	@./tools/setup-ffmpeg.sh --check-only
 
-bundle: all
+# Move an earlier package out of dist/ before building, so a failed compile or
+# a refusal cannot leave it looking like the new one. The entropy seed stays.
+stash-bundle:
+	@if [ -f dist/wiiu/apps/$(TARGET).wuhb ]; then \
+		mkdir -p $(BUILD) && mv -f dist/wiiu/apps/$(TARGET).wuhb $(BUILD)/$(TARGET).wuhb.previous && \
+		echo "bundle ... moved the earlier package to $(BUILD)/$(TARGET).wuhb.previous"; \
+	fi
+
+bundle: stash-bundle all
+	@grep -q -e '-----BEGIN CERTIFICATE-----' $(CONTENT)/cacert.pem 2>/dev/null || { \
+		echo "bundle ... REFUSED: no usable trust store, so the app could not connect." >&2; \
+		echo "bundle ... Run make cacert, then make bundle again." >&2; \
+		exit 1; \
+	}
 	@mkdir -p dist/wiiu/apps/$(TARGET)
 	@cp $(OUTPUT).wuhb dist/wiiu/apps/
 	@if [ ! -f "dist/wiiu/apps/$(TARGET)/entropy.bin" ]; then \
@@ -202,7 +215,9 @@ else
 DEPENDS := $(OFILES:.o=.d)
 .PHONY: all
 all: $(OUTPUT).wuhb
-$(OUTPUT).wuhb: $(OUTPUT).rpx
+# wut packages everything in romfs/ but does not watch it, so a refreshed trust
+# store or font has to be named for the .wuhb to be repacked.
+$(OUTPUT).wuhb: $(OUTPUT).rpx $(wildcard $(APP_CONTENT)/*)
 $(OUTPUT).rpx: $(OUTPUT).elf
 $(OUTPUT).elf: $(OFILES)
 -include $(DEPENDS)
