@@ -12,7 +12,9 @@ semantic version tags.
 
 ### Fixed
 
-- Closing the app no longer replaces a settings file it could not read, because it was damaged, unreadable or from a newer version, with the defaults. Changing a setting still saves over it.
+- Closing the app no longer replaces a settings file it could not read, because it was damaged, unreadable or from a newer version, with the defaults.
+- When the settings file cannot be used, lumen now says so on screen, and the first setting change keeps it as `lumen-settings.conf.bak` before writing a new one.
+- A settings file cut off partway is no longer loaded with some defaults. It needs its `api_base` line, which lumen writes last, ending in a newline.
 - Saving settings no longer relies on renaming over the existing file, which the Wii U SD card may refuse. Settings could then be saved only once.
 - The app now keeps its rotating seed in `entropy.state`, separate from the packaged `entropy.bin`, so copying `dist/` onto the SD card again no longer replaces it. It refuses to start if the next seed cannot be saved.
 - A failed `openssl rand` in `make bundle` no longer leaves a short `entropy.bin` that later runs keep. If an earlier run left one (under 64 bytes), `make bundle` now refuses it and says to delete it. A failed seed step leaves no `lumen.wuhb` in `dist/`.

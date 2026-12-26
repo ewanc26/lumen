@@ -879,7 +879,13 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 {
    const lumen_metrics *m = render->metrics;
    bool tv = surface == LUMEN_SURFACE_TV;
-   draw_list_header(render, surface, "Settings", "Playback, interface and network");
+   /* In the title, because the GamePad draws no subtitle. */
+   draw_list_header(render, surface,
+                    app->settings_refused ? "Settings (file not read)"
+                                          : "Settings",
+                    app->settings_refused
+                       ? "Using defaults. A change keeps the old file as .bak"
+                       : "Playback, interface and network");
 
    int count = item_count(app);
    int top = list_top(app, tv);

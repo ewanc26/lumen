@@ -211,17 +211,54 @@ read_temporary(const char *tmp, lumen_settings *s)
 
 /* A save that removed the old file but could not move the new one into place
  * leaves only the temporary file. */
-static void
+static bool
 recover_settings(const char *path, lumen_settings *s)
 {
    char tmp[LUMEN_SETTINGS_LINE_MAX];
    int len = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
    lumen_settings found;
    if (len < 0 || (size_t) len >= sizeof(tmp) || !read_temporary(tmp, &found)) {
-      return;
+      return false;
    }
    *s = found;
    (void) rename(tmp, path);
+   return true;
+}
+
+/* Whether nothing is there at all. A file that cannot be opened is there. */
+static bool
+absent(const char *path)
+{
+   errno = 0;
+   FILE *f = fopen(path, "r");
+   if (f) {
+      fclose(f);
+      return false;
+   }
+   return errno == ENOENT;
+}
+
+/* Rename `from` to the first free backup name beside `path`. */
+static bool
+set_aside(const char *from, const char *path,
+          int (*rename_file)(const char *, const char *))
+{
+   for (int i = 1; i <= 9; i++) {
+      char name[LUMEN_SETTINGS_LINE_MAX];
+      char number[2] = {0};
+      if (i > 1) {
+         number[0] = (char) ('0' + i);
+      }
+      int len = snprintf(name, sizeof(name), "%s.bak%s", path, number);
+      if (len < 0 || (size_t) len >= sizeof(name)) {
+         return false;
+      }
+      /* Some renames replace the target, so only a free name will do. */
+      if (absent(name)) {
+         return rename_file(from, name) == 0;
+      }
+   }
+   return false;
 }
 
 bool
@@ -238,15 +275,30 @@ lumen_settings_load(const char *path, lumen_settings *s)
       if (errno != ENOENT) {
          return false; /* there is a file, and it cannot be read */
       }
-      recover_settings(path, s);
-      return true; /* first boot */
+      if (recover_settings(path, s)) {
+         return true;
+      }
+      char tmp[LUMEN_SETTINGS_LINE_MAX];
+      int len = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+      /* With no temporary file either, this is a first start. */
+      return len >= 0 && (size_t) len < sizeof(tmp) && absent(tmp);
    }
    bool complete = false;
-   return read_settings(f, s, &complete);
+   if (!read_settings(f, s, &complete)) {
+      return false;
+   }
+   if (!complete) {
+      /* Cut off: the writer always ends with api_base. What is left may not
+       * be what was written, so none of it is used. */
+      lumen_settings_defaults(s);
+      return false;
+   }
+   return true;
 }
 
 bool
 lumen_settings_save_with(const char *path, const lumen_settings *s,
+                         bool *refused,
                          int (*rename_file)(const char *, const char *),
                          int (*sync_file)(int))
 {
@@ -270,6 +322,12 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
           rename_file(tmp, path) != 0) {
          return false;
       }
+   }
+
+   /* A refused temporary file with no settings file is all there is. */
+   if (refused && *refused && absent(path) && !absent(tmp) &&
+       !set_aside(tmp, path, rename_file)) {
+      return false;
    }
 
    FILE *f = fopen(tmp, "w");
@@ -301,6 +359,15 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
       remove(tmp);
       return false;
    }
+   /* Only now that the new file is written is the refused one moved. */
+   if (refused && *refused && !absent(path) &&
+       !set_aside(path, path, rename_file)) {
+      remove(tmp);
+      return false;
+   }
+   if (refused) {
+      *refused = false;
+   }
    if (rename_file(tmp, path) == 0) {
       return true;
    }
@@ -313,12 +380,19 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
 bool
 lumen_settings_save(const char *path, const lumen_settings *s)
 {
-   return lumen_settings_save_with(path, s, rename, fsync);
+   return lumen_settings_save_with(path, s, NULL, rename, fsync);
+}
+
+bool
+lumen_settings_save_keeping(const char *path, const lumen_settings *s,
+                            bool *refused)
+{
+   return lumen_settings_save_with(path, s, refused, rename, fsync);
 }
 
 bool
 lumen_settings_save_on_exit(const char *path, const lumen_settings *s,
-                            bool unsaved)
+                            bool unsaved, bool *refused)
 {
-   return !unsaved || lumen_settings_save(path, s);
+   return !unsaved || lumen_settings_save_keeping(path, s, refused);
 }
