@@ -64,6 +64,10 @@ def main():
                "is 'failure', not success")
         expect("no CHANGELOG section", ["v1.2.4"], "success", False, False,
                "no section [1.2.4]")
+        # Only the tagged commit's CHANGELOG counts, not the working tree's.
+        (repo / "CHANGELOG.md").write_text("## [1.2.4]\n## [1.2.3]\n")
+        expect("uncommitted section", ["v1.2.4"], "success", False, False,
+               "no section [1.2.4]")
 
     for failure in failures:
         print(f"FAIL release check: {failure}", file=sys.stderr)

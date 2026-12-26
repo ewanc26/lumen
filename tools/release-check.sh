@@ -30,7 +30,10 @@ sha="$(git rev-parse "${tag}^{commit}" 2>/dev/null)" || fail "tag $tag not found
 git rev-parse --verify -q origin/main >/dev/null || fail "origin/main not fetched"
 git merge-base --is-ancestor "$sha" origin/main || fail "$tag is not on origin/main"
 
-grep -Eq "^## \[${version//./\\.}\]" CHANGELOG.md || fail "CHANGELOG.md has no section [$version]"
+# The tagged commit's CHANGELOG, not the working tree's. Read it whole first:
+# with pipefail, grep -q closing a pipe early could look like a failure.
+changelog="$(git show "$sha:CHANGELOG.md")" || fail "$tag has no CHANGELOG.md"
+grep -Eq "^## \[${version//./\\.}\]" <<<"$changelog" || fail "CHANGELOG.md has no section [$version]"
 
 if [ "$offline" -eq 0 ]; then
    [ -n "${GH_TOKEN:-}" ] || fail "GH_TOKEN is required to read CI status"
