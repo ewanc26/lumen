@@ -185,6 +185,9 @@ read_settings(FILE *f, lumen_settings *s, bool *complete)
       /* Unknown keys are ignored so future settings load in older builds. */
    }
 
+   if (ferror(f)) {
+      ok = false;
+   }
    fclose(f);
    if (!ok || seen_version != FORMAT_VERSION) {
       lumen_settings_defaults(s);
@@ -232,9 +235,10 @@ lumen_settings_load(const char *path, lumen_settings *s)
    errno = 0;
    FILE *f = fopen(path, "r");
    if (!f) {
-      if (errno == ENOENT) {
-         recover_settings(path, s);
+      if (errno != ENOENT) {
+         return false; /* there is a file, and it cannot be read */
       }
+      recover_settings(path, s);
       return true; /* first boot */
    }
    bool complete = false;
@@ -310,4 +314,11 @@ bool
 lumen_settings_save(const char *path, const lumen_settings *s)
 {
    return lumen_settings_save_with(path, s, rename, fsync);
+}
+
+bool
+lumen_settings_save_on_exit(const char *path, const lumen_settings *s,
+                            bool unsaved)
+{
+   return !unsaved || lumen_settings_save(path, s);
 }

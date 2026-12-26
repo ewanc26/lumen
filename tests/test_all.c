@@ -1308,6 +1308,79 @@ test_settings_replace(void)
    rmdir(dir);
 }
 
+/* Whether the file still holds exactly `text`. */
+static bool
+text_is(const char *path, const char *text)
+{
+   char got[256];
+   FILE *f = fopen(path, "r");
+   size_t n = f ? fread(got, 1, sizeof(got), f) : 0;
+   if (f) {
+      fclose(f);
+   }
+   return n == strlen(text) && memcmp(got, text, n) == 0;
+}
+
+/* Closing the app must not replace a settings file it could not read. */
+static void
+test_settings_exit(void)
+{
+   char dir[] = "/tmp/lumen-exit-XXXXXX";
+   char path[64], tmp[80];
+   lumen_settings s;
+
+   if (!mkdtemp(dir)) {
+      CHECK(false);
+      return;
+   }
+   snprintf(path, sizeof(path), "%s/settings.conf", dir);
+   snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+
+   const char *refused[] = {
+      "not a settings file\n",
+      "version=99\nvolume=30\napi_base=https://stream.place\n",
+   };
+   for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+      put_text(path, refused[i]);
+      CHECK(!lumen_settings_load(path, &s));
+      CHECK(lumen_settings_save_on_exit(path, &s, false));
+      CHECK(text_is(path, refused[i]));
+   }
+
+   const char *kept = "version=1\nvolume=30\napi_base=https://stream.place\n";
+   put_text(path, kept);
+   CHECK(chmod(path, 0) == 0);
+   if (access(path, R_OK) != 0) { /* root can read it anyway */
+      CHECK(!lumen_settings_load(path, &s));
+      CHECK(s.volume == 80);
+      CHECK(lumen_settings_save_on_exit(path, &s, false));
+      chmod(path, 0600);
+      CHECK(text_is(path, kept));
+   }
+   chmod(path, 0600);
+
+   /* A temporary file that cannot be used is left alone too. */
+   remove(path);
+   put_text(tmp, refused[1]);
+   lumen_settings_load(path, &s);
+   CHECK(lumen_settings_save_on_exit(path, &s, false));
+   CHECK(text_is(tmp, refused[1]) && access(path, F_OK) != 0);
+   remove(tmp);
+
+   /* A first start is not a failure, and closing creates nothing. */
+   CHECK(lumen_settings_load(path, &s));
+   CHECK(lumen_settings_save_on_exit(path, &s, false));
+   CHECK(access(path, F_OK) != 0);
+
+   /* A change that could not be saved is retried. */
+   s.volume = 60;
+   CHECK(lumen_settings_save_on_exit(path, &s, true));
+   CHECK(lumen_settings_load(path, &s) && s.volume == 60);
+
+   remove(path);
+   rmdir(dir);
+}
+
 static void
 test_settings(void)
 {
@@ -3307,6 +3380,7 @@ main(void)
    test_nv12_conversion();
    test_settings();
    test_settings_replace();
+   test_settings_exit();
    test_video_paging();
    test_video_refresh_merge();
    test_image_limits();
