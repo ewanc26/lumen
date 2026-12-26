@@ -66,6 +66,7 @@ struct lumen_app {
    lumen_render *drc;
    lumen_api *api;
    char settings_path[320];
+   bool settings_unsaved; /* the last save failed */
    lumen_image_cache *tv_images;
    lumen_image_cache *drc_images;
    struct lumen_loader *loader;

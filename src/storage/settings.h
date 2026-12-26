@@ -41,4 +41,9 @@ bool lumen_settings_save(const char *path, const lumen_settings *settings);
 bool lumen_settings_save_with(const char *path, const lumen_settings *settings,
                               int (*rename_file)(const char *, const char *),
                               int (*sync_file)(int));
+/* The save made as the app closes. Every change is saved as it is made, so
+ * this only retries one that failed: with nothing unsaved the file is left as
+ * it is, including one that lumen_settings_load() refused. */
+bool lumen_settings_save_on_exit(const char *path, const lumen_settings *settings,
+                                 bool unsaved);
 const char *lumen_quality_label(lumen_quality quality);

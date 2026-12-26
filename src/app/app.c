@@ -483,7 +483,7 @@ lumen_app_create(lumen_render *tv, lumen_render *drc, lumen_api *api,
             settings_path ? settings_path : "lumen-settings.conf");
 
    if (!lumen_settings_load(app->settings_path, &app->settings)) {
-      LUMEN_LOGW("settings file was damaged or unknown; defaults restored");
+      LUMEN_LOGW("settings file was damaged, unknown or unreadable; using defaults");
    }
 
    app->loader = calloc(1, sizeof(*app->loader));
@@ -523,7 +523,8 @@ lumen_app_destroy(lumen_app *app)
    app->loader = NULL;
    if (app->tv_images) lumen_image_cache_destroy(app->tv_images);
    if (app->drc_images) lumen_image_cache_destroy(app->drc_images);
-   lumen_settings_save(app->settings_path, &app->settings);
+   lumen_settings_save_on_exit(app->settings_path, &app->settings,
+                               app->settings_unsaved);
    free(app);
 }
 
@@ -565,7 +566,9 @@ void
 lumen_app_save_settings(lumen_app *app)
 {
    if (!app) return;
-   if (!lumen_settings_save(app->settings_path, &app->settings)) {
+   app->settings_unsaved =
+      !lumen_settings_save(app->settings_path, &app->settings);
+   if (app->settings_unsaved) {
       lumen_app_message(app, "Could not save settings");
    }
 }
