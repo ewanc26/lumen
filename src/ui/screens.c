@@ -1,5 +1,6 @@
 #include "ui/screens.h"
 
+#include "app/list_view.h"
 #include "app/refresh.h"
 #include "app/request_match.h"
 #include "playback/player.h"
@@ -977,10 +978,12 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
          /* In the title, because the GamePad draws no subtitle. */
          bool stuck =
              lumen_video_list_paging_failed(lumen_app_shown_videos(app));
-         draw_browse(app, render, surface,
-                     stuck                         ? "Can't load more (X retries)"
-                     : app->showing_creator_videos ? app->selected_creator_handle
-                                                   : "Videos",
+         char title[LUMEN_DID_MAX + 40];
+         lumen_video_list_title(
+             title, sizeof(title),
+             app->showing_creator_videos ? app->selected_creator_handle : NULL,
+             stuck);
+         draw_browse(app, render, surface, title,
                      stuck ? "The server's reply was invalid. Press X to retry."
                            : "Recent recordings");
          break;
