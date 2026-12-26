@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Fixed
 
+- A creator's video list now offers "Load more", and X on it reloads that creator's videos. It reloaded the main list instead.
 - A live stream entry without a creator DID is left out. It showed a card that could not be played.
 - One malformed entry in a list of videos, live streams or creators no longer hides the entries after it.
 - An empty page of videos that carries a new cursor no longer ends the list with "No more videos"; "Load more" stays available.

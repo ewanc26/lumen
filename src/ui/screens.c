@@ -89,11 +89,9 @@ item_count(const lumen_app *app)
    switch (app->tab) {
       case LUMEN_TAB_LIVE: return (int) app->live.count;
       case LUMEN_TAB_VIDEOS:
-         if (app->showing_creator_videos) {
-            return (int) app->creator_videos.count;
-         }
          /* One extra row loads the next page while the cursor is valid. */
-         return (int) app->videos.count + (lumen_app_videos_more_available(app) ? 1 : 0);
+         return (int) lumen_app_shown_videos(app)->count +
+                (lumen_app_videos_more_available(app) ? 1 : 0);
       case LUMEN_TAB_CREATORS: return (int) app->creators.count;
       case LUMEN_TAB_DISCOVER:
          return (int) (app->live.count > LUMEN_UI_DISCOVER_MAX_PER_KIND
@@ -342,7 +340,7 @@ activate_item(lumen_app *app, int index)
       return;
    }
    if (app->tab == LUMEN_TAB_VIDEOS) {
-      if (!app->showing_creator_videos && index >= (int) app->videos.count) {
+      if (index >= (int) lumen_app_shown_videos(app)->count) {
          lumen_app_load_more_videos(app);
       } else {
          lumen_app_open_video(app, (size_t) index);
@@ -434,9 +432,11 @@ lumen_screens_update(lumen_app *app, const lumen_input *input, uint32_t now)
          open_keyboard(app);
       } else if (app->tab == LUMEN_TAB_SETTINGS) {
          lumen_app_refresh_health(app);
+      } else if (app->tab == LUMEN_TAB_VIDEOS && app->showing_creator_videos) {
+         app->creator_reload = true;
       } else {
          /* Merging keeps a rejected cursor, so only a full reload clears it. */
-         if (app->tab == LUMEN_TAB_VIDEOS && !app->showing_creator_videos &&
+         if (app->tab == LUMEN_TAB_VIDEOS &&
              lumen_video_list_paging_failed(&app->videos)) {
             app->videos_reload = true;
          }
@@ -713,7 +713,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          draw_card(app, render, surface, &base, index,
                    index == app->focus[app->tab], s->title, sub, meta, thumb, colour);
       } else if (app->tab == LUMEN_TAB_VIDEOS &&
-                 !app->showing_creator_videos && index >= (int) app->videos.count) {
+                 index >= (int) lumen_app_shown_videos(app)->count) {
          /* Pagination row: the D-pad and touch both reach it via item_count. */
          SDL_Rect pager = base;
          draw_panel(render, &pager, LUMEN_PANEL);
@@ -724,8 +724,7 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
                          pager.y + (pager.h - 24) / 2,
                          index == app->focus[app->tab] ? LUMEN_TEXT : LUMEN_MUTED);
       } else if (app->tab == LUMEN_TAB_VIDEOS) {
-         const lumen_video_list *list = app->showing_creator_videos ? &app->creator_videos
-                                                                   : &app->videos;
+         const lumen_video_list *list = lumen_app_shown_videos(app);
          const lumen_video *v = &list->items[index];
          char duration[32];
          lumen_format_duration(v->duration_ms, duration, sizeof(duration));
@@ -974,8 +973,8 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
          break;
       case LUMEN_TAB_VIDEOS: {
          /* In the title, because the GamePad draws no subtitle. */
-         bool stuck = !app->showing_creator_videos &&
-                      lumen_video_list_paging_failed(&app->videos);
+         bool stuck =
+             lumen_video_list_paging_failed(lumen_app_shown_videos(app));
          draw_browse(app, render, surface,
                      app->showing_creator_videos ? app->selected_creator_handle
                      : stuck                     ? "Can't load more (X retries)"

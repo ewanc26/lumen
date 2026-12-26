@@ -18,6 +18,11 @@ bool lumen_request_matches(const char *current, const char *requested);
  * filter; an empty filter would silently load the global video list. */
 bool lumen_creator_did_usable(const char *did);
 
+/* A later page of a creator's videos applies only if that creator is still
+ * selected and the list still ends at the cursor that was asked for. */
+bool lumen_creator_page_matches(const char *selected_did, const char *requested_did,
+                                const char *list_cursor, const char *requested_cursor);
+
 /* Clear a creator query and every piece of state tied to the previous result
  * set. All pointers are optional; query is bounded by query_size. */
 void lumen_creator_query_clear(char *query, size_t query_size,
