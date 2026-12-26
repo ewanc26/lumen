@@ -208,7 +208,12 @@ bundle: stash-bundle all
 	@# The app reads its first 64 bytes; a shorter file from an earlier run is
 	@# refused rather than replaced, so nothing of the user's is overwritten.
 	@seed="dist/wiiu/apps/$(TARGET)/entropy.bin"; \
-	if [ -e "$$seed" ] && ! { [ -f "$$seed" ] && [ "$$(wc -c < "$$seed")" -ge 64 ]; }; then \
+	if [ -f "$$seed" ] && [ ! -r "$$seed" ]; then \
+		echo "bundle ... REFUSED: $$seed cannot be read. Check its permissions." >&2; \
+		exit 1; \
+	fi; \
+	if { [ -e "$$seed" ] || [ -L "$$seed" ]; } && \
+		! { [ -f "$$seed" ] && [ "$$(wc -c < "$$seed")" -ge 64 ]; }; then \
 		echo "bundle ... REFUSED: $$seed is not a usable entropy seed (needs 64 bytes)." >&2; \
 		echo "bundle ... Delete it, then run make bundle again." >&2; \
 		exit 1; \

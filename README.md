@@ -59,7 +59,7 @@ Exact versions and dependency policy are in [`docs/DEPENDENCIES.md`](docs/DEPEND
 
 ## Install
 
-Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` creates one only when absent and preserves an existing seed.
+Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` creates one only when absent and preserves an existing seed. It refuses one that is under 64 bytes or is not a readable file, and packages nothing; delete a short seed and run it again.
 
 No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 

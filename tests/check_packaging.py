@@ -5,6 +5,7 @@ wut is replaced by a one-rule stub and the build is taken as done, so this cover
 when the WUHB is repacked and what `make bundle` accepts, not the packing.
 """
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -124,6 +125,7 @@ with tempfile.TemporaryDirectory() as scratch:
     check("a short openssl rand is an error", result.returncode != 0)
     check("leaving no seed either", not seed.exists()
           and not (top / "build/entropy.bin.tmp").exists())
+    check("and no package either", not packaged.exists())
     seed.unlink(missing_ok=True)
     check("the next bundle creates a 64-byte seed",
           bundle().returncode == 0 and seed.exists() and len(seed.read_bytes()) == 64)
@@ -143,7 +145,25 @@ with tempfile.TemporaryDirectory() as scratch:
     check("bundle refuses a directory as the seed", result.returncode != 0)
     check("  putting nothing in it", not list(seed.iterdir()))
     check("  and no package in dist/", not packaged.exists())
-    seed.rmdir()
+    shutil.rmtree(seed)
+    # A link to nowhere, such as to an unmounted volume, is left alone.
+    seed.symlink_to(top / "elsewhere/entropy.bin")
+    result = bundle()
+    check("bundle refuses a dangling link as the seed", result.returncode != 0)
+    check("  keeping the link", seed.is_symlink())
+    check("  and no package in dist/", not packaged.exists())
+    seed.unlink(missing_ok=True)
+    # A seed that cannot be read may be fine, so it is not to be deleted.
+    seed.write_bytes(b"z" * 64)
+    seed.chmod(0)
+    if not os.access(seed, os.R_OK):  # root can read it anyway
+        result = bundle()
+        check("bundle refuses an unreadable seed", result.returncode != 0)
+        check("  asking for its permissions, not its removal",
+              "permissions" in result.stderr and "Delete it" not in result.stderr)
+        check("  and no package in dist/", not packaged.exists())
+    seed.chmod(0o600)
+    seed.unlink()
     # The app reads the first 64 bytes, so a longer seed still works.
     seed.write_bytes(b"y" * 100)
     check("a longer seed is kept",
