@@ -1249,38 +1249,38 @@ test_settings_replace(void)
 
    /* A second save replaces the first. */
    s.volume = 10;
-   CHECK(lumen_settings_save_with(path, &s, sd_rename, fsync));
+   CHECK(lumen_settings_save_with(path, &s, NULL, sd_rename, fsync));
    s.volume = 20;
-   CHECK(lumen_settings_save_with(path, &s, sd_rename, fsync));
+   CHECK(lumen_settings_save_with(path, &s, NULL, sd_rename, fsync));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 20);
    CHECK(access(tmp, F_OK) != 0);
 
    /* A failed flush is a failed save, and the old file stays. */
    s.volume = 30;
-   CHECK(!lumen_settings_save_with(path, &s, sd_rename, failing_sync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, sd_rename, failing_sync));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 20);
    CHECK(access(tmp, F_OK) != 0);
-   CHECK(lumen_settings_save_with(path, &s, sd_rename, unsupported_sync));
+   CHECK(lumen_settings_save_with(path, &s, NULL, sd_rename, unsupported_sync));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 30);
 
    /* If the new file cannot be moved into place after the old one has gone,
     * the next load recovers it. */
    s.volume = 40;
-   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, failing_rename, fsync));
    CHECK(access(path, F_OK) != 0);
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
    CHECK(access(path, F_OK) == 0 && access(tmp, F_OK) != 0);
 
    /* A later save must not destroy that only copy, whether or not it can be
     * moved back into place. */
-   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, failing_rename, fsync));
    s.volume = 45;
-   CHECK(!lumen_settings_save_with(path, &s, failing_rename, failing_sync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, failing_rename, failing_sync));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
    s.volume = 40;
-   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, failing_rename, fsync));
    s.volume = 45;
-   CHECK(!lumen_settings_save_with(path, &s, sd_rename, failing_sync));
+   CHECK(!lumen_settings_save_with(path, &s, NULL, sd_rename, failing_sync));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
 
    /* A file that is there wins over a left-over temporary one. */
@@ -1298,7 +1298,7 @@ test_settings_replace(void)
    remove(path);
    for (size_t i = 0; i < sizeof(cut) / sizeof(cut[0]); i++) {
       put_text(tmp, cut[i]);
-      CHECK(lumen_settings_load(path, &loaded));
+      CHECK(!lumen_settings_load(path, &loaded));
       CHECK(loaded.volume == 80);
       CHECK_STR(loaded.api_base, "https://stream.place");
       CHECK(access(path, F_OK) != 0);
@@ -1343,7 +1343,7 @@ test_settings_exit(void)
    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
       put_text(path, refused[i]);
       CHECK(!lumen_settings_load(path, &s));
-      CHECK(lumen_settings_save_on_exit(path, &s, false));
+      CHECK(lumen_settings_save_on_exit(path, &s, false, NULL));
       CHECK(text_is(path, refused[i]));
    }
 
@@ -1353,7 +1353,7 @@ test_settings_exit(void)
    if (access(path, R_OK) != 0) { /* root can read it anyway */
       CHECK(!lumen_settings_load(path, &s));
       CHECK(s.volume == 80);
-      CHECK(lumen_settings_save_on_exit(path, &s, false));
+      CHECK(lumen_settings_save_on_exit(path, &s, false, NULL));
       chmod(path, 0600);
       CHECK(text_is(path, kept));
    }
@@ -1363,19 +1363,140 @@ test_settings_exit(void)
    remove(path);
    put_text(tmp, refused[1]);
    lumen_settings_load(path, &s);
-   CHECK(lumen_settings_save_on_exit(path, &s, false));
+   CHECK(lumen_settings_save_on_exit(path, &s, false, NULL));
    CHECK(text_is(tmp, refused[1]) && access(path, F_OK) != 0);
    remove(tmp);
 
    /* A first start is not a failure, and closing creates nothing. */
    CHECK(lumen_settings_load(path, &s));
-   CHECK(lumen_settings_save_on_exit(path, &s, false));
+   CHECK(lumen_settings_save_on_exit(path, &s, false, NULL));
    CHECK(access(path, F_OK) != 0);
 
    /* A change that could not be saved is retried. */
    s.volume = 60;
-   CHECK(lumen_settings_save_on_exit(path, &s, true));
+   CHECK(lumen_settings_save_on_exit(path, &s, true, NULL));
    CHECK(lumen_settings_load(path, &s) && s.volume == 60);
+
+   remove(path);
+   rmdir(dir);
+}
+
+/* Lets a file be set aside, but not the new one be moved into place. */
+static int
+only_aside_rename(const char *from, const char *to)
+{
+   return strstr(to, ".bak") ? rename(from, to) : -1;
+}
+
+/* A refused file is kept when a setting change replaces it. */
+static void
+test_settings_keep(void)
+{
+   char dir[] = "/tmp/lumen-keep-XXXXXX";
+   char path[64], tmp[80], bak[80], bak2[80], name[80];
+   lumen_settings s, loaded;
+   bool refused;
+
+   if (!mkdtemp(dir)) {
+      CHECK(false);
+      return;
+   }
+   snprintf(path, sizeof(path), "%s/settings.conf", dir);
+   snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+   snprintf(bak, sizeof(bak), "%s.bak", path);
+   snprintf(bak2, sizeof(bak2), "%s.bak2", path);
+
+   const char *bad[] = {
+      "not a settings file\n",
+      "version=99\nvolume=30\napi_base=https://stream.place\n",
+      /* Cut off partway, including where what is left would parse. */
+      "version=1\nvolume=30\n",
+      "version=1\nvolume=30\napi_base=https://stream.pl",
+   };
+   for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+      put_text(path, bad[i]);
+      CHECK(!lumen_settings_load(path, &s));
+      CHECK(s.volume == 80);
+      CHECK_STR(s.api_base, "https://stream.place");
+      refused = true;
+      s.volume = 60;
+      CHECK(lumen_settings_save_keeping(path, &s, &refused));
+      CHECK(!refused);
+      CHECK(text_is(bak, bad[i]));
+      CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 60);
+      CHECK(lumen_settings_save_keeping(path, &s, &refused));
+      CHECK(access(bak2, F_OK) != 0);
+      remove(bak);
+   }
+
+   const char *junk = bad[0];
+   put_text(path, junk);
+   CHECK(chmod(path, 0) == 0);
+   if (access(path, R_OK) != 0) { /* root can read it anyway */
+      refused = true;
+      CHECK(lumen_settings_save_keeping(path, &s, &refused));
+      chmod(bak, 0600);
+      CHECK(text_is(bak, junk));
+      remove(bak);
+   }
+   chmod(path, 0600);
+
+   /* An earlier copy is never written over. */
+   put_text(path, junk);
+   put_text(bak, "earlier\n");
+   refused = true;
+   CHECK(lumen_settings_save_keeping(path, &s, &refused));
+   CHECK(text_is(bak, "earlier\n"));
+   CHECK(text_is(bak2, junk));
+
+   /* With every name taken, the save fails and the file stays. */
+   for (int i = 3; i <= 9; i++) {
+      snprintf(name, sizeof(name), "%s.bak%d", path, i);
+      put_text(name, "earlier\n");
+   }
+   put_text(path, junk);
+   refused = true;
+   CHECK(!lumen_settings_save_keeping(path, &s, &refused));
+   CHECK(refused && text_is(path, junk) && access(tmp, F_OK) != 0);
+   for (int i = 2; i <= 9; i++) {
+      snprintf(name, sizeof(name), "%s.bak%d", path, i);
+      remove(name);
+   }
+   remove(bak);
+
+   /* The same if the card will not set it aside. */
+   CHECK(!lumen_settings_save_with(path, &s, &refused, failing_rename, fsync));
+   CHECK(refused && text_is(path, junk));
+
+   /* Set aside, but the new file not moved into place: both survive. */
+   s.volume = 70;
+   CHECK(!lumen_settings_save_with(path, &s, &refused, only_aside_rename,
+                                   fsync));
+   CHECK(text_is(bak, junk));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 70);
+   remove(bak);
+
+   /* A temporary file that cannot be used, on its own, is kept too. */
+   remove(path);
+   put_text(tmp, bad[1]);
+   CHECK(!lumen_settings_load(path, &s));
+   refused = true;
+   CHECK(lumen_settings_save_keeping(path, &s, &refused));
+   CHECK(text_is(bak, bad[1]) && !refused);
+   remove(bak);
+
+   /* So does the retry made on exit. */
+   put_text(path, junk);
+   refused = true;
+   CHECK(lumen_settings_save_on_exit(path, &s, true, &refused));
+   CHECK(text_is(bak, junk));
+   remove(bak);
+
+   /* Nothing to keep: a first start. */
+   remove(path);
+   refused = true;
+   CHECK(lumen_settings_save_keeping(path, &s, &refused));
+   CHECK(!refused && access(bak, F_OK) != 0);
 
    remove(path);
    rmdir(dir);
@@ -3381,6 +3502,7 @@ main(void)
    test_settings();
    test_settings_replace();
    test_settings_exit();
+   test_settings_keep();
    test_video_paging();
    test_video_refresh_merge();
    test_image_limits();

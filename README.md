@@ -65,6 +65,10 @@ Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from 
 
 No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 
+## Settings
+
+Settings are kept in `sd:/wiiu/apps/lumen/lumen-settings.conf`, written when you change one. If lumen cannot use the file (damaged, unreadable, cut off or from a newer version) it says so on screen and runs on the defaults. The first change you then make keeps the old file as `lumen-settings.conf.bak` (`.bak2` and so on up to `.bak9`; with all of them taken, the change is not saved). A hand-written file needs a `version=1` line and an `api_base` line ending in a newline.
+
 ## Logs and debugging
 
 Lumen writes its log to `sd:/wiiu/apps/lumen/lumen.log` when the SD card is available. Lines are tagged `ERROR`, `WARN`, `INFO` or `DEBUG`.

@@ -36,14 +36,21 @@ lumen_quality lumen_quality_step(lumen_quality quality, int direction);
 bool lumen_settings_parse_bool(const char *text, bool *out);
 bool lumen_settings_load(const char *path, lumen_settings *settings);
 bool lumen_settings_save(const char *path, const lumen_settings *settings);
-/* lumen_settings_save() with the card's rename() and fsync() passed in, so
- * tests can stand in for them. */
+/* lumen_settings_save() after a load that refused what was there. While
+ * `*refused` is set, that file is first renamed to `path`.bak (.bak2 and so on
+ * if taken) rather than written over, and `*refused` is then cleared. Fails,
+ * leaving the file alone, if it cannot be set aside. */
+bool lumen_settings_save_keeping(const char *path,
+                                 const lumen_settings *settings, bool *refused);
+/* The above with the card's rename() and fsync() passed in, so tests can stand
+ * in for them. `refused` may be NULL. */
 bool lumen_settings_save_with(const char *path, const lumen_settings *settings,
+                              bool *refused,
                               int (*rename_file)(const char *, const char *),
                               int (*sync_file)(int));
 /* The save made as the app closes. Every change is saved as it is made, so
  * this only retries one that failed: with nothing unsaved the file is left as
  * it is, including one that lumen_settings_load() refused. */
 bool lumen_settings_save_on_exit(const char *path, const lumen_settings *settings,
-                                 bool unsaved);
+                                 bool unsaved, bool *refused);
 const char *lumen_quality_label(lumen_quality quality);
