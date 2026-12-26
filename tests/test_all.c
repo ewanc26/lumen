@@ -528,6 +528,8 @@ test_longest_did_and_cursor_are_kept(void)
         snprintf(json, sizeof(json), "{\"streams\":[{\"author\":{\"did\":\"%s\"}}]}",
                  did);
         CHECK(lumen_parse_live_users(json, strlen(json), &streams));
+        /* Without a DID there is no stream, so check the count too. */
+        CHECK(streams.count == (kept ? 1u : 0u));
         CHECK(strlen(streams.items[0].creator_did) == kept);
         snprintf(json, sizeof(json), "{\"actors\":[{\"did\":\"%s\"}]}", did);
         CHECK(lumen_parse_actors(json, strlen(json), &creators));
