@@ -23,8 +23,10 @@ def main():
         gh = root / "gh"
         gh.write_text('#!/bin/sh\nprintf \'%s\\n\' "$FAKE_CONCLUSION"\n')
         gh.chmod(0o755)
+        # Inherited GIT_DIR and the like, as set inside a hook, would point these
+        # commands at the real repository.
         env = dict(
-            os.environ,
+            {k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
             PATH=f"{root}{os.pathsep}{os.environ['PATH']}",
             GIT_CONFIG_GLOBAL=os.devnull,
             GIT_CONFIG_NOSYSTEM="1",
@@ -46,24 +48,27 @@ def main():
         git("tag", "v1.2.3")
         git("tag", "v1.2.4")
 
-        def expect(name, args, conclusion, passes, note):
+        def expect(name, args, conclusion, passes, note, says):
             run = subprocess.run(
                 ["bash", str(SCRIPT), *args], cwd=repo, capture_output=True,
                 text=True, env=dict(env, FAKE_CONCLUSION=conclusion),
             )
             output = run.stdout + run.stderr
-            if (run.returncode == 0) != passes or (NOTE in output) != note:
+            wrong = (run.returncode == 0) != passes or (NOTE in output) != note
+            if wrong or says not in output:
                 failures.append(f"{name}: exit {run.returncode}: {output.strip()}")
 
-        expect("CI checked", ["v1.2.3"], "success", True, False)
-        expect("offline", ["--offline", "v1.2.3"], "", True, True)
-        expect("CI failed", ["v1.2.3"], "failure", False, False)
-        expect("no CHANGELOG section", ["v1.2.4"], "success", False, False)
+        expect("CI checked", ["v1.2.3"], "success", True, False, "passes")
+        expect("offline", ["--offline", "v1.2.3"], "", True, True, "passes")
+        expect("CI failed", ["v1.2.3"], "failure", False, False,
+               "is 'failure', not success")
+        expect("no CHANGELOG section", ["v1.2.4"], "success", False, False,
+               "no section [1.2.4]")
 
     for failure in failures:
         print(f"FAIL release check: {failure}", file=sys.stderr)
     if not failures:
-        print("release check script: 4 cases passed")
+        print("release check script: all cases passed")
     return 1 if failures else 0
 
 
