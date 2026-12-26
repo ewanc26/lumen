@@ -5,6 +5,7 @@
 #include "api/number_limits.h"
 #include "api/parse.h"
 #include "api/range_limits.h"
+#include "app/list_view.h"
 #include "app/refresh.h"
 #include "app/request_match.h"
 #include "api/urls.h"
@@ -2367,6 +2368,21 @@ test_image_limits(void)
     CHECK(h == 180);
 }
 
+static void
+test_video_list_title(void)
+{
+    char title[320];
+    lumen_video_list_title(title, sizeof(title), NULL, false);
+    CHECK_STR(title, "Videos");
+    lumen_video_list_title(title, sizeof(title), "alice.test", false);
+    CHECK_STR(title, "alice.test");
+    lumen_video_list_title(title, sizeof(title), NULL, true);
+    CHECK_STR(title, "Can't load more (X retries)");
+    /* The hint comes first: a long name is what gets clipped. */
+    lumen_video_list_title(title, sizeof(title), "alice.test", true);
+    CHECK_STR(title, "Can't load more (X retries): alice.test");
+}
+
 /* The scheduler reads only the Live and Videos entries, so X on Discover has to
  * mark those. */
 static void
@@ -3017,6 +3033,7 @@ main(void)
    test_image_limits();
    test_refresh_backoff();
    test_refresh_request();
+   test_video_list_title();
    test_request_match();
    test_creator_query_clear();
    test_search_backoff();

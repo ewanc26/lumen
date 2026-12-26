@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Fixed
 
+- When the server's reply leaves a creator's list unable to load more, the title names the creator after the hint, though a long name is clipped.
 - X on Discover now reloads the live streams and videos it shows. It did nothing.
 - A creator's video list now offers "Load more", and X on it reloads that creator's videos. It reloaded the main list instead.
 - A live stream entry without a creator DID is left out. It showed a card that could not be played.

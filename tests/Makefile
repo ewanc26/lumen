@@ -6,6 +6,7 @@ CJSON_DIR := $(ROOT)/external/wolfram/build-wiiu/_deps/cjson-src
 CJSON_SRC := $(CJSON_DIR)/cJSON.c
 
 SOURCES := test_all.c \
+           $(ROOT)/src/app/list_view.c \
            $(ROOT)/src/app/refresh.c \
            $(ROOT)/src/app/request_match.c \
            $(ROOT)/src/api/models.c \
