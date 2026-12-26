@@ -68,6 +68,11 @@ def main():
         (repo / "CHANGELOG.md").write_text("## [1.2.4]\n## [1.2.3]\n")
         expect("uncommitted section", ["v1.2.4"], "success", False, False,
                "no section [1.2.4]")
+        # Nor a later commit's.
+        git("commit", "-qam", "later section")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        expect("later commit's section", ["v1.2.4"], "success", False, False,
+               "no section [1.2.4]")
 
     for failure in failures:
         print(f"FAIL release check: {failure}", file=sys.stderr)
