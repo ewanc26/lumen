@@ -541,13 +541,14 @@ static void
 draw_status(lumen_app *app, lumen_render *render, lumen_surface_id surface)
 {
    const lumen_metrics *m = render->metrics;
-   if (app->message[0]) {
+   const char *text = lumen_settings_status(app->message, app->settings_old);
+   if (text) {
       lumen_ui_rect rect = lumen_layout_status_pill(
           surface == LUMEN_SURFACE_TV, m->width, m->height, app->keyboard_open);
       if (rect.w <= 0 || rect.h <= 0) return;
       SDL_Rect pill = to_sdl_rect(rect);
       draw_panel(render, &pill, (SDL_Color) {14, 22, 54, 232});
-      draw_clipped(render, LUMEN_FONT_CAPTION, app->message, rect.x + 12,
+      draw_clipped(render, LUMEN_FONT_CAPTION, text, rect.x + 12,
                    rect.y + 5, rect.w - 24, LUMEN_CYAN);
    }
 }
@@ -880,12 +881,16 @@ draw_settings(lumen_app *app, lumen_render *render, lumen_surface_id surface)
    const lumen_metrics *m = render->metrics;
    bool tv = surface == LUMEN_SURFACE_TV;
    /* In the title, because the GamePad draws no subtitle. */
-   draw_list_header(render, surface,
-                    app->settings_refused ? "Settings (file not read)"
-                                          : "Settings",
-                    app->settings_refused
-                       ? "Using defaults. A change keeps the old file as .bak"
-                       : "Playback, interface and network");
+   const char *title = "Settings";
+   const char *subtitle = "Playback, interface and network";
+   if (app->settings_old == LUMEN_SETTINGS_OLD_REFUSED) {
+      title = "Settings (file not read)";
+      subtitle = "Using defaults. A change keeps the old file as .bak";
+   } else if (app->settings_old == LUMEN_SETTINGS_OLD_KEEP_FAILED) {
+      title = "Settings (not saved)";
+      subtitle = "The old file could not be kept";
+   }
+   draw_list_header(render, surface, title, subtitle);
 
    int count = item_count(app);
    int top = list_top(app, tv);
