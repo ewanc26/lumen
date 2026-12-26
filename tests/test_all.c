@@ -1395,7 +1395,7 @@ test_settings_keep(void)
    char dir[] = "/tmp/lumen-keep-XXXXXX";
    char path[64], tmp[80], bak[80], bak2[80], name[80];
    lumen_settings s, loaded;
-   bool refused;
+   lumen_settings_old old;
 
    if (!mkdtemp(dir)) {
       CHECK(false);
@@ -1418,13 +1418,13 @@ test_settings_keep(void)
       CHECK(!lumen_settings_load(path, &s));
       CHECK(s.volume == 80);
       CHECK_STR(s.api_base, "https://stream.place");
-      refused = true;
+      old = LUMEN_SETTINGS_OLD_REFUSED;
       s.volume = 60;
-      CHECK(lumen_settings_save_keeping(path, &s, &refused));
-      CHECK(!refused);
+      CHECK(lumen_settings_save_keeping(path, &s, &old));
+      CHECK(old == LUMEN_SETTINGS_OLD_NONE);
       CHECK(text_is(bak, bad[i]));
       CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 60);
-      CHECK(lumen_settings_save_keeping(path, &s, &refused));
+      CHECK(lumen_settings_save_keeping(path, &s, &old));
       CHECK(access(bak2, F_OK) != 0);
       remove(bak);
    }
@@ -1433,8 +1433,8 @@ test_settings_keep(void)
    put_text(path, junk);
    CHECK(chmod(path, 0) == 0);
    if (access(path, R_OK) != 0) { /* root can read it anyway */
-      refused = true;
-      CHECK(lumen_settings_save_keeping(path, &s, &refused));
+      old = LUMEN_SETTINGS_OLD_REFUSED;
+      CHECK(lumen_settings_save_keeping(path, &s, &old));
       chmod(bak, 0600);
       CHECK(text_is(bak, junk));
       remove(bak);
@@ -1444,8 +1444,8 @@ test_settings_keep(void)
    /* An earlier copy is never written over. */
    put_text(path, junk);
    put_text(bak, "earlier\n");
-   refused = true;
-   CHECK(lumen_settings_save_keeping(path, &s, &refused));
+   old = LUMEN_SETTINGS_OLD_REFUSED;
+   CHECK(lumen_settings_save_keeping(path, &s, &old));
    CHECK(text_is(bak, "earlier\n"));
    CHECK(text_is(bak2, junk));
 
@@ -1455,9 +1455,10 @@ test_settings_keep(void)
       put_text(name, "earlier\n");
    }
    put_text(path, junk);
-   refused = true;
-   CHECK(!lumen_settings_save_keeping(path, &s, &refused));
-   CHECK(refused && text_is(path, junk) && access(tmp, F_OK) != 0);
+   old = LUMEN_SETTINGS_OLD_REFUSED;
+   CHECK(!lumen_settings_save_keeping(path, &s, &old));
+   CHECK(old == LUMEN_SETTINGS_OLD_KEEP_FAILED);
+   CHECK(text_is(path, junk) && access(tmp, F_OK) != 0);
    for (int i = 2; i <= 9; i++) {
       snprintf(name, sizeof(name), "%s.bak%d", path, i);
       remove(name);
@@ -1465,12 +1466,16 @@ test_settings_keep(void)
    remove(bak);
 
    /* The same if the card will not set it aside. */
-   CHECK(!lumen_settings_save_with(path, &s, &refused, failing_rename, fsync));
-   CHECK(refused && text_is(path, junk));
+   CHECK(!lumen_settings_save_with(path, &s, &old, failing_rename, fsync));
+   CHECK(old == LUMEN_SETTINGS_OLD_KEEP_FAILED && text_is(path, junk));
+
+   /* A later failure that never reaches the copy is not blamed on it. */
+   CHECK(!lumen_settings_save_with(path, &s, &old, sd_rename, failing_sync));
+   CHECK(old == LUMEN_SETTINGS_OLD_REFUSED && text_is(path, junk));
 
    /* Set aside, but the new file not moved into place: both survive. */
    s.volume = 70;
-   CHECK(!lumen_settings_save_with(path, &s, &refused, only_aside_rename,
+   CHECK(!lumen_settings_save_with(path, &s, &old, only_aside_rename,
                                    fsync));
    CHECK(text_is(bak, junk));
    CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 70);
@@ -1480,26 +1485,56 @@ test_settings_keep(void)
    remove(path);
    put_text(tmp, bad[1]);
    CHECK(!lumen_settings_load(path, &s));
-   refused = true;
-   CHECK(lumen_settings_save_keeping(path, &s, &refused));
-   CHECK(text_is(bak, bad[1]) && !refused);
+   old = LUMEN_SETTINGS_OLD_REFUSED;
+   CHECK(lumen_settings_save_keeping(path, &s, &old));
+   CHECK(text_is(bak, bad[1]) && old == LUMEN_SETTINGS_OLD_NONE);
    remove(bak);
 
    /* So does the retry made on exit. */
    put_text(path, junk);
-   refused = true;
-   CHECK(lumen_settings_save_on_exit(path, &s, true, &refused));
+   old = LUMEN_SETTINGS_OLD_REFUSED;
+   CHECK(lumen_settings_save_on_exit(path, &s, true, &old));
    CHECK(text_is(bak, junk));
    remove(bak);
 
    /* Nothing to keep: a first start. */
    remove(path);
-   refused = true;
-   CHECK(lumen_settings_save_keeping(path, &s, &refused));
-   CHECK(!refused && access(bak, F_OK) != 0);
+   old = LUMEN_SETTINGS_OLD_REFUSED;
+   CHECK(lumen_settings_save_keeping(path, &s, &old));
+   CHECK(old == LUMEN_SETTINGS_OLD_NONE && access(bak, F_OK) != 0);
 
    remove(path);
    rmdir(dir);
+}
+
+/* The warning for a refused file, and what a save says about it. */
+static void
+test_settings_status(void)
+{
+   const lumen_settings_old none = LUMEN_SETTINGS_OLD_NONE;
+   const lumen_settings_old refused = LUMEN_SETTINGS_OLD_REFUSED;
+   const lumen_settings_old failed = LUMEN_SETTINGS_OLD_KEEP_FAILED;
+
+   /* Another message shows for its time, then the warning is back. */
+   const char *other = "Live streams unavailable";
+   CHECK(lumen_settings_status(other, refused) == other);
+   CHECK(lumen_settings_status("", refused) != NULL);
+   CHECK(lumen_settings_status("", failed) != NULL);
+   CHECK(lumen_settings_status("", none) == NULL);
+   if (lumen_settings_status("", refused) && lumen_settings_status("", failed)) {
+      CHECK(strcmp(lumen_settings_status("", refused),
+                   lumen_settings_status("", failed)) != 0);
+   }
+
+   /* A change made before the warning was read still says what happened. */
+   const char *kept = lumen_settings_save_note(refused, none, true);
+   CHECK(kept && strstr(kept, ".bak"));
+   const char *kept_only = lumen_settings_save_note(refused, none, false);
+   CHECK(kept_only && strstr(kept_only, ".bak") && strstr(kept_only, "ot saved"));
+   const char *not_kept = lumen_settings_save_note(refused, failed, false);
+   CHECK(not_kept && strstr(not_kept, "not kept"));
+   CHECK(lumen_settings_save_note(none, none, true) == NULL);
+   CHECK(lumen_settings_save_note(none, none, false) != NULL);
 }
 
 static void
@@ -3503,6 +3538,7 @@ main(void)
    test_settings_replace();
    test_settings_exit();
    test_settings_keep();
+   test_settings_status();
    test_video_paging();
    test_video_refresh_merge();
    test_image_limits();

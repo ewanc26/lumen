@@ -67,8 +67,7 @@ struct lumen_app {
    lumen_api *api;
    char settings_path[320];
    bool settings_unsaved; /* the last save failed */
-   bool settings_refused; /* the file was not read and has not been kept */
-   bool warn_settings;    /* still to say so on screen */
+   lumen_settings_old settings_old; /* a refused file not yet kept */
    lumen_image_cache *tv_images;
    lumen_image_cache *drc_images;
    struct lumen_loader *loader;

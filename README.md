@@ -67,7 +67,7 @@ No release has been published yet. When one is, its `.wuhb` will be attached to 
 
 ## Settings
 
-Settings are kept in `sd:/wiiu/apps/lumen/lumen-settings.conf`, written when you change one. If lumen cannot use the file (damaged, unreadable, cut off or from a newer version) it says so on screen and runs on the defaults. The first change you then make keeps the old file as `lumen-settings.conf.bak` (`.bak2` and so on up to `.bak9`; with all of them taken, the change is not saved). A hand-written file needs a `version=1` line and an `api_base` line ending in a newline.
+Settings are kept in `sd:/wiiu/apps/lumen/lumen-settings.conf`, written when you change one. If lumen cannot use the file (damaged, unreadable, cut off or from a newer version) it runs on the defaults and says so on screen until the file is replaced. The first change you then make keeps the old file as `lumen-settings.conf.bak` (`.bak2` and so on up to `.bak9`; with all of them taken, the change is not saved). A hand-written file needs a `version=1` line and an `api_base` line ending in a newline.
 
 ## Logs and debugging
 

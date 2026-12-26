@@ -298,7 +298,7 @@ lumen_settings_load(const char *path, lumen_settings *s)
 
 bool
 lumen_settings_save_with(const char *path, const lumen_settings *s,
-                         bool *refused,
+                         lumen_settings_old *old,
                          int (*rename_file)(const char *, const char *),
                          int (*sync_file)(int))
 {
@@ -313,9 +313,9 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
    /* With no settings file, a complete temporary one is the only copy. Move it
     * into place before writing over it, or leave it alone. */
    errno = 0;
-   FILE *old = fopen(path, "r");
-   if (old) {
-      fclose(old);
+   FILE *current = fopen(path, "r");
+   if (current) {
+      fclose(current);
    } else {
       lumen_settings only;
       if (errno == ENOENT && read_temporary(tmp, &only) &&
@@ -324,9 +324,15 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
       }
    }
 
+   /* Each save tries the copy afresh. */
+   if (old && *old == LUMEN_SETTINGS_OLD_KEEP_FAILED) {
+      *old = LUMEN_SETTINGS_OLD_REFUSED;
+   }
+
    /* A refused temporary file with no settings file is all there is. */
-   if (refused && *refused && absent(path) && !absent(tmp) &&
+   if (old && *old != LUMEN_SETTINGS_OLD_NONE && absent(path) && !absent(tmp) &&
        !set_aside(tmp, path, rename_file)) {
+      *old = LUMEN_SETTINGS_OLD_KEEP_FAILED;
       return false;
    }
 
@@ -360,13 +366,14 @@ lumen_settings_save_with(const char *path, const lumen_settings *s,
       return false;
    }
    /* Only now that the new file is written is the refused one moved. */
-   if (refused && *refused && !absent(path) &&
+   if (old && *old != LUMEN_SETTINGS_OLD_NONE && !absent(path) &&
        !set_aside(path, path, rename_file)) {
+      *old = LUMEN_SETTINGS_OLD_KEEP_FAILED;
       remove(tmp);
       return false;
    }
-   if (refused) {
-      *refused = false;
+   if (old) {
+      *old = LUMEN_SETTINGS_OLD_NONE;
    }
    if (rename_file(tmp, path) == 0) {
       return true;
@@ -385,14 +392,46 @@ lumen_settings_save(const char *path, const lumen_settings *s)
 
 bool
 lumen_settings_save_keeping(const char *path, const lumen_settings *s,
-                            bool *refused)
+                            lumen_settings_old *old)
 {
-   return lumen_settings_save_with(path, s, refused, rename, fsync);
+   return lumen_settings_save_with(path, s, old, rename, fsync);
 }
 
 bool
 lumen_settings_save_on_exit(const char *path, const lumen_settings *s,
-                            bool unsaved, bool *refused)
+                            bool unsaved, lumen_settings_old *old)
 {
-   return !unsaved || lumen_settings_save_keeping(path, s, refused);
+   return !unsaved || lumen_settings_save_keeping(path, s, old);
+}
+
+const char *
+lumen_settings_status(const char *message, lumen_settings_old old)
+{
+   if (message && message[0]) {
+      return message;
+   }
+   switch (old) {
+      case LUMEN_SETTINGS_OLD_REFUSED:
+         return "Settings not read. A change keeps a .bak copy";
+      case LUMEN_SETTINGS_OLD_KEEP_FAILED:
+         return "Settings not saved: can't keep the old file";
+      default:
+         return NULL;
+   }
+}
+
+const char *
+lumen_settings_save_note(lumen_settings_old before, lumen_settings_old after,
+                         bool saved)
+{
+   if (before != LUMEN_SETTINGS_OLD_NONE && after == LUMEN_SETTINGS_OLD_NONE) {
+      return saved ? "Old settings file kept as a .bak copy"
+                   : "Not saved. Old settings file kept as a .bak copy";
+   }
+   if (saved) {
+      return NULL;
+   }
+   return after == LUMEN_SETTINGS_OLD_KEEP_FAILED
+             ? "Not saved: old settings file not kept"
+             : "Could not save settings";
 }

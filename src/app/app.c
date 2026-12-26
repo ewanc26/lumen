@@ -484,8 +484,7 @@ lumen_app_create(lumen_render *tv, lumen_render *drc, lumen_api *api,
 
    if (!lumen_settings_load(app->settings_path, &app->settings)) {
       LUMEN_LOGW("settings file was damaged, unknown or unreadable; using defaults");
-      app->settings_refused = true;
-      app->warn_settings = true;
+      app->settings_old = LUMEN_SETTINGS_OLD_REFUSED;
    }
 
    app->loader = calloc(1, sizeof(*app->loader));
@@ -527,7 +526,7 @@ lumen_app_destroy(lumen_app *app)
    if (app->drc_images) lumen_image_cache_destroy(app->drc_images);
    if (!lumen_settings_save_on_exit(app->settings_path, &app->settings,
                                     app->settings_unsaved,
-                                    &app->settings_refused)) {
+                                    &app->settings_old)) {
       LUMEN_LOGW("could not save settings on exit");
    }
    free(app);
@@ -571,10 +570,17 @@ void
 lumen_app_save_settings(lumen_app *app)
 {
    if (!app) return;
+   lumen_settings_old before = app->settings_old;
    app->settings_unsaved = !lumen_settings_save_keeping(
-      app->settings_path, &app->settings, &app->settings_refused);
-   if (app->settings_unsaved) {
-      lumen_app_message(app, "Could not save settings");
+      app->settings_path, &app->settings, &app->settings_old);
+   if (app->settings_old == LUMEN_SETTINGS_OLD_KEEP_FAILED) {
+      LUMEN_LOGW("could not keep a copy of the refused settings file; "
+                 "settings not saved");
+   }
+   const char *note = lumen_settings_save_note(before, app->settings_old,
+                                               !app->settings_unsaved);
+   if (note) {
+      lumen_app_message(app, note);
    }
 }
 
@@ -737,14 +743,6 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
    }
 
    consume_loader(app);
-
-   /* Said once no other message is showing, or start-up would replace it. */
-   if (app->warn_settings && !app->message[0] && app->tab != LUMEN_TAB_PLAYER) {
-      app->warn_settings = false;
-      if (app->settings_refused) {
-         lumen_app_message(app, "Settings not read. A change keeps a .bak copy");
-      }
-   }
 
    if (app->tab == LUMEN_TAB_PLAYER && app->player) {
       lumen_player_update(app->player, now);
