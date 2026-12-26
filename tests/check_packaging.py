@@ -115,6 +115,7 @@ with tempfile.TemporaryDirectory() as scratch:
     check("leaving no entropy seed", not seed.exists())
     check("and nothing else beside it", not list(seed.parent.iterdir()))
     check("or under build/", not (top / "build/entropy.bin.tmp").exists())
+    check("and no package without a seed", not packaged.exists())
     # Nor is a short write that still exits 0 a seed.
     write(top / "stub/openssl", "#!/bin/sh\nprintf abc\n")
     env["PATH"] = f"{top}/stub{os.pathsep}{path}"
@@ -126,5 +127,27 @@ with tempfile.TemporaryDirectory() as scratch:
     seed.unlink(missing_ok=True)
     check("the next bundle creates a 64-byte seed",
           bundle().returncode == 0 and seed.exists() and len(seed.read_bytes()) == 64)
+
+    # A seed an earlier run left short is refused, not replaced or packaged.
+    for label, content in (("an empty", b""), ("a 63-byte", b"x" * 63)):
+        seed.write_bytes(content)
+        result = bundle()
+        check(f"bundle refuses {label} seed", result.returncode != 0)
+        check("  saying to delete it", "entropy.bin" in result.stderr
+              and "Delete it" in result.stderr)
+        check("  leaving it as it was", seed.read_bytes() == content)
+        check("  and no package in dist/", not packaged.exists())
+    seed.unlink(missing_ok=True)
+    seed.mkdir()
+    result = bundle()
+    check("bundle refuses a directory as the seed", result.returncode != 0)
+    check("  putting nothing in it", not list(seed.iterdir()))
+    check("  and no package in dist/", not packaged.exists())
+    seed.rmdir()
+    # The app reads the first 64 bytes, so a longer seed still works.
+    seed.write_bytes(b"y" * 100)
+    check("a longer seed is kept",
+          bundle().returncode == 0 and seed.read_bytes() == b"y" * 100
+          and packaged.exists())
 
 raise SystemExit(1 if failures else 0)

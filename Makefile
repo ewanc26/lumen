@@ -204,7 +204,15 @@ bundle: stash-bundle all
 		exit 1; \
 	}
 	@mkdir -p dist/wiiu/apps/$(TARGET)
-	@cp $(OUTPUT).wuhb dist/wiiu/apps/
+	@# The seed comes first, so dist/ never holds a package without a usable one.
+	@# The app reads its first 64 bytes; a shorter file from an earlier run is
+	@# refused rather than replaced, so nothing of the user's is overwritten.
+	@seed="dist/wiiu/apps/$(TARGET)/entropy.bin"; \
+	if [ -e "$$seed" ] && ! { [ -f "$$seed" ] && [ "$$(wc -c < "$$seed")" -ge 64 ]; }; then \
+		echo "bundle ... REFUSED: $$seed is not a usable entropy seed (needs 64 bytes)." >&2; \
+		echo "bundle ... Delete it, then run make bundle again." >&2; \
+		exit 1; \
+	fi
 	@# Written under $(BUILD) and moved into place, so a failed or short openssl
 	@# leaves no short seed in dist/ for later runs to keep.
 	@if [ ! -f "dist/wiiu/apps/$(TARGET)/entropy.bin" ]; then \
@@ -216,6 +224,7 @@ bundle: stash-bundle all
 		mv $(BUILD)/entropy.bin.tmp "dist/wiiu/apps/$(TARGET)/entropy.bin" && \
 		echo bundle ... created a per-installation entropy seed; \
 	fi
+	@cp $(OUTPUT).wuhb dist/wiiu/apps/
 	@echo bundle ... dist/wiiu/apps/$(TARGET).wuhb
 
 else
