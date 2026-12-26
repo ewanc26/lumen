@@ -292,6 +292,7 @@ consume_loader(lumen_app *app)
    lumen_cpu_thread_join(loader->thread);
    loader->thread = NULL;
    app->loading = false;
+   app->loading_more = false;
 
    char text[128];
    status_text(status, text, sizeof(text));
@@ -436,7 +437,7 @@ consume_loader(lumen_app *app)
                    lumen_video_list_paging_failed(&app->creator_videos)) {
                   report_paging_failure(app);
                }
-            } else {
+            } else if (app->showing_creator_videos) {
                lumen_app_message(app, "Creator videos unavailable");
             }
          }
@@ -451,7 +452,7 @@ consume_loader(lumen_app *app)
                if (app->showing_creator_videos) {
                   report_more(app, &app->creator_videos, appended);
                }
-            } else {
+            } else if (app->showing_creator_videos) {
                lumen_app_message(app, "More videos unavailable");
             }
          }
@@ -681,6 +682,7 @@ lumen_app_load_more_videos(lumen_app *app)
                                app->selected_creator_did, app->creator_videos.cursor)
            : loader_start(app, LOAD_VIDEOS_MORE, app->videos.cursor);
    if (started) {
+      app->loading_more = true;
       lumen_app_message(app, "Loading more videos…");
    }
 }
@@ -736,7 +738,11 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
       app->creator_reload = false;
    } else if (!app->loading && app->creator_reload &&
               app->tab == LUMEN_TAB_VIDEOS) {
-      loader_start(app, LOAD_CREATOR_VIDEOS_RELOAD, app->selected_creator_did);
+      app->creator_reload = false; /* once: a failed start is not repeated */
+      if (!loader_start(app, LOAD_CREATOR_VIDEOS_RELOAD,
+                        app->selected_creator_did)) {
+         lumen_app_message(app, "Creator videos unavailable");
+      }
    }
 
    if (!app->loading) {
@@ -745,7 +751,9 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
           lumen_refresh_due(app->tab_ready[LUMEN_TAB_LIVE],
                             app->tab_fetched_at[LUMEN_TAB_LIVE], now, REFRESH_MS,
                             RETRY_MS);
+      /* Not under a creator list: it would hold the loader "Load more" needs. */
       bool videos_due =
+          !app->showing_creator_videos &&
           (app->tab == LUMEN_TAB_VIDEOS || app->tab == LUMEN_TAB_DISCOVER) &&
           lumen_refresh_due(app->tab_ready[LUMEN_TAB_VIDEOS],
                             app->tab_fetched_at[LUMEN_TAB_VIDEOS], now, REFRESH_MS,
@@ -755,7 +763,8 @@ lumen_app_update(lumen_app *app, const lumen_input *input, uint32_t now)
       if (live_due) {
          loader_start(app, LOAD_LIVE, NULL);
       } else if (videos_due ||
-                 (app->videos_reload && app->tab == LUMEN_TAB_VIDEOS)) {
+                 (app->videos_reload && !app->showing_creator_videos &&
+                  app->tab == LUMEN_TAB_VIDEOS)) {
          bool full = app->videos_reload || !app->videos_paged;
          if (loader_start(app, full ? LOAD_VIDEOS : LOAD_VIDEOS_REFRESH, NULL) &&
              full) {

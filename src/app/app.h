@@ -68,6 +68,7 @@ struct lumen_app {
    bool videos_paged;
    bool videos_reload; /* X asked for a full reload; survives a load in flight */
    bool creator_reload; /* the same for the creator list on screen */
+   bool loading_more;   /* the request in flight is for a later page */
 
    /* Private: owned by app.c and the loader thread. */
    lumen_render *tv;

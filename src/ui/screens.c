@@ -717,7 +717,8 @@ draw_browse(lumen_app *app, lumen_render *render, lumen_surface_id surface,
          /* Pagination row: the D-pad and touch both reach it via item_count. */
          SDL_Rect pager = base;
          draw_panel(render, &pager, LUMEN_PANEL);
-         const char *label = app->loading ? "Loading more videos…" : "Load more videos";
+         const char *label =
+             app->loading_more ? "Loading more videos…" : "Load more videos";
          int lw = 0;
          lumen_measure_text(render, LUMEN_FONT_BODY, label, &lw, NULL);
          lumen_draw_text(render, LUMEN_FONT_BODY, label, pager.x + (pager.w - lw) / 2,
@@ -976,9 +977,9 @@ lumen_screens_draw(lumen_app *app, lumen_render *render, lumen_surface_id surfac
          bool stuck =
              lumen_video_list_paging_failed(lumen_app_shown_videos(app));
          draw_browse(app, render, surface,
-                     app->showing_creator_videos ? app->selected_creator_handle
-                     : stuck                     ? "Can't load more (X retries)"
-                                                 : "Videos",
+                     stuck                         ? "Can't load more (X retries)"
+                     : app->showing_creator_videos ? app->selected_creator_handle
+                                                   : "Videos",
                      stuck ? "The server's reply was invalid. Press X to retry."
                            : "Recent recordings");
          break;
