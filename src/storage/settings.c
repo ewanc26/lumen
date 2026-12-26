@@ -1,3 +1,6 @@
+/* fileno() and fsync() under -std=c11. */
+#define _POSIX_C_SOURCE 200809L
+
 #include "storage/settings.h"
 #include "api/urls.h"
 
@@ -6,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #define FORMAT_VERSION 1
 #define LUMEN_SETTINGS_LINE_MAX 320
@@ -96,24 +100,17 @@ lumen_quality_label(lumen_quality quality)
 }
 
 /* A damaged file is refused whole. New keys may be absent; older files remain
- * loadable and take the default for the missing key. */
-bool
-lumen_settings_load(const char *path, lumen_settings *s)
+ * loadable and take the default for the missing key. `complete` is set when
+ * the last line the writer emits, api_base, is there with its newline. Closes
+ * `f`. */
+static bool
+read_settings(FILE *f, lumen_settings *s, bool *complete)
 {
    char line[LUMEN_SETTINGS_LINE_MAX];
    int seen_version = -1;
    bool ok = true;
 
-   if (!path || !s) {
-      return false;
-   }
-   lumen_settings_defaults(s);
-
-   FILE *f = fopen(path, "r");
-   if (!f) {
-      return true; /* first boot */
-   }
-
+   *complete = false;
    while (fgets(line, sizeof(line), f)) {
       char *nl = strchr(line, '\n');
       if (nl) {
@@ -183,6 +180,7 @@ lumen_settings_load(const char *path, lumen_settings *s)
             break;
          }
          snprintf(s->api_base, sizeof(s->api_base), "%s", val);
+         *complete = nl != NULL;
       }
       /* Unknown keys are ignored so future settings load in older builds. */
    }
@@ -195,8 +193,58 @@ lumen_settings_load(const char *path, lumen_settings *s)
    return true;
 }
 
+/* A temporary file that was written in full. */
+static bool
+read_temporary(const char *tmp, lumen_settings *s)
+{
+   FILE *f = fopen(tmp, "r");
+   if (!f) {
+      return false;
+   }
+   lumen_settings_defaults(s);
+   bool complete = false;
+   return read_settings(f, s, &complete) && complete;
+}
+
+/* A save that removed the old file but could not move the new one into place
+ * leaves only the temporary file. */
+static void
+recover_settings(const char *path, lumen_settings *s)
+{
+   char tmp[LUMEN_SETTINGS_LINE_MAX];
+   int len = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+   lumen_settings found;
+   if (len < 0 || (size_t) len >= sizeof(tmp) || !read_temporary(tmp, &found)) {
+      return;
+   }
+   *s = found;
+   (void) rename(tmp, path);
+}
+
 bool
-lumen_settings_save(const char *path, const lumen_settings *s)
+lumen_settings_load(const char *path, lumen_settings *s)
+{
+   if (!path || !s) {
+      return false;
+   }
+   lumen_settings_defaults(s);
+
+   errno = 0;
+   FILE *f = fopen(path, "r");
+   if (!f) {
+      if (errno == ENOENT) {
+         recover_settings(path, s);
+      }
+      return true; /* first boot */
+   }
+   bool complete = false;
+   return read_settings(f, s, &complete);
+}
+
+bool
+lumen_settings_save_with(const char *path, const lumen_settings *s,
+                         int (*rename_file)(const char *, const char *),
+                         int (*sync_file)(int))
 {
    char tmp[LUMEN_SETTINGS_LINE_MAX];
    if (!path || !lumen_settings_valid(s)) {
@@ -204,6 +252,20 @@ lumen_settings_save(const char *path, const lumen_settings *s)
    }
    if (snprintf(tmp, sizeof(tmp), "%s.tmp", path) < 0 || strlen(tmp) >= sizeof(tmp)) {
       return false;
+   }
+
+   /* With no settings file, a complete temporary one is the only copy. Move it
+    * into place before writing over it, or leave it alone. */
+   errno = 0;
+   FILE *old = fopen(path, "r");
+   if (old) {
+      fclose(old);
+   } else {
+      lumen_settings only;
+      if (errno == ENOENT && read_temporary(tmp, &only) &&
+          rename_file(tmp, path) != 0) {
+         return false;
+      }
    }
 
    FILE *f = fopen(tmp, "w");
@@ -222,7 +284,12 @@ lumen_settings_save(const char *path, const lumen_settings *s)
                    FORMAT_VERSION, (int) s->quality, s->volume, s->text_scale,
                    s->timeout_ms, s->load_thumbnails ? 1 : 0,
                    s->off_tv_playback ? 1 : 0, s->api_base);
-   bool ok = n > 0;
+   bool ok = n > 0 && fflush(f) == 0;
+   if (ok && sync_file(fileno(f)) != 0) {
+      /* A card that cannot flush at all is tolerated. A failed flush is a
+       * failed save. */
+      ok = errno == ENOSYS || errno == EINVAL || errno == ENOTSUP;
+   }
    if (fclose(f) != 0) {
       ok = false;
    }
@@ -230,9 +297,17 @@ lumen_settings_save(const char *path, const lumen_settings *s)
       remove(tmp);
       return false;
    }
-   if (rename(tmp, path) != 0) {
-      remove(tmp);
-      return false;
+   if (rename_file(tmp, path) == 0) {
+      return true;
    }
-   return true;
+   /* The SD card may refuse to rename over an existing file. From here `tmp`
+    * may be the only copy, so it stays if this fails too. */
+   remove(path);
+   return rename_file(tmp, path) == 0;
+}
+
+bool
+lumen_settings_save(const char *path, const lumen_settings *s)
+{
+   return lumen_settings_save_with(path, s, rename, fsync);
 }

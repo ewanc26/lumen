@@ -1222,6 +1222,93 @@ test_media_playlist(void)
 }
 
 static void
+put_text(const char *path, const char *text)
+{
+   FILE *f = fopen(path, "w");
+   if (f) {
+      fputs(text, f);
+      fclose(f);
+   }
+}
+
+/* Saving on a card whose rename will not replace a file. */
+static void
+test_settings_replace(void)
+{
+   char dir[] = "/tmp/lumen-replace-XXXXXX";
+   char path[64], tmp[80];
+   lumen_settings s, loaded;
+
+   if (!mkdtemp(dir)) {
+      CHECK(false);
+      return;
+   }
+   snprintf(path, sizeof(path), "%s/settings.conf", dir);
+   snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+   lumen_settings_defaults(&s);
+
+   /* A second save replaces the first. */
+   s.volume = 10;
+   CHECK(lumen_settings_save_with(path, &s, sd_rename, fsync));
+   s.volume = 20;
+   CHECK(lumen_settings_save_with(path, &s, sd_rename, fsync));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 20);
+   CHECK(access(tmp, F_OK) != 0);
+
+   /* A failed flush is a failed save, and the old file stays. */
+   s.volume = 30;
+   CHECK(!lumen_settings_save_with(path, &s, sd_rename, failing_sync));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 20);
+   CHECK(access(tmp, F_OK) != 0);
+   CHECK(lumen_settings_save_with(path, &s, sd_rename, unsupported_sync));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 30);
+
+   /* If the new file cannot be moved into place after the old one has gone,
+    * the next load recovers it. */
+   s.volume = 40;
+   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   CHECK(access(path, F_OK) != 0);
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
+   CHECK(access(path, F_OK) == 0 && access(tmp, F_OK) != 0);
+
+   /* A later save must not destroy that only copy, whether or not it can be
+    * moved back into place. */
+   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   s.volume = 45;
+   CHECK(!lumen_settings_save_with(path, &s, failing_rename, failing_sync));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
+   s.volume = 40;
+   CHECK(!lumen_settings_save_with(path, &s, failing_rename, fsync));
+   s.volume = 45;
+   CHECK(!lumen_settings_save_with(path, &s, sd_rename, failing_sync));
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
+
+   /* A file that is there wins over a left-over temporary one. */
+   put_text(tmp, "version=1\nvolume=50\napi_base=https://stream.place\n");
+   CHECK(lumen_settings_load(path, &loaded) && loaded.volume == 40);
+
+   /* A cut temporary file is not recovered, even where what is left of it
+    * would parse. */
+   const char *cut[] = {
+      "version=1\nvolume=8",
+      "version=1\nvolume=50\n",
+      "version=1\nvolume=50\napi_base=https://stream.pl",
+      "",
+   };
+   remove(path);
+   for (size_t i = 0; i < sizeof(cut) / sizeof(cut[0]); i++) {
+      put_text(tmp, cut[i]);
+      CHECK(lumen_settings_load(path, &loaded));
+      CHECK(loaded.volume == 80);
+      CHECK_STR(loaded.api_base, "https://stream.place");
+      CHECK(access(path, F_OK) != 0);
+   }
+
+   remove(tmp);
+   rmdir(dir);
+}
+
+static void
 test_settings(void)
 {
    bool value = true;
@@ -3219,6 +3306,7 @@ main(void)
    test_live_retry_policy();
    test_nv12_conversion();
    test_settings();
+   test_settings_replace();
    test_video_paging();
    test_video_refresh_merge();
    test_image_limits();
