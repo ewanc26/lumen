@@ -102,4 +102,19 @@ with tempfile.TemporaryDirectory() as scratch:
     check("and the entropy seed untouched",
           seed_bytes is not None and seed.read_bytes() == seed_bytes)
 
+    # An openssl that writes a few bytes and then fails must leave no seed, or
+    # later runs would keep it.
+    seed.unlink()
+    write(top / "stub/openssl", "#!/bin/sh\nprintf abc\nexit 1\n")
+    (top / "stub/openssl").chmod(0o755)
+    path = env["PATH"]
+    env["PATH"] = f"{top}/stub{os.pathsep}{path}"
+    result = bundle()
+    env["PATH"] = path
+    check("a failed openssl rand is an error", result.returncode != 0)
+    check("leaving no entropy seed", not seed.exists())
+    check("and nothing else beside it", not list(seed.parent.iterdir()))
+    check("the next bundle creates a 64-byte seed",
+          bundle().returncode == 0 and seed.exists() and len(seed.read_bytes()) == 64)
+
 raise SystemExit(1 if failures else 0)

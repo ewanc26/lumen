@@ -205,8 +205,13 @@ bundle: stash-bundle all
 	}
 	@mkdir -p dist/wiiu/apps/$(TARGET)
 	@cp $(OUTPUT).wuhb dist/wiiu/apps/
+	@# Written under $(BUILD) and moved into place, so a failed openssl leaves no
+	@# short seed in dist/ for later runs to keep.
 	@if [ ! -f "dist/wiiu/apps/$(TARGET)/entropy.bin" ]; then \
-		openssl rand 64 > "dist/wiiu/apps/$(TARGET)/entropy.bin" && \
+		mkdir -p $(BUILD) && \
+		{ openssl rand 64 > $(BUILD)/entropy.bin.tmp || \
+			{ rm -f $(BUILD)/entropy.bin.tmp; exit 1; }; } && \
+		mv $(BUILD)/entropy.bin.tmp "dist/wiiu/apps/$(TARGET)/entropy.bin" && \
 		echo bundle ... created a per-installation entropy seed; \
 	fi
 	@echo bundle ... dist/wiiu/apps/$(TARGET).wuhb
