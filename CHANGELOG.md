@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Fixed
 
+- A live stream entry without a creator DID is left out. It showed a card that could not be played.
 - One malformed entry in a list of videos, live streams or creators no longer hides the entries after it.
 - An empty page of videos that carries a new cursor no longer ends the list with "No more videos"; "Load more" stays available.
 - A creator or video whose DID is over 159 bytes can be opened, up to the 261 bytes a supported DID can reach. Paging no longer stops at a long page cursor.
