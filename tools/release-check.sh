@@ -7,7 +7,7 @@
 # A tag passes only when all of these hold:
 #   1. It is vX.Y.Z (with an optional -prerelease suffix).
 #   2. Its commit is reachable from origin/main.
-#   3. CHANGELOG.md has a section for X.Y.Z.
+#   3. CHANGELOG.md at that commit has a section for X.Y.Z.
 #   4. The "host tests + Wii U cross-build" check on that commit succeeded.
 # --offline skips rule 4 and exists for local testing. The release workflow
 # never passes it.
