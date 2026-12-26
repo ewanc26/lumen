@@ -29,6 +29,7 @@ SOURCES := test_all.c \
            $(ROOT)/src/storage/settings.c \
            $(ROOT)/src/util/log_limits.c \
            $(ROOT)/src/util/rng_stream.c \
+           $(ROOT)/src/util/seed_store.c \
            $(ROOT)/src/util/redact.c \
            $(ROOT)/src/ui/duration.c \
            $(ROOT)/src/ui/layout.c \

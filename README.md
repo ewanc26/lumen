@@ -61,6 +61,8 @@ Exact versions and dependency policy are in [`docs/DEPENDENCIES.md`](docs/DEPEND
 
 Copy `lumen.wuhb` to `sd:/wiiu/apps/lumen.wuhb`, or use the `dist/` layout from `make bundle`. Launch it from the Wii U HOME Menu with Aroma. On first launch, make sure `sd:/wiiu/apps/lumen/entropy.bin` exists; `make bundle` creates one only when absent and preserves an existing seed. It refuses one that is under 64 bytes or is not a readable file, and packages nothing; delete a short seed and run it again.
 
+`entropy.bin` only starts a new install. The app then keeps its own seed in `sd:/wiiu/apps/lumen/entropy.state`, which `make bundle` never creates, so copying `dist/` onto the card again does not replace it. It refuses to start if that file is too short or unreadable (or, with no such file, its `.tmp` is), or the next seed cannot be saved. For a save failure, check that the card is not locked or full, and leave the seed files where they are. To replace a damaged seed, delete `entropy.state`, `entropy.state.tmp` and `entropy.bin` on the card and `dist/wiiu/apps/lumen/entropy.bin`, then run `make bundle` and copy `dist/` again. Keep `dist/` private, and do not copy either seed file to another console.
+
 No release has been published yet. When one is, its `.wuhb` will be attached to the GitHub release.
 
 ## Logs and debugging

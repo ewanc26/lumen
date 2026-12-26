@@ -1,17 +1,28 @@
+/* fsync() under -std=c11. */
+#define _POSIX_C_SOURCE 200809L
+
 #include "util/rng.h"
 #include "util/log.h"
 #include "util/paths.h"
 #include "util/rng_stream.h"
+#include "util/seed_store.h"
 
 #include <mbedtls/sha256.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+
+#ifdef __WIIU__
+#include <coreinit/time.h>
+#else
+#include <time.h>
+#endif
 
 #ifdef LUMEN_HAS_WOLFRAM
 #include <wolfram/wiiu.h>
 #endif
 
-#define SEED_SIZE 64
+#define SEED_SIZE LUMEN_SEED_SIZE
 
 static unsigned char s_key[32];
 static lumen_rng_stream s_stream;
@@ -50,97 +61,65 @@ lumen_rng_random(void *userdata, unsigned char *output, size_t len)
    return 0;
 }
 
+/* Key both generators from this start's seed and derive the next one. */
 static bool
-read_seed(const char *path, unsigned char seed[SEED_SIZE])
+key_generators(void *ctx, const unsigned char seed[SEED_SIZE],
+               unsigned char next[SEED_SIZE])
 {
-   FILE *f = fopen(path, "rb");
-   if (!f) {
-      return false;
-   }
-   size_t n = fread(seed, 1, SEED_SIZE, f);
-   fclose(f);
-   return n == SEED_SIZE;
-}
-
-static bool
-write_seed(const char *path, const unsigned char seed[SEED_SIZE])
-{
-   char tmp[LUMEN_PATH_MAX];
-   if (snprintf(tmp, sizeof(tmp), "%s.tmp", path) < 0 ||
-       strlen(tmp) >= sizeof(tmp)) {
-      return false;
-   }
-
-   FILE *f = fopen(tmp, "wb");
-   if (!f) {
-      return false;
-   }
-   bool ok = fwrite(seed, 1, SEED_SIZE, f) == SEED_SIZE;
-   if (fclose(f) != 0) {
-      ok = false;
-   }
-   if (!ok) {
-      remove(tmp);
-      return false;
-   }
-   if (rename(tmp, path) != 0) {
-      remove(tmp);
-      return false;
-   }
-   return true;
-}
-
-bool
-lumen_rng_init(const char *seed_path)
-{
-   unsigned char seed[SEED_SIZE];
-   unsigned char next[SEED_SIZE];
-
-   if (!seed_path || !read_seed(seed_path, seed)) {
-      LUMEN_LOGE("no per-installation entropy seed at %s", seed_path ? seed_path : "(null)");
-      return false;
-   }
+   (void) ctx;
 
    /* Mix the installation seed with a domain separator into the DRBG key. */
    static const char label[] = "Lumen TLS DRBG v1";
-   mbedtls_sha256_context ctx;
-   mbedtls_sha256_init(&ctx);
-   mbedtls_sha256_starts_ret(&ctx, 0);
-   mbedtls_sha256_update(&ctx, seed, sizeof(seed));
-   mbedtls_sha256_update(&ctx, (const unsigned char *) label, sizeof(label) - 1);
-   mbedtls_sha256_finish_ret(&ctx, s_key);
-   mbedtls_sha256_free(&ctx);
+   mbedtls_sha256_context sha;
+   mbedtls_sha256_init(&sha);
+   mbedtls_sha256_starts_ret(&sha, 0);
+   mbedtls_sha256_update(&sha, seed, SEED_SIZE);
+   mbedtls_sha256_update(&sha, (const unsigned char *) label, sizeof(label) - 1);
+   mbedtls_sha256_finish_ret(&sha, s_key);
+   mbedtls_sha256_free(&sha);
    lumen_rng_stream_reset(&s_stream, 0);
    s_ready = true;
 
 #ifdef LUMEN_HAS_WOLFRAM
-   if (wf_wiiu_set_entropy_seed(seed, sizeof(seed)) != WF_OK) {
+   if (wf_wiiu_set_entropy_seed(seed, SEED_SIZE) != WF_OK) {
       LUMEN_LOGE("Wolfram rejected the Wii U entropy seed");
-      memset(s_key, 0, sizeof(s_key));
-      s_ready = false;
-      memset(seed, 0, sizeof(seed));
       return false;
    }
-#endif
-
-   /* A deterministic DRBG must never be seeded with the same bytes twice.
-    * Wolfram owns the rotation so its own DRBG fails closed if persistence
+   /* Wolfram owns the rotation so its own DRBG fails closed if persistence
     * does not happen. */
-#ifdef LUMEN_HAS_WOLFRAM
-   if (wf_wiiu_rotate_entropy_seed(next, sizeof(next)) == WF_OK &&
-       write_seed(seed_path, next)) {
-      wf_wiiu_commit_entropy_rotation();
-   } else {
-      LUMEN_LOGW("could not rotate entropy seed; TLS RNG continues with this boot's seed");
-   }
+   return wf_wiiu_rotate_entropy_seed(next, SEED_SIZE) == WF_OK;
 #else
-   if (lumen_rng_random(NULL, next, sizeof(next)) != 0 || !write_seed(seed_path, next)) {
-      LUMEN_LOGW("could not rotate entropy seed; TLS RNG continues with this boot's seed");
-   }
+   return lumen_rng_random(NULL, next, SEED_SIZE) == 0;
+#endif
+}
+
+bool
+lumen_rng_init(const char *seed_path, const char *state_path)
+{
+#ifdef __WIIU__
+   uint64_t wall_time = (uint64_t) OSGetTime();
+   uint64_t tick = (uint64_t) OSGetSystemTime();
+#else
+   uint64_t wall_time = (uint64_t) time(NULL);
+   uint64_t tick = (uint64_t) clock();
 #endif
 
-   memset(seed, 0, sizeof(seed));
-   memset(next, 0, sizeof(next));
+   /* A deterministic DRBG must never be seeded with the same bytes twice, so
+    * a start whose next seed cannot be stored is refused. */
+   static const lumen_seed_card card = {rename, fsync};
+   if (!lumen_seed_boot(seed_path, state_path, wall_time, tick, &card,
+                        key_generators, NULL)) {
+      LUMEN_LOGE("could not load or rotate the entropy seed (%s, %s.tmp, %s)",
+                 state_path ? state_path : "(null)",
+                 state_path ? state_path : "(null)",
+                 seed_path ? seed_path : "(null)");
+      lumen_rng_shutdown();
+      return false;
+   }
+
+#ifdef LUMEN_HAS_WOLFRAM
+   wf_wiiu_commit_entropy_rotation();
+#endif
    return true;
 }
 

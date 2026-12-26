@@ -28,6 +28,7 @@
 #define FONT_FILE "font.ttf"
 #define CA_FILE "cacert.pem"
 #define ENTROPY_FILE "entropy.bin"
+#define ENTROPY_STATE_FILE "entropy.state"
 #define FRAME_DELAY_MS 16
 
 typedef struct {
@@ -96,9 +97,11 @@ startup(lumen_context *ctx)
    }
 
    char entropy_path[LUMEN_PATH_MAX];
+   char state_path[LUMEN_PATH_MAX];
    if (!lumen_data_path(entropy_path, sizeof(entropy_path), ENTROPY_FILE) ||
-       !lumen_rng_init(entropy_path)) {
-      LUMEN_LOGE("no per-installation entropy seed: refusing to enable HTTPS");
+       !lumen_data_path(state_path, sizeof(state_path), ENTROPY_STATE_FILE) ||
+       !lumen_rng_init(entropy_path, state_path)) {
+      LUMEN_LOGE("no usable entropy seed: refusing to enable HTTPS");
       return false;
    }
 

@@ -12,6 +12,7 @@ semantic version tags.
 
 ### Fixed
 
+- The app now keeps its rotating seed in `entropy.state`, separate from the packaged `entropy.bin`, so copying `dist/` onto the SD card again no longer replaces it. It refuses to start if the next seed cannot be saved.
 - A failed `openssl rand` in `make bundle` no longer leaves a short `entropy.bin` that later runs keep. If an earlier run left one (under 64 bytes), `make bundle` now refuses it and says to delete it. A failed seed step leaves no `lumen.wuhb` in `dist/`.
 - When the server's reply leaves a creator's list unable to load more, the title names the creator after the hint, though a long name is clipped.
 - A refreshed certificate bundle or other file in `romfs/` is now repacked into `lumen.wuhb`.
