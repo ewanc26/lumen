@@ -1,6 +1,9 @@
 /* Host-only unit tests. Every JSON/HLS blob below is a synthetic fixture and
  * is explicitly not live Stream.place content or a captured signed URL. */
 
+/* mkdtemp() and mkstemp() under -std=c11 on Linux. */
+#define _DEFAULT_SOURCE
+
 #include "api/models.h"
 #include "api/number_limits.h"
 #include "api/parse.h"
@@ -24,16 +27,19 @@
 #include "storage/settings.h"
 #include "util/log_limits.h"
 #include "util/rng_stream.h"
+#include "util/seed_store.h"
 #include "util/redact.h"
 #include "ui/duration.h"
 #include "ui/layout.h"
 #include "ui/text_cache_policy.h"
 
+#include <errno.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int failures;
@@ -57,6 +63,191 @@ static int checks;
          failures++;                                                           \
       }                                                                        \
    } while (0)
+
+/* A whole start with a stand-in for the DRBG: record the seed it was keyed
+ * with, and derive a different next one. */
+typedef struct {
+   unsigned char boot[LUMEN_SEED_SIZE];
+   unsigned char next[LUMEN_SEED_SIZE];
+} seed_run;
+
+static bool
+fake_next_seed(void *ctx, const unsigned char boot[LUMEN_SEED_SIZE],
+               unsigned char next[LUMEN_SEED_SIZE])
+{
+   seed_run *run = ctx;
+   for (size_t i = 0; i < LUMEN_SEED_SIZE; i++) {
+      run->boot[i] = boot[i];
+      next[i] = run->next[i] = (unsigned char) (boot[i] * 5 + i + 1);
+   }
+   return true;
+}
+
+/* The Wii U's SD card will not rename over a file that is already there. */
+static int
+sd_rename(const char *from, const char *to)
+{
+   return access(to, F_OK) == 0 ? -1 : rename(from, to);
+}
+
+static int
+failing_rename(const char *from, const char *to)
+{
+   (void) from;
+   (void) to;
+   return -1;
+}
+
+static int
+failing_sync(int fd)
+{
+   (void) fd;
+   errno = EIO;
+   return -1;
+}
+
+static int
+unsupported_sync(int fd)
+{
+   (void) fd;
+   errno = ENOSYS;
+   return -1;
+}
+
+static const lumen_seed_card sd_card = {sd_rename, fsync};
+static const lumen_seed_card stuck_card = {failing_rename, fsync};
+static const lumen_seed_card bad_card = {sd_rename, failing_sync};
+static const lumen_seed_card no_sync_card = {sd_rename, unsupported_sync};
+
+static void
+put_seed(const char *path, int byte, size_t len)
+{
+   FILE *f = fopen(path, "wb");
+   for (size_t i = 0; f && i < len; i++) {
+      fputc(byte, f);
+   }
+   if (f) {
+      fclose(f);
+   }
+}
+
+static bool
+file_is(const char *path, const unsigned char *want)
+{
+   unsigned char got[LUMEN_SEED_SIZE + 1];
+   FILE *f = fopen(path, "rb");
+   size_t n = f ? fread(got, 1, sizeof(got), f) : 0;
+   if (f) {
+      fclose(f);
+   }
+   return n == LUMEN_SEED_SIZE && memcmp(got, want, n) == 0;
+}
+
+static void
+test_seed_store(void)
+{
+   char dir[] = "/tmp/lumen-seed-XXXXXX";
+   char bin[64], state[64], tmp[80];
+   unsigned char shipped[LUMEN_SEED_SIZE];
+   seed_run first, run;
+
+   if (!mkdtemp(dir)) {
+      CHECK(false);
+      return;
+   }
+   snprintf(bin, sizeof(bin), "%s/entropy.bin", dir);
+   snprintf(state, sizeof(state), "%s/entropy.state", dir);
+   snprintf(tmp, sizeof(tmp), "%s.tmp", state);
+   memset(shipped, 'a', sizeof(shipped));
+
+#define BOOT(time, tick, card, out)                                      \
+   lumen_seed_boot(bin, state, (time), (tick), &(card), fake_next_seed, out)
+
+   /* An install with only the shipped seed starts from it and leaves it. */
+   put_seed(bin, 'a', LUMEN_SEED_SIZE);
+   CHECK(BOOT(1000, 7, sd_card, &first));
+   CHECK(file_is(bin, shipped));
+   CHECK(file_is(state, first.next));
+
+   /* The card's rename refuses an existing file; the state still moves on. */
+   CHECK(BOOT(2000, 7, sd_card, &run));
+   CHECK(file_is(state, run.next));
+   CHECK(memcmp(run.next, first.next, sizeof(run.next)) != 0);
+   CHECK(access(tmp, F_OK) != 0);
+
+   /* Copying the shipped seed back does not take the state back. */
+   seed_run before = run;
+   put_seed(bin, 'a', LUMEN_SEED_SIZE);
+   CHECK(BOOT(0, 0, sd_card, &run));
+   CHECK(memcmp(run.boot, before.next, sizeof(run.boot)) == 0);
+   CHECK(file_is(state, run.next));
+   CHECK(memcmp(run.next, before.next, sizeof(run.next)) != 0);
+
+   /* A wiped card with the same seed copied back still differs, by either
+    * clock alone. */
+   remove(state);
+   CHECK(BOOT(1001, 7, sd_card, &run));
+   CHECK(memcmp(run.boot, first.boot, sizeof(run.boot)) != 0);
+   remove(state);
+   CHECK(BOOT(1000, 8, sd_card, &run));
+   CHECK(memcmp(run.boot, first.boot, sizeof(run.boot)) != 0);
+
+   /* A damaged state is refused, not replaced by the shipped seed. */
+   put_seed(state, 'x', LUMEN_SEED_SIZE - 1);
+   memset(&run, 0, sizeof(run));
+   CHECK(!BOOT(4000, 7, sd_card, &run));
+   CHECK(run.boot[0] == 0 && run.boot[63] == 0);
+   CHECK(chmod(state, 0) == 0);
+   if (access(state, R_OK) != 0) { /* root can read it anyway */
+      CHECK(!BOOT(4000, 7, sd_card, &run));
+   }
+   chmod(state, 0600);
+
+   /* A seed that cannot be stored means no start. */
+   remove(state);
+   CHECK(!BOOT(5000, 7, stuck_card, &run));
+   /* The unstored next seed is left behind, and the following start uses it. */
+   seed_run stranded = run;
+   put_seed(bin, 'a', LUMEN_SEED_SIZE);
+   CHECK(BOOT(0, 0, sd_card, &run));
+   CHECK(memcmp(run.boot, stranded.next, sizeof(run.boot)) == 0);
+   CHECK(file_is(state, run.next));
+
+   /* The same when a state was there: the next seed is all that is left, and
+    * the shipped one is not returned to. */
+   CHECK(!BOOT(0, 0, stuck_card, &run));
+   stranded = run;
+   CHECK(access(state, F_OK) != 0 && file_is(tmp, stranded.next));
+   CHECK(BOOT(0, 0, sd_card, &run));
+   CHECK(memcmp(run.boot, stranded.next, sizeof(run.boot)) == 0);
+
+   /* A seed the card failed to flush is not saved, and the state stays. A
+    * platform with no flush at all is not a failure. */
+   before = run;
+   CHECK(!BOOT(0, 0, bad_card, &run));
+   CHECK(file_is(state, before.next));
+   CHECK(access(tmp, F_OK) != 0);
+   CHECK(BOOT(0, 0, no_sync_card, &run));
+   CHECK(file_is(state, run.next));
+
+   /* A short temporary file and no state may be all that is left of a later
+    * save, so the shipped seed is not returned to. */
+   remove(state);
+   put_seed(tmp, 'x', 3);
+   CHECK(!BOOT(0, 0, sd_card, &run));
+   CHECK(access(state, F_OK) != 0);
+   remove(tmp);
+
+   /* No seed at all. */
+   remove(state);
+   remove(bin);
+   CHECK(!BOOT(1, 1, sd_card, &run));
+#undef BOOT
+
+   remove(tmp);
+   remove(state);
+   rmdir(dir);
+}
 
 static void
 test_live_parser(void)
@@ -3056,6 +3247,7 @@ main(void)
    test_focus_clamp();
    test_image_fit();
    test_rng_stream();
+   test_seed_store();
    test_log_limits();
    test_url_redaction();
 
