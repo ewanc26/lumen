@@ -144,6 +144,8 @@ with tempfile.TemporaryDirectory() as scratch:
     result = bundle()
     check("bundle refuses a directory as the seed", result.returncode != 0)
     check("  putting nothing in it", not list(seed.iterdir()))
+    check("  asking for it to be moved, not deleted",
+          "move it" in result.stderr and "Delete it" not in result.stderr)
     check("  and no package in dist/", not packaged.exists())
     shutil.rmtree(seed)
     # A link to nowhere, such as to an unmounted volume, is left alone.
@@ -151,6 +153,8 @@ with tempfile.TemporaryDirectory() as scratch:
     result = bundle()
     check("bundle refuses a dangling link as the seed", result.returncode != 0)
     check("  keeping the link", seed.is_symlink())
+    check("  without asking for its removal",
+          "move it" in result.stderr and "Delete it" not in result.stderr)
     check("  and no package in dist/", not packaged.exists())
     seed.unlink(missing_ok=True)
     # A seed that cannot be read may be fine, so it is not to be deleted.

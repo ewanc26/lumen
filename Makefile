@@ -212,8 +212,12 @@ bundle: stash-bundle all
 		echo "bundle ... REFUSED: $$seed cannot be read. Check its permissions." >&2; \
 		exit 1; \
 	fi; \
-	if { [ -e "$$seed" ] || [ -L "$$seed" ]; } && \
-		! { [ -f "$$seed" ] && [ "$$(wc -c < "$$seed")" -ge 64 ]; }; then \
+	if { [ -e "$$seed" ] || [ -L "$$seed" ]; } && [ ! -f "$$seed" ]; then \
+		echo "bundle ... REFUSED: $$seed is not a file that can be read (a directory or broken link?)." >&2; \
+		echo "bundle ... Restore what it points to, or move it aside, then run make bundle again." >&2; \
+		exit 1; \
+	fi; \
+	if [ -f "$$seed" ] && ! [ "$$(wc -c < "$$seed")" -ge 64 ]; then \
 		echo "bundle ... REFUSED: $$seed is not a usable entropy seed (needs 64 bytes)." >&2; \
 		echo "bundle ... Delete it, then run make bundle again." >&2; \
 		exit 1; \
