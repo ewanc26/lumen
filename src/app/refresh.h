@@ -3,6 +3,8 @@
 /* Pure refresh scheduling for list loads. No SDL dependency so the backoff can
  * be checked on the host without starting the app. */
 
+#include "app/tab.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -11,6 +13,10 @@
  * refresh_ms. Unsigned subtraction handles SDL tick wraparound. */
 bool lumen_refresh_due(bool ready, uint32_t fetched_at, uint32_t now,
                        uint32_t refresh_ms, uint32_t retry_ms);
+
+/* X on a list: make what that screen shows due now. Both arrays are indexed by
+ * tab and hold LUMEN_TAB_COUNT entries. */
+void lumen_refresh_request(lumen_tab tab, bool *ready, uint32_t *fetched_at);
 
 /* Record a failed live/video load. The failed tab switches to the retry path;
  * Discover stays ready only when the other list still has usable content. All

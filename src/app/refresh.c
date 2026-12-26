@@ -12,6 +12,20 @@ lumen_refresh_due(bool ready, uint32_t fetched_at, uint32_t now,
 }
 
 void
+lumen_refresh_request(lumen_tab tab, bool *ready, uint32_t *fetched_at)
+{
+    ready[tab] = false;
+    fetched_at[tab] = 0;
+    /* Discover has no load of its own: it shows the other two lists. */
+    if (tab == LUMEN_TAB_DISCOVER) {
+        ready[LUMEN_TAB_LIVE] = false;
+        fetched_at[LUMEN_TAB_LIVE] = 0;
+        ready[LUMEN_TAB_VIDEOS] = false;
+        fetched_at[LUMEN_TAB_VIDEOS] = 0;
+    }
+}
+
+void
 lumen_refresh_mark_failed(uint32_t now, bool other_has_content, bool *ready,
                           uint32_t *fetched_at, bool *discover_ready,
                           uint32_t *discover_fetched_at)
