@@ -675,7 +675,14 @@ lumen_app_videos_more_available(const lumen_app *app)
 void
 lumen_app_load_more_videos(lumen_app *app)
 {
-   if (!app || app->loading || !lumen_app_videos_more_available(app)) return;
+   if (!app || !lumen_app_videos_more_available(app)) return;
+   if (app->loading) {
+      /* A second press on our own request needs no new message. */
+      if (!app->loading_more) {
+         lumen_app_message(app, "Another request is still running");
+      }
+      return;
+   }
    bool started =
        app->showing_creator_videos
            ? loader_start_page(app, LOAD_CREATOR_VIDEOS_MORE,
