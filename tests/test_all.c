@@ -2367,7 +2367,6 @@ test_image_limits(void)
     CHECK(h == 180);
 }
 
-/* Synthetic clock values only; no network or wall-clock dependency. */
 /* The scheduler reads only the Live and Videos entries, so X on Discover has to
  * mark those. */
 static void
@@ -2394,6 +2393,7 @@ test_refresh_request(void)
     }
 }
 
+/* Synthetic clock values only; no network or wall-clock dependency. */
 static void
 test_refresh_backoff(void)
 {
